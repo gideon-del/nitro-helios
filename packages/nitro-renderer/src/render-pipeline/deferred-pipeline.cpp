@@ -8,6 +8,8 @@
 #include "nitro-renderer/stage-outputs.h"
 #include "nitro-renderer/passes/shadow-pass.h"
 #include "nitro-renderer/shadows/cascades.h"
+#include "nitro-renderer/passes/ambient-occlusion-pass.h"
+#include "nitro-renderer/passes/bilateral-blur-pass.h"
 #include <array>
 namespace nitro::renderer
 {
@@ -118,6 +120,11 @@ namespace nitro::renderer
 
             return planes;
         };
+        bool isDataView(PipelineSettings::DebugMode m)
+        {
+            using M = PipelineSettings::DebugMode;
+            return m == M::SSAO || m == M::Fresnel || m == M::Geometry || m == M::GGX || m == M::Cascade;
+        }
     }
 
     void DeferredPipeline::declare(RenderContext &ctx)
@@ -155,11 +162,20 @@ namespace nitro::renderer
         if (mode == PipelineSettings::DebugMode::Depth)
             return publish(ctx, addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output);
         auto gbuf = addGBufferPass(ctx, cull, depthOutput);
+
         if (isGBufferView(mode))
             return publish(ctx, addDebugViewPass(ctx, pick(gbuf, mode), toGBufferView(mode)).output);
 
-        auto lightOutput = addDeferredLightingPass(ctx, gbuf, shadowOutput);
+        auto ambientOutput = addAmbientOcclusionPass(ctx, gbuf);
+        auto blurOutput = addBilateralBlurPass(ctx, {.source = ambientOutput.output,
+                                                     .radius = ctx.request.pipelineSettings.ssao.blurRadius,
+                                                     .depthSigma = ctx.request.pipelineSettings.ssao.depthSigma,
+                                                     .name = "AO"});
 
+        auto lightOutput = addDeferredLightingPass(ctx, gbuf, shadowOutput, blurOutput);
+
+        if (isDataView(mode))
+            return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
         publish(ctx, addTonemapPass(ctx, lightOutput.sceneColor).output);
     }
 } // namespace nitro::renderer

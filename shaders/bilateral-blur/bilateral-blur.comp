@@ -21,4 +21,22 @@ void main() {
         imageStore(outputTex, p, vec4(1.0f, c.g, 0.0f, 0.0f));
         return;
     }
+float sum = 0.0, wsum = 0.0;
+
+for(int y = -pc.radius; y < pc.radius; y++){
+    for(int x = -pc.radius; x < pc.radius; x++){
+         ivec2 q = clamp(p + ivec2(x, y), ivec2(0), pc.size - 1);
+         vec2 s = texelFetch(source, q, 0).rg;
+
+         float rel = (s.g - c.g)/c.g;
+
+         float w =exp(-(rel*rel) / (2.0 * pc.depthSigma * pc.depthSigma));
+         sum += s.r * w;
+         wsum += w;
+    }
+    
+}
+
+ imageStore(outputTex, p, vec4(sum / max(wsum, 1e-4), c.g, 0, 0));
+
 }

@@ -41,6 +41,13 @@ namespace nitro::renderer
         glm::vec3 color = glm::vec3(1.0f);
         float intensity = 1.0f;
     };
+
+    struct AmbientOcclusionData
+    {
+        rhi::RHIBufferHandle sampleBuffer;
+        uint32_t sampleCount = 1;
+        rhi::RHITextureHandle noiseTexture;
+    };
     struct SceneRenderData
     {
 
@@ -62,6 +69,7 @@ namespace nitro::renderer
         size_t lightCount = 0;
 
         EnvironmentData environment;
+        AmbientOcclusionData ambientOcclusion;
     };
 
     struct PipelineSettings
@@ -81,8 +89,10 @@ namespace nitro::renderer
 
         struct SSAO
         {
-            float radius = 0.2f;
-            float depthSigma = 1.0f;
+            float radius = 2.0f;
+            float depthBias = 0.18f;
+            float depthSigma = 0.08f;
+            int blurRadius = 2;
         } ssao;
 
         enum class DebugMode : uint32_t
@@ -103,6 +113,7 @@ namespace nitro::renderer
             DiffuseIBL,
             SpecularIBL,
             Cascade,
+            SSAO
         } debugMode = DebugMode::Lit;
 
         struct Lighting
@@ -173,6 +184,9 @@ namespace nitro::renderer
         frame::LogicalTextureHandle irradiance;
         frame::LogicalTextureHandle prefilter;
         frame::LogicalTextureHandle brdfLUT;
+
+        frame::LogicalBufferHandle occlusionSamples;
+        frame::LogicalTextureHandle occlusionNoise;
     };
 
     struct RenderContext

@@ -78,6 +78,7 @@ void main() {
      }
 
      float ao = 1.0 - (occlusion/u.sampleCount);
+  
       imageStore(aoOutput, hp, vec4(ao, -P.z,0, 0));
 
 }

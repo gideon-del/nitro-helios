@@ -10,6 +10,7 @@
 #define DEBUG_DiffuseIBL   6
 #define DEBUG_SpecularIBL   7
 #define DEBUG_CASCADE 8
+#define DEBUG_SSAO 9
 
 
 
@@ -24,6 +25,7 @@ layout(set = 0, binding = 0) uniform LightingFrame {
     uint prefilterMipCount;
     float envIntensity;
     bool hasEnvironment;
+    float aoDepthSigma;  
 } frame;
 
 
@@ -51,6 +53,8 @@ layout(set=0, binding=11) uniform sampler2DShadow shadowMap0;
 layout(set=0, binding=12) uniform sampler2DShadow shadowMap1;
 layout(set=0, binding=13) uniform sampler2DShadow shadowMap2;
 layout(set=0, binding=14) uniform sampler2DShadow shadowMap3;
+
+layout(set = 0, binding = 15) uniform sampler2D ssaoTex;
 
 layout(location = 0) out vec4 outColor;
 layout(location = 0) in vec2  fragUV;
@@ -224,8 +228,37 @@ vec3 kDdirect = (1.0 - F) * (1.0 - metallic);
 vec3 direct = (kDdirect * albedo / PI + specular) * radiance * NdotL;
 vec3 geoN = normalize(cross(dFdx(worldPos), dFdy(worldPos)));
 
+
 if(dot(geoN, V)  <0.0) geoN = -geoN;
 direct *= computeShadow(worldPos, geoN, L);
+
+float zFull = -(shadow.view * vec4(worldPos, 1.0)).z;
+
+vec2 lowSize = vec2(textureSize(ssaoTex, 0));
+vec2 coord = fragUV * lowSize - 0.5;
+ivec2 base = ivec2(floor(coord));
+vec2  f       = fract(coord); 
+float sum = 0.0, wsum = 0.0;
+float bestDiff = 1e30, nearestAO = 1.0;
+for(int i =0; i < 4; i++){
+    ivec2 o = ivec2(i & 1, i >> 1);
+    vec2 s = texelFetch(ssaoTex, clamp(base + o, ivec2(0), ivec2(lowSize) -1), 0).rg;
+    float bw = (o.x == 1 ? f.x : 1.0 -f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+
+    float rel = (s.g - zFull)/zFull;
+    float dw = exp(-(rel * rel) / (2.0 * frame.aoDepthSigma * frame.aoDepthSigma));
+
+    sum += s.r * bw *dw;
+    wsum += bw* dw;
+
+     float diff = abs(s.g - zFull); 
+     if (diff < bestDiff) { bestDiff = diff; nearestAO = s.r; }
+
+}
+
+float ssao = wsum > 1e-4 ? sum / wsum : nearestAO;
+ao *= ssao;
+
 vec3 ambient  = (diffuseIBL + specularIBL) * ao * frame.envIntensity;
 
 vec3 color = direct + ambient + texelFetch(gEmissive, p, 0).rgb;
@@ -245,6 +278,7 @@ switch (frame.debugMode)
     case DEBUG_DiffuseIBL:   result = diffuseIBL; break;
     case DEBUG_SpecularIBL:   result = specularIBL; break;
     case DEBUG_CASCADE:   result = kCascadeTint[selectCascade(worldPos)] * (0.25 + 0.75 * NdotL); break;; break;
+    case DEBUG_SSAO: result = vec3(ssao); break;
     default:             result = color; break;
 }
 

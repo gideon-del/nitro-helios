@@ -15,8 +15,10 @@ namespace
         uint32_t prefilterMipCount;
         float envIntensity;
         uint32_t hasEnvironment;
+        float aoDepthSigma;
+        float _pads[3];
     };
-    static_assert(sizeof(LightingFrame) == 160);
+    static_assert(sizeof(LightingFrame) == 176);
 
     struct ShadowFrame
     {
@@ -51,6 +53,8 @@ namespace
             return 7;
         case M::Cascade:
             return 8;
+        case M::SSAO:
+            return 9;
         case M::Lit:
         case M::Depth:
         case M::Albedo:
@@ -65,7 +69,7 @@ namespace
 }
 namespace nitro::renderer
 {
-    LightingOutputs addDeferredLightingPass(RenderContext &ctx, const GBufferOutputs &gbuf, const ShadowCascadeOutput &shadow)
+    LightingOutputs addDeferredLightingPass(RenderContext &ctx, const GBufferOutputs &gbuf, const ShadowCascadeOutput &shadow, const BilateralBlurOutputs &ssao)
     {
         rhi::TextureDesc lightingDesc;
         lightingDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
@@ -119,6 +123,7 @@ namespace nitro::renderer
         auto shadowUboHandle = ctx.builder.createBuffer("Shadow UBO", shadowUBODesc, frame::ResourceSize::bufferAbsolute(sizeof(ShadowFrame)), shadowUBOOptions);
         auto shadowUboPhysicalHandle = ctx.builder.get(shadowUboHandle)->physicalHandle;
 
+        auto ssaoPhysicalHandle = ctx.builder.get(ssao.output)->physicalHandle;
         std::vector<rhi::RHIDescriptorBinding> bindings = {
             {rhi::RHIDescriptorBinding::Type::UniformBuffer,
              rhi::RHIDescriptorBinding::ShaderStage::Fragment,
@@ -165,6 +170,9 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::Sampler,
              rhi::RHIDescriptorBinding::ShaderStage::Fragment,
              14},
+            {rhi::RHIDescriptorBinding::Type::Sampler,
+             rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             15},
         };
 
         auto layout = ctx.layouts.get(bindings);
@@ -190,9 +198,11 @@ namespace nitro::renderer
             .debugMode = toLightingDebug(ctx.request.pipelineSettings.debugMode),
             .prefilterMipCount = ctx.request.sceneData->environment.prefilterMipCount,
             .envIntensity = ctx.request.sceneData->environment.intensity,
-            .hasEnvironment = ctx.request.sceneData->environment.valid() ? 1u : 0u};
+            .hasEnvironment = ctx.request.sceneData->environment.valid() ? 1u : 0u,
+            .aoDepthSigma = ctx.request.pipelineSettings.ssao.depthSigma};
         auto sampler = ctx.samplers.linearClamp;
         auto shadowSampler = ctx.samplers.shadow;
+        auto nearestSampler = ctx.samplers.nearestClamp;
         std::array<frame::PhysicalTextureHandle, kCascadeCount> shadowDepths;
 
         for (size_t i = 0; i < shadow.outputs.size(); i++)
@@ -260,7 +270,9 @@ namespace nitro::renderer
                                       textureBinding.texture = p.resources.get(shadowDepths[i], p.frame);
                                       descriptorSet->writeTexture(textureBinding, 11 +i, rhi::ImageLayout::ShaderReadOnly);
                          }
-
+                         textureBinding.sampler = nearestSampler;
+     textureBinding.texture = p.resources.get(ssaoPhysicalHandle, p.frame);
+                                      descriptorSet->writeTexture(textureBinding, 15, rhi::ImageLayout::ShaderReadOnly);
 
                                    
 
@@ -294,6 +306,7 @@ namespace nitro::renderer
                                .read(gbuf.material, rhi::ResourceState::ShaderRead)
                                .read(gbuf.emissive, rhi::ResourceState::ShaderRead)
                                .read(gbuf.depth, rhi::ResourceState::ShaderRead)
+                               .read(ssao.output, rhi::ResourceState::ShaderRead)
                                .write(lightingHandle, rhi::ResourceState::RenderTarget);
 
         for (auto &s : shadow.outputs)

@@ -31,6 +31,55 @@ namespace nitro::studio
         return window;
     }
 
+    static std::vector<glm::vec4> generateAmbientSamples(uint32_t count = 8)
+    {
+        std::vector<glm::vec4> samples;
+        samples.reserve(count);
+        std::uniform_real_distribution<float> randomFloats(0.0f, 1.0f);
+        std::default_random_engine generator;
+
+        for (uint32_t i = 0; i < count; i++)
+        {
+            float scale = float(i) / float(count);
+            scale = glm::mix(0.1, 1.0, scale * scale);
+
+            glm::vec3 sample{
+                randomFloats(generator) * 2.0f - 1.0f,
+                randomFloats(generator) * 2.0f - 1.0f,
+                randomFloats(generator)};
+
+            sample = glm::normalize(sample) * randomFloats(generator);
+            sample *= scale;
+
+            samples.push_back(glm::vec4(sample, 1.0));
+        }
+        return samples;
+    };
+
+    static rhi::RHITexture *generateSSAONoiseTexture(std::shared_ptr<rhi::RHIDevice> device)
+    {
+        std::vector<glm::vec4> noiseSamples;
+        std::uniform_real_distribution<float> randomFloats(0.0f, 1.0f);
+        std::default_random_engine generator;
+        for (int i = 0; i < 16; i++)
+        {
+            glm::vec4 noiseSample{
+                randomFloats(generator) * 2.0 - 1.0,
+                randomFloats(generator) * 2.0 - 1.0,
+                0.0f,
+                0.0f};
+            noiseSamples.push_back(noiseSample);
+        }
+
+        rhi::TextureDesc textureDesc;
+        textureDesc.size = {4, 4};
+        textureDesc.initialData = noiseSamples.data();
+        textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRG16F;
+        textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
+
+        return device->createTexture(textureDesc);
+    }
+
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
@@ -71,13 +120,28 @@ namespace nitro::studio
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
 
+        auto ambientSamples = generateAmbientSamples(16);
+
+        rhi::BufferDesc sampleBufferDesc;
+        sampleBufferDesc.initialData = ambientSamples.data();
+        sampleBufferDesc.size = sizeof(glm::vec4) * ambientSamples.size();
+        sampleBufferDesc.storage = rhi::BufferDesc::StorageMode::GPU;
+        sampleBufferDesc.usage = rhi::BufferDesc::Usage::Storage | rhi::BufferDesc::Usage::TransferDst;
+
+        m_ambientOcclusionData.sampleBuffer = m_device->create(sampleBufferDesc);
+        m_ambientOcclusionData.noiseTexture = generateSSAONoiseTexture(m_device)->getHandle();
+        m_ambientOcclusionData.sampleCount = static_cast<uint32_t>(ambientSamples.size());
+
         scanEnvironments();
+
+        m_rendererTimer = m_device->createTimer();
 
         if (!m_hdrFiles.empty())
         {
             bakeEnvironment(m_hdrFiles[m_selectedHdr]);
         }
-        m_scene.loadGltfScene("./assets/gltf/DamagedHelmet/DamagedHelmet.gltf", m_device);
+        // m_scene.loadGltfScene("./assets/gltf/ABeautifulGame/glTF/ABeautifulGame.gltf", m_device);
+        m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -150,6 +214,7 @@ namespace nitro::studio
             m_pendingEnvironment = false;
         }
         m_sceneData.environment = m_environment;
+        m_sceneData.ambientOcclusion = m_ambientOcclusionData;
     }
 
     void Application::handleCameraInput()
@@ -243,15 +308,15 @@ namespace nitro::studio
     {
 
         auto *cmd = m_device->beginFrame();
-
+        m_rendererTimer->beginFrame(cmd);
         flush();
         frame::FrameInfo frameInfo{
             .cmd = *cmd,
             .frameIndex = m_device->getCurrentFrameIndex(),
             .frameNumber = m_frameClock.frameNumber,
+            .timer = m_rendererTimer};
 
-        };
-
+        m_rendererTimer->begin(cmd, "frame-time");
         renderer::RenderRequest request{};
 
         request.sceneData = &m_sceneData;
@@ -308,8 +373,9 @@ namespace nitro::studio
             "DiffuseIBL",
             "SpeculaIBL",
             "Shadow Cascade",
+            "SSAO",
         };
-        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::Cascade) + 1);
+        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::SSAO) + 1);
 
         int mode = static_cast<int>(m_pipelineSettings.debugMode);
         if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
@@ -356,12 +422,41 @@ namespace nitro::studio
         ImGui::DragFloat("Shadow Distance", &m_pipelineSettings.shadow.distance, 10.5f, 0.0f, 500.0f);
         ImGui::DragFloat("Shadow Cater Margin", &m_pipelineSettings.shadow.casterMargin, 0.5f, 0.0f, 200.0f);
         ImGui::DragFloat("Shadow Bias Slope", &m_pipelineSettings.shadow.biasSlope, 0.5f, 0.0f, 200.0f);
+
+        ImGui::Separator();
+        ImGui::DragFloat("Ambient Occlusion Radius", &m_pipelineSettings.ssao.radius, 0.005f, 0.0f, 20.0f);
+        ImGui::DragFloat("Ambient Occlusion Depth Bias", &m_pipelineSettings.ssao.depthBias, 0.005f, 0.0f, 2.0f);
+        ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
+        ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
+        ImGui::Separator();
+        ImGui::Text("Frame Timers");
+
+        auto renderPassesTimes = m_rendererTimer->getAllResults();
+
+        auto frameTime = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
+        auto fps = 1000.0f / frameTime;
+
+        ImGui::Text("FPS: %.1f", fps);
+        ImGui::Text("GPU Frame Time: %.2f ms", frameTime);
+
+        ImGui::Text("Render Passes");
+
+        for (auto &[passName, frameTime] : renderPassesTimes)
+        {
+            if (passName == "frame-time")
+                continue;
+
+            ImGui::Text("%s : %.2f ms", passName.c_str(), frameTime);
+        }
         ImGui::End();
         m_device->endImGuiFrame();
         m_device->drawImGui(cmd);
         cmd->endRenderPass();
+        m_rendererTimer->end(cmd, "frame-time");
+        m_rendererTimer->endFrame();
 
         cmd->present();
+
         m_device->endFrame(cmd);
     }
 } // namespace nitro::studio

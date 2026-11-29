@@ -4,6 +4,7 @@
 #define MODE_NORMAL  2
 #define MODE_MATERIAL  3
 #define MODE_EMISSIVE  4
+#define MODE_SCALAR  6
 #define MODE_WORLDPOS  5
 
 layout(location=0) in vec2 fragUV;
@@ -51,7 +52,7 @@ vec3 reconstruct(float depth,vec2 uv) {
 }
 
 void main() {
-   vec4 s = texelFetch(source, ivec2(gl_FragCoord.xy), 0);
+   vec4 s = texture(source, fragUV);
     vec3 c = s.rgb;
 
     switch(mode) {
@@ -60,6 +61,7 @@ void main() {
         case MODE_NORMAL:   c = octDecode(s.rg) * 0.5 + 0.5; break;
         case MODE_MATERIAL: c = vec3(s.g, s.b, 0.0); break;
         case MODE_EMISSIVE: c = s.rgb / (1.0 + s.rgb); break;
+        case MODE_SCALAR: c =vec3(s.r); break;
         case MODE_WORLDPOS: c = fract(reconstruct(s.r, fragUV)); break;
     }
     

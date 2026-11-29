@@ -24,6 +24,9 @@ namespace nitro::renderer
         r.materials = imp("Scene/Materials", data->materialBuffer);
         r.lights = imp("Scene/Lights", data->lightBuffer);
 
+        r.occlusionNoise = impTexture("Scene/OcclusionNoise", data->ambientOcclusion.noiseTexture);
+        r.occlusionSamples = imp("Scene/OcclusionSampleBuffer", data->ambientOcclusion.sampleBuffer);
+
         if (data->environment.valid())
         {
             r.environment = impTexture("Scene/Environment", data->environment.environment);

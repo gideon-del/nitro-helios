@@ -120,5 +120,9 @@ namespace nitro::studio
         int m_selectedHdr = 0;
 
         bool m_pendingEnvironment = false;
+
+        renderer::AmbientOcclusionData m_ambientOcclusionData;
+
+        rhi::RHITimer *m_rendererTimer = nullptr;
     };
 } // namespace nitro::studio

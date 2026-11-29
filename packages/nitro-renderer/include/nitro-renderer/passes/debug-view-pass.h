@@ -16,6 +16,7 @@ namespace nitro::renderer
         Material,
         Emissive,
         WorldPosition,
+        Scalar,
         Lit
     };
     DebugViewOutput addDebugViewPass(RenderContext &ctx, frame::LogicalTextureHandle source, GBufferView view);
