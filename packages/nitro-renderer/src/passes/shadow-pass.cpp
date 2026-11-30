@@ -29,8 +29,6 @@ namespace nitro::renderer
 
         auto shadowHandle = ctx.builder.createTexture("Shadow " + std::to_string(cascade), shadowDesc, frame::ResourceSize::textureAbsolute(settings.resolution, settings.resolution), shadowOptions);
 
-        auto shadowPhysicalHandle = ctx.builder.get(shadowHandle)->physicalHandle;
-
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
              .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
@@ -52,12 +50,12 @@ namespace nitro::renderer
         pipelineDesc.vertexLayout = geometry::Vertex::getPositionOnlyLayout();
 
         auto *pipeline = ctx.pipelines.get(pipelineDesc);
-        auto instancePhysicalHandle = ctx.builder.get(ctx.scene.instances)->physicalHandle;
+        auto instanceHandle = ctx.scene.instances;
 
-        auto vertexPhysicalHandle = ctx.builder.get(ctx.scene.vertices)->physicalHandle;
-        auto indexPhysicalHandle = ctx.builder.get(ctx.scene.indices)->physicalHandle;
+        auto vertexHandle = ctx.scene.vertices;
+        auto indexHandle = ctx.scene.indices;
 
-        auto drawCommandPhysicalHandle = ctx.builder.get(cull.drawCommands)->physicalHandle;
+        auto drawCommandHandle = cull.drawCommands;
 
         auto maxDrawCount = cull.maxDrawCount;
 
@@ -68,11 +66,11 @@ namespace nitro::renderer
                                   {
                                       auto *descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
-                                      descriptorSet->writeBuffer(p.resources.get(instancePhysicalHandle, p.frame), 0);
+                                      descriptorSet->writeBuffer(p.resources.get(instanceHandle), 0);
                                       descriptorSet->commit();
                                       rhi::RenderingDesc renderPassDesc;
 
-                                      renderPassDesc.depth.texture = p.resources.get(shadowPhysicalHandle, p.frame);
+                                      renderPassDesc.depth.texture = p.resources.get(shadowHandle);
                                       renderPassDesc.depth.depthLoad = rhi::LoadOp::Clear;
                                       renderPassDesc.depth.depthStore = rhi::StoreOp::Store;
                                       renderPassDesc.depth.clearDepth = 1.0f;
@@ -94,11 +92,11 @@ namespace nitro::renderer
                                     p.cmd.setViewPort(viewport);
                                     p.cmd.setScissor(scissor);
                                     
-                                      p.cmd.bindVertexBuffer(p.resources.get(vertexPhysicalHandle, p.frame));
-                                      p.cmd.bindIndexBuffer(p.resources.get(indexPhysicalHandle, p.frame));
+                                      p.cmd.bindVertexBuffer(p.resources.get(vertexHandle));
+                                      p.cmd.bindIndexBuffer(p.resources.get(indexHandle));
 
                                       p.cmd.drawIndexedIndirect(
-                                        p.resources.get(drawCommandPhysicalHandle,p.frame),
+                                        p.resources.get(drawCommandHandle),
                                         0,
                                         maxDrawCount,
                                         sizeof(rhi::DrawIndexedIndirectArgs)

@@ -27,7 +27,7 @@ namespace nitro::renderer
                                   {
                                     auto* set = passCtx.cmd.allocateDescriptorSet(layout);   
     assert(set);
-                                      auto *outputTexture = passCtx.resources.get(physicalOutputHandle, passCtx.frame);
+                                      auto *outputTexture = passCtx.resources.get(outputHandle);
                                       rhi::ColorAttachment color{ .texture = outputTexture, .load = rhi::LoadOp::Clear, .clear = {0.9f, 0.3f, 0.2f, 1.0f} };
 
 passCtx.cmd.beginRendering({ .colors = std::span(&color, 1) });

@@ -49,9 +49,8 @@ namespace nitro::renderer
         tonemapOptions.instanceType = frame::ResourceInstanceType::Single;
 
         auto tonemapHandle = ctx.builder.createTexture("Tonemap", tonemapDesc, frame::ResourceSize::textureViewRelative(), tonemapOptions);
-        auto tonemapPhysicalHandle = ctx.builder.get(tonemapHandle)->physicalHandle;
 
-        auto sceneColorPhysicalHandle = ctx.builder.get(sceneColor)->physicalHandle;
+        auto sceneColorHandle = sceneColor;
 
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::Sampler,
@@ -89,7 +88,7 @@ namespace nitro::renderer
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       rhi::TextureBinding binding;
-                                      binding.texture = p.resources.get(sceneColorPhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(sceneColorHandle);
                                       binding.sampler = sampler;
                                       descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
                                       descriptorSet->commit();
@@ -99,7 +98,7 @@ namespace nitro::renderer
 
                                           {
 
-                                              {.texture = p.resources.get(tonemapPhysicalHandle, p.frame),
+                                              {.texture = p.resources.get(tonemapHandle),
                                                .load = rhi::LoadOp::Clear,
                                                .store = rhi::StoreOp::Store}}};
                                             

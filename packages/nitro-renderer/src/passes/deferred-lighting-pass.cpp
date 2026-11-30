@@ -82,18 +82,17 @@ namespace nitro::renderer
         lightingOptions.instanceType = frame::ResourceInstanceType::Single;
 
         auto lightingHandle = ctx.builder.createTexture("Lighting", lightingDesc, frame::ResourceSize::textureViewRelative(), lightingOptions);
-        auto lightingPhysicalHandle = ctx.builder.get(lightingHandle)->physicalHandle;
 
-        auto albedoPhysicalHandle = ctx.builder.get(gbuf.albedo)->physicalHandle;
-        auto normalPhysicalHandle = ctx.builder.get(gbuf.normal)->physicalHandle;
-        auto materialPhysicalHandle = ctx.builder.get(gbuf.material)->physicalHandle;
-        auto emissivePhysicalHandle = ctx.builder.get(gbuf.emissive)->physicalHandle;
-        auto depthPhysicalHandle = ctx.builder.get(gbuf.depth)->physicalHandle;
+        auto albedoHandle = gbuf.albedo;
+        auto normalHandle = gbuf.normal;
+        auto materialHandle = gbuf.material;
+        auto emissiveHandle = gbuf.emissive;
+        auto depthHandle = gbuf.depth;
 
-        auto environmentPhysicalHandle = ctx.builder.get(ctx.scene.environment)->physicalHandle;
-        auto irradiancePhysicalHandle = ctx.builder.get(ctx.scene.irradiance)->physicalHandle;
-        auto prefilterPhysicalHandle = ctx.builder.get(ctx.scene.prefilter)->physicalHandle;
-        auto brdfLUTPhysicalHandle = ctx.builder.get(ctx.scene.brdfLUT)->physicalHandle;
+        auto environmentHandle = ctx.scene.environment;
+        auto irradianceHandle = ctx.scene.irradiance;
+        auto prefilterHandle = ctx.scene.prefilter;
+        auto brdfLUTHandle = ctx.scene.brdfLUT;
 
         rhi::BufferDesc uboDesc;
 
@@ -107,7 +106,6 @@ namespace nitro::renderer
         uboOptions.instanceType = frame::ResourceInstanceType::PerFrame;
 
         auto uboHandle = ctx.builder.createBuffer("Lighting UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(LightingFrame)), uboOptions);
-        auto uboPhysicalHandle = ctx.builder.get(uboHandle)->physicalHandle;
 
         rhi::BufferDesc shadowUBODesc;
 
@@ -121,9 +119,8 @@ namespace nitro::renderer
         shadowUBOOptions.instanceType = frame::ResourceInstanceType::PerFrame;
 
         auto shadowUboHandle = ctx.builder.createBuffer("Shadow UBO", shadowUBODesc, frame::ResourceSize::bufferAbsolute(sizeof(ShadowFrame)), shadowUBOOptions);
-        auto shadowUboPhysicalHandle = ctx.builder.get(shadowUboHandle)->physicalHandle;
 
-        auto ssaoPhysicalHandle = ctx.builder.get(ssao.output)->physicalHandle;
+        auto ssaoHandle = ssao.output;
         std::vector<rhi::RHIDescriptorBinding> bindings = {
             {rhi::RHIDescriptorBinding::Type::UniformBuffer,
              rhi::RHIDescriptorBinding::ShaderStage::Fragment,
@@ -203,11 +200,11 @@ namespace nitro::renderer
         auto sampler = ctx.samplers.linearClamp;
         auto shadowSampler = ctx.samplers.shadow;
         auto nearestSampler = ctx.samplers.nearestClamp;
-        std::array<frame::PhysicalTextureHandle, kCascadeCount> shadowDepths;
+        std::array<frame::LogicalTextureHandle, kCascadeCount> shadowDepths;
 
         for (size_t i = 0; i < shadow.outputs.size(); i++)
         {
-            shadowDepths[i] = ctx.builder.get(shadow.outputs[i])->physicalHandle;
+            shadowDepths[i] = shadow.outputs[i];
         }
         ShadowFrame shadowFrame;
 
@@ -222,10 +219,10 @@ namespace nitro::renderer
 
         auto &renderPass = ctx.builder.addRenderPass("Deferred Lighting", [=](const frame::PassContext &p)
                                                      {
-                                      auto *ubo = p.resources.get(uboPhysicalHandle, p.frame);
+                                      auto *ubo = p.resources.get(uboHandle);
                                       ubo->upload(&lightingFrame, sizeof(LightingFrame));
 
-                                      auto *shadowUbo = p.resources.get(shadowUboPhysicalHandle, p.frame);
+                                      auto *shadowUbo = p.resources.get(shadowUboHandle);
                                       shadowUbo->upload(&shadowFrame, sizeof(ShadowFrame));
 
                                       auto *descriptorSet = p.cmd.allocateDescriptorSet(layout);
@@ -234,31 +231,31 @@ namespace nitro::renderer
                                       rhi::TextureBinding textureBinding;
                                       textureBinding.sampler = sampler;
 
-                                      textureBinding.texture = p.resources.get(albedoPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(albedoHandle);
                                       descriptorSet->writeTexture(textureBinding, 1, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(normalPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(normalHandle);
                                       descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(materialPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(materialHandle);
                                       descriptorSet->writeTexture(textureBinding, 3, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(emissivePhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(emissiveHandle);
                                       descriptorSet->writeTexture(textureBinding, 4, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(depthPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(depthHandle);
                                       descriptorSet->writeTexture(textureBinding, 5, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(environmentPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(environmentHandle);
                                       descriptorSet->writeTexture(textureBinding, 6, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(irradiancePhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(irradianceHandle);
                                       descriptorSet->writeTexture(textureBinding, 7, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(prefilterPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(prefilterHandle);
                                       descriptorSet->writeTexture(textureBinding, 8, rhi::ImageLayout::ShaderReadOnly);
 
-                                      textureBinding.texture = p.resources.get(brdfLUTPhysicalHandle, p.frame);
+                                      textureBinding.texture = p.resources.get(brdfLUTHandle);
                                       descriptorSet->writeTexture(textureBinding, 9, rhi::ImageLayout::ShaderReadOnly);
 
                                          descriptorSet->writeBuffer(shadowUbo, 10);
@@ -267,11 +264,11 @@ namespace nitro::renderer
                                     
                    for(size_t i=0; i < shadowDepths.size(); i++){
 
-                                      textureBinding.texture = p.resources.get(shadowDepths[i], p.frame);
+                                      textureBinding.texture = p.resources.get(shadowDepths[i]);
                                       descriptorSet->writeTexture(textureBinding, 11 +i, rhi::ImageLayout::ShaderReadOnly);
                          }
                          textureBinding.sampler = nearestSampler;
-     textureBinding.texture = p.resources.get(ssaoPhysicalHandle, p.frame);
+     textureBinding.texture = p.resources.get(ssaoHandle);
                                       descriptorSet->writeTexture(textureBinding, 15, rhi::ImageLayout::ShaderReadOnly);
 
                                    
@@ -280,7 +277,7 @@ namespace nitro::renderer
 
                                       rhi::RenderingDesc renderPassDesc;
 
-                                      renderPassDesc.colors = {{{.texture = p.resources.get(lightingPhysicalHandle, p.frame),
+                                      renderPassDesc.colors = {{{.texture = p.resources.get(lightingHandle),
                                                                  .load = rhi::LoadOp::Clear,
                                                                  .store = rhi::StoreOp::Store}}};
 
@@ -307,7 +304,13 @@ namespace nitro::renderer
                                .read(gbuf.emissive, rhi::ResourceState::ShaderRead)
                                .read(gbuf.depth, rhi::ResourceState::ShaderRead)
                                .read(ssao.output, rhi::ResourceState::ShaderRead)
-                               .write(lightingHandle, rhi::ResourceState::RenderTarget);
+                               .write(lightingHandle, rhi::ResourceState::RenderTarget)
+                               .read(uboHandle, rhi::ResourceState::UniformBuffer)
+                               .read(shadowUboHandle, rhi::ResourceState::UniformBuffer)
+                               .read(environmentHandle, rhi::ResourceState::ShaderRead)
+                               .read(irradianceHandle, rhi::ResourceState::ShaderRead)
+                               .read(prefilterHandle, rhi::ResourceState::ShaderRead)
+                               .read(brdfLUTHandle, rhi::ResourceState::ShaderRead);
 
         for (auto &s : shadow.outputs)
         {

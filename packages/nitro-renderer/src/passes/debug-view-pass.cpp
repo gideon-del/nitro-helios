@@ -26,9 +26,7 @@ namespace nitro::renderer
 
         auto outputHandle = ctx.builder.createTexture("Depth Debug", outputDesc, frame::ResourceSize::textureViewRelative(), outputOptions);
 
-        auto outputPhysicalHandle = ctx.builder.get(outputHandle)->physicalHandle;
-
-        auto sourcePhysicalHandle = ctx.builder.get(source)->physicalHandle;
+              auto sourceHandle = source;
 
         std::vector<rhi::RHIDescriptorBinding> bindings{{.type = rhi::RHIDescriptorBinding::Type::Sampler,
                                                          .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
@@ -57,7 +55,7 @@ namespace nitro::renderer
                                   {
         auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
          rhi::TextureBinding binding;
-         binding.texture = p.resources.get(sourcePhysicalHandle, p.frame);
+         binding.texture = p.resources.get(sourceHandle);
          binding.sampler = sampler;
 
          descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
@@ -65,7 +63,7 @@ namespace nitro::renderer
         
          rhi::RenderingDesc renderPassDesc;
          rhi::ColorAttachment coloAttachment;
-         coloAttachment.texture = p.resources.get(outputPhysicalHandle, p.frame);
+         coloAttachment.texture = p.resources.get(outputHandle);
          coloAttachment.load = rhi::LoadOp::DontCare;
          coloAttachment.store = rhi::StoreOp::Store;
 

@@ -13,14 +13,26 @@ namespace nitro::frame
     constexpr int kExternalProducer = -1;
     class RenderGraphBuilder;
 
+    class PassResources
+    {
+    public:
+        PassResources(const ResourceManager &resourceManager, RenderGraphBuilder &renderGraph, const CompiledRenderGraph::Step &step, ResourceFrameInfo frame) : m_rm(resourceManager), m_renderGraph(renderGraph), m_step(step), m_frame(frame) {}
+        rhi::RHITexture *get(LogicalTextureHandle h) const;
+        rhi::RHIBuffer *get(LogicalBufferHandle h) const;
+
+    private:
+        const ResourceManager &m_rm;
+        RenderGraphBuilder &m_renderGraph;
+        const CompiledRenderGraph::Step &m_step;
+        ResourceFrameInfo m_frame;
+    };
     struct PassContext
     {
         rhi::RHICommandBuffer &cmd;
-        const ResourceManager &resources;
+        const PassResources &resources;
         const RenderView &view;
-        ResourceFrameInfo frame;
     };
-    // TODO: Create a PassResource to block passes from accessing resources they did not declare
+
     using RenderPassExecute = std::function<void(PassContext &)>;
 
     struct LogicalKey

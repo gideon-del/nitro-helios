@@ -34,7 +34,6 @@ namespace nitro::renderer
         ambientOptions.instanceType = frame::ResourceInstanceType::Single;
 
         auto ambientHandle = ctx.builder.createTexture("AO Texture", ambientDesc, frame::ResourceSize::textureViewRelative(0.5f), ambientOptions);
-        auto ambientPhysicalHandle = ctx.builder.get(ambientHandle)->physicalHandle;
 
         rhi::BufferDesc uboDesc;
         uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
@@ -47,7 +46,6 @@ namespace nitro::renderer
         uboOptions.instanceType = frame::ResourceInstanceType::PerFrame;
 
         auto uboHandle = ctx.builder.createBuffer("Ambient Occlusion UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(AmbientOcclusionUBO)), uboOptions);
-        auto uboPhysicalHandle = ctx.builder.get(uboHandle)->physicalHandle;
 
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::Sampler,
@@ -83,11 +81,11 @@ namespace nitro::renderer
 
         auto pipeline = ctx.pipelines.get(pipelineDesc);
 
-        auto samplePhysicalHandle = ctx.builder.get(ctx.scene.occlusionSamples)->physicalHandle;
-        auto noisePhysicalHandle = ctx.builder.get(ctx.scene.occlusionNoise)->physicalHandle;
+        auto samplesHandle = ctx.scene.occlusionSamples;
+        auto noiseHandle = ctx.scene.occlusionNoise;
 
-        auto depthPhysicalHandle = ctx.builder.get(gBuf.depth)->physicalHandle;
-        auto normalPhysicalHandle = ctx.builder.get(gBuf.normal)->physicalHandle;
+        auto depthHandle = gBuf.depth;
+        auto normalHandle = gBuf.normal;
 
         AmbientOcclusionUBO uboData{
             .view = ctx.request.camera.view,
@@ -103,25 +101,25 @@ namespace nitro::renderer
 
         ctx.builder.addRenderPass("Ambient Occlusion", [=](const frame::PassContext &p)
                                   {
-                                      auto ubo = p.resources.get(uboPhysicalHandle, p.frame);
+                                      auto ubo = p.resources.get(uboHandle);
 
                                       ubo->upload(&uboData, sizeof(AmbientOcclusionUBO));
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       rhi::TextureBinding binding;
                                       binding.sampler = nearestSampler;
-                                      binding.texture = p.resources.get(depthPhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(depthHandle);
                                       descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
 
-                                      binding.texture = p.resources.get(normalPhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(normalHandle);
                                       descriptorSet->writeTexture(binding, 1, rhi::ImageLayout::ShaderReadOnly);
 
-                                      descriptorSet->writeStorageImage(p.resources.get(ambientPhysicalHandle, p.frame), 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
+                                      descriptorSet->writeStorageImage(p.resources.get(ambientHandle), 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
 
-                                      descriptorSet->writeBuffer(p.resources.get(samplePhysicalHandle, p.frame), 3);
+                                      descriptorSet->writeBuffer(p.resources.get(samplesHandle), 3);
 
                                       binding.sampler = sampler;
-                                      binding.texture = p.resources.get(noisePhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(noiseHandle);
                                       descriptorSet->writeTexture(binding, 4, rhi::ImageLayout::ShaderReadOnly);
 
                                       descriptorSet->writeBuffer(ubo, 5);
@@ -138,7 +136,10 @@ namespace nitro::renderer
             .read(gBuf.normal, rhi::ResourceState::ShaderRead)
             .read(ctx.scene.occlusionNoise, rhi::ResourceState::ShaderRead)
             .read(ctx.scene.occlusionSamples, rhi::ResourceState::ShaderRead)
-            .write(ambientHandle, rhi::ResourceState::ShaderWrite);
+            .write(ambientHandle, rhi::ResourceState::ShaderWrite)
+            .read(uboHandle, rhi::ResourceState::UniformBuffer)
+            .read(noiseHandle, rhi::ResourceState::ShaderRead)
+            .read(samplesHandle, rhi::ResourceState::ShaderRead);
 
         AmbientOcclusionOutput ambientOutput{
             .output = ambientHandle};

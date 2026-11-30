@@ -1,0 +1,198 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "tile-light.glsl"
+layout(local_size_x=16, local_size_y=16, local_size_z=1) in;
+
+
+ 
+shared uint minDepthInt;
+shared uint maxDepthInt;
+shared uint lightCount;
+shared uint lightIndices[MAX_LIGHTS_PER_TILE];
+shared vec3 sharedTopNormal;
+shared vec3 sharedBottomNormal;
+shared vec3 sharedLeftNormal;
+shared vec3 sharedRightNormal;
+
+
+
+layout(set=0,binding=2) uniform Camera {
+    mat4 view;
+    mat4 invProj;
+    vec2 screenSize;
+    float nearPlane;
+    float farPlane;
+    uint numTilesX;
+    uint numTilesY;
+    uint totalLightCount;
+} camera;
+layout(set=0, binding=3) uniform sampler2D depthTexture;
+layout(std430,set=0, binding=4) buffer LightBuffer {
+ PointLight pointLights[];
+};
+
+layout(std430,set=0, binding=5) buffer TileLightCounts {
+    uint tileLightCount[];
+};
+layout(std430,set=0, binding=6) buffer TileLightIndices {
+    uint tileLightIndices[];
+};
+
+
+
+struct TileFrustum {
+    vec3 topNormal;
+    vec3 bottomNormal;
+    vec3 leftNormal;
+    vec3 rightNormal;
+    float tileNear;
+    float tileFar;
+};
+
+
+float linearizeDepth(float depthNDC, float near, float far) {
+return (near * far) / (far - depthNDC * (far - near));
+}
+
+
+bool lightOverlapTest(PointLight light, float tileNear, float tileFar, mat4 cameraView) {
+ float lightZ = (cameraView * vec4(light.position.xyz,1.0)).z;
+ float lightNear = -lightZ - light.radius;
+ float lightFar = -lightZ + light.radius;
+
+ return lightNear <= tileFar && lightFar >= tileNear;
+}
+vec2 convertToNDC(vec2 tile, vec2 screenSize) {
+ return ((tile * vec2(float(TILE_SIZE)))  / screenSize) * 2.0 - 1.0;
+}
+vec3 reconstructCameraViewProj(vec2 tile, vec2 screenSize, mat4 invProj) {
+    vec4 clip =  invProj * vec4(convertToNDC(vec2(tile.x,tile.y), screenSize),1.0,1.0);
+    return clip.xyz / clip.w;
+}
+TileFrustum calculateTileFrustum(vec2 tile, vec2 screenSize, mat4 invProj,float tileNear, float tileFar) {
+
+vec3 topLeft = reconstructCameraViewProj(vec2(tile.x,tile.y), screenSize, invProj);
+vec3 topRight = reconstructCameraViewProj(vec2(tile.x+1,tile.y), screenSize, invProj);
+vec3 bottomRight = reconstructCameraViewProj(vec2(tile.x+1,tile.y+1), screenSize, invProj);
+vec3 bottomLeft = reconstructCameraViewProj(vec2(tile.x,tile.y+1), screenSize, invProj);
+
+topLeft = normalize(topLeft - vec3(0,0,0));
+topRight = normalize(topRight - vec3(0,0,0));
+bottomRight = normalize(bottomRight - vec3(0,0,0));
+bottomLeft = normalize(bottomLeft - vec3(0,0,0));
+
+TileFrustum frustum;
+frustum.topNormal = normalize(cross(topLeft, topRight));
+frustum.rightNormal = normalize(cross(topRight, bottomRight));
+frustum.bottomNormal = normalize(cross(bottomRight,bottomLeft));
+frustum.leftNormal = normalize(cross(bottomLeft,topLeft));
+frustum.tileFar = tileFar;
+frustum.tileNear = tileNear;
+
+return frustum;
+
+}
+
+bool isLightInTileFrustum(PointLight light, mat4 cameraView,vec3 topNormal, vec3 bottomNormal, vec3 leftNormal, vec3 rightNormal) {
+vec3 lightViewPos = (cameraView * vec4(light.position.xyz,1.0)).xyz;
+
+
+bool isInTop = dot(topNormal, lightViewPos) + light.radius >= 0.0;
+bool isInBottom = dot(bottomNormal,lightViewPos) + light.radius >= 0.0;
+bool isInRight = dot(rightNormal, lightViewPos) + light.radius >= 0.0;
+bool isInLeft =  dot(leftNormal, lightViewPos) + light.radius >= 0.0;
+
+return isInBottom && isInTop && isInRight && isInLeft;
+}
+void main() {
+  
+  ivec2 tileId = ivec2(gl_WorkGroupID.xy);
+
+  ivec2 p =ivec2(gl_GlobalInvocationID.xy);
+
+  
+
+    if (gl_LocalInvocationIndex == 0) {
+        minDepthInt = 0xFFFFFFFFu; 
+        maxDepthInt = 0u;  
+        lightCount = 0u;
+    }
+
+    barrier();
+
+   bool  valid = all(lessThan(p, ivec2(camera.screenSize)));
+float depth = valid ? texelFetch(depthTexture, p, 0).r : 1.0;
+
+if (valid && depth < 1.0) {                 
+    atomicMin(minDepthInt, floatBitsToUint(depth));
+    atomicMax(maxDepthInt, floatBitsToUint(depth));
+}
+    barrier();
+
+    float minDepth = uintBitsToFloat(minDepthInt);
+    float maxDepth = uintBitsToFloat(maxDepthInt);
+   
+
+    float tileNear = linearizeDepth(minDepth, camera.nearPlane, camera.farPlane);
+    float tileFar = linearizeDepth(maxDepth, camera.nearPlane, camera.farPlane);
+
+    uint groupSizeX = 16u;
+    uint groupSizeY = 16u;
+    uint totalThreadsInGroup = groupSizeX*groupSizeY;
+    uint totalLightCount = camera.totalLightCount;
+     
+    uint lightsPerThread = uint(ceil(float(totalLightCount) / float(totalThreadsInGroup)));
+    bool emptyTile = (maxDepthInt == 0u);
+     if(gl_LocalInvocationIndex == 0) {
+        TileFrustum tileFrustum = calculateTileFrustum(vec2(float(tileId.x), float(tileId.y)),camera.screenSize,camera.invProj, tileNear, tileFar );
+       sharedTopNormal = tileFrustum.topNormal;
+       sharedBottomNormal = tileFrustum.bottomNormal;
+       sharedLeftNormal = tileFrustum.leftNormal;
+       sharedRightNormal = tileFrustum.rightNormal;
+     }
+    barrier();
+    
+    for(uint n=0u; n < lightsPerThread;n++){
+        uint lightIdx = gl_LocalInvocationIndex + (n * totalThreadsInGroup);
+    
+        if(emptyTile || lightIdx >= totalLightCount){
+            continue;
+        }
+          bool passesDepth = lightOverlapTest(pointLights[lightIdx], tileNear, tileFar, camera.view);
+    bool passesFrustum = isLightInTileFrustum(pointLights[lightIdx], camera.view,
+        sharedTopNormal, sharedBottomNormal, sharedLeftNormal, sharedRightNormal);
+
+if(passesDepth &&  passesFrustum){
+    uint slot = atomicAdd(lightCount,1u);
+            if(slot < MAX_LIGHTS_PER_TILE){
+                lightIndices[slot] = lightIdx;
+            }
+}
+    }
+
+    barrier();
+      uint numTilesX = uint(gl_NumWorkGroups.x);
+    uint tile = tileId.y * numTilesX + tileId.x;
+     uint base = (tileId.y * numTilesX + tileId.x) * MAX_LIGHTS_PER_TILE;
+       uint count = min(lightCount, MAX_LIGHTS_PER_TILE);
+
+       for(uint i=gl_LocalInvocationIndex; i < count;i += TILE_SIZE * TILE_SIZE){
+      tileLightIndices[base + i] = lightIndices[i];    
+     }
+   if(gl_LocalInvocationIndex==0) {
+  
+    tileLightCount[tile] = lightCount;
+     
+     
+   }
+
+    
+
+    
+    
+
+
+   
+
+
+}

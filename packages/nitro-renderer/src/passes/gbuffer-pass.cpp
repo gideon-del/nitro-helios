@@ -26,8 +26,6 @@ namespace nitro::renderer
 
         auto albedoHandle = ctx.builder.createTexture("GBuffer/Albedo", albedoDesc, frame::ResourceSize::textureViewRelative(), albedoOptions);
 
-        auto albedoPhysicalHandle = ctx.builder.get(albedoHandle)->physicalHandle;
-
         rhi::TextureDesc normalDesc;
         normalDesc.format = rhi::TextureDesc::ImageFormat::ColorRG8U;
         normalDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
@@ -39,8 +37,6 @@ namespace nitro::renderer
         normalOptions.instanceType = frame::ResourceInstanceType::Single;
 
         auto normalHandle = ctx.builder.createTexture("GBuffer/Normal", normalDesc, frame::ResourceSize::textureViewRelative(), normalOptions);
-
-        auto normalPhysicalHandle = ctx.builder.get(normalHandle)->physicalHandle;
 
         rhi::TextureDesc materialDesc;
         materialDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA8;
@@ -54,8 +50,6 @@ namespace nitro::renderer
 
         auto materialHandle = ctx.builder.createTexture("GBuffer/Material", materialDesc, frame::ResourceSize::textureViewRelative(), materialOptions);
 
-        auto materialPhysicalHandle = ctx.builder.get(materialHandle)->physicalHandle;
-
         rhi::TextureDesc emissiveDesc;
         emissiveDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         emissiveDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
@@ -67,8 +61,6 @@ namespace nitro::renderer
         emissiveOptions.instanceType = frame::ResourceInstanceType::Single;
 
         auto emissiveHandle = ctx.builder.createTexture("GBuffer/Emissive", emissiveDesc, frame::ResourceSize::textureViewRelative(), emissiveOptions);
-
-        auto emissivePhysicalHandle = ctx.builder.get(emissiveHandle)->physicalHandle;
 
         std::vector<rhi::RHIDescriptorBinding> bindings = {
             {rhi::RHIDescriptorBinding::Type::UniformBuffer, rhi::RHIDescriptorBinding::ShaderStage::Vertex, 2},
@@ -116,44 +108,44 @@ namespace nitro::renderer
             .proj = ctx.request.camera.proj};
 
         auto maxDrawCount = cull.maxDrawCount;
-        auto meshInstancePhysicalHandle = ctx.builder.get(ctx.scene.instances)->physicalHandle;
-        auto materialBufferPhysicalHandle = ctx.builder.get(ctx.scene.materials)->physicalHandle;
+        auto meshInstanceHandle = ctx.scene.instances;
+        auto materialBufferHandle = ctx.scene.materials;
 
         auto materialSet = ctx.request.sceneData->materialTextureSet;
-        auto depthPhysicalHandle = ctx.builder.get(prepass.depth)->physicalHandle;
-        auto vertexPhysicalHandle = ctx.builder.get(ctx.scene.vertices)->physicalHandle;
-        auto indexPhysicalHandle = ctx.builder.get(ctx.scene.indices)->physicalHandle;
-        auto drawCommandPhysicalHandle = ctx.builder.get(cull.drawCommands)->physicalHandle;
+        auto depthHandle = prepass.depth;
+        auto vertexHandle = ctx.scene.vertices;
+        auto indexHandle = ctx.scene.indices;
+        auto drawCommandHandle = cull.drawCommands;
         ctx.builder.addRenderPass("GBuffer Pass", [=](const frame::PassContext &p)
                                   {
-                                    auto* ubo =p.resources.get(uboPhysicalHandle, p.frame);
+                                    auto* ubo =p.resources.get(uboHandle);
                                     ubo->upload(&camera, sizeof(GeometryCameraBuffer));
 
                                       auto *descriptorSet = p.cmd.allocateDescriptorSet(layout);
                                       descriptorSet->writeBuffer(ubo, 2);
-                                      descriptorSet->writeBuffer(p.resources.get(meshInstancePhysicalHandle, p.frame), 3);
-                                      descriptorSet->writeBuffer(p.resources.get(materialBufferPhysicalHandle, p.frame), 4);
+                                      descriptorSet->writeBuffer(p.resources.get(meshInstanceHandle), 3);
+                                      descriptorSet->writeBuffer(p.resources.get(materialBufferHandle), 4);
                                       descriptorSet->commit();
 
                                       rhi::RenderingDesc renderPassDesc;
                                       renderPassDesc.colors = {
                                           {
-                                              {.texture = p.resources.get(albedoPhysicalHandle, p.frame),
+                                              {.texture = p.resources.get(albedoHandle),
                                                .load = rhi::LoadOp::Clear,
                                                .store = rhi::StoreOp::Store},
-                                              {.texture = p.resources.get(normalPhysicalHandle, p.frame),
+                                              {.texture = p.resources.get(normalHandle),
                                                .load = rhi::LoadOp::Clear,
                                                .store = rhi::StoreOp::Store},
-                                              {.texture = p.resources.get(materialPhysicalHandle, p.frame),
+                                              {.texture = p.resources.get(materialHandle),
                                                .load = rhi::LoadOp::Clear,
                                                .store = rhi::StoreOp::Store},
-                                              {.texture = p.resources.get(emissivePhysicalHandle, p.frame),
+                                              {.texture = p.resources.get(emissiveHandle),
                                                .load = rhi::LoadOp::Clear,
                                                .store = rhi::StoreOp::Store},
 
                                           }};
 
-                                      renderPassDesc.depth.texture = p.resources.get(depthPhysicalHandle, p.frame);
+                                      renderPassDesc.depth.texture = p.resources.get(depthHandle);
 
                                       renderPassDesc.depth.depthLoad = rhi::LoadOp::Load;
                                       renderPassDesc.depth.depthStore = rhi::StoreOp::None;
@@ -178,9 +170,9 @@ namespace nitro::renderer
 
         p.cmd.setViewPort(viewport);
         p.cmd.setScissor(scissor);
-        p.cmd.bindVertexBuffer(p.resources.get(vertexPhysicalHandle, p.frame));
-        p.cmd.bindIndexBuffer(p.resources.get(indexPhysicalHandle, p.frame));
-        p.cmd.drawIndexedIndirect(p.resources.get(drawCommandPhysicalHandle, p.frame),
+        p.cmd.bindVertexBuffer(p.resources.get(vertexHandle));
+        p.cmd.bindIndexBuffer(p.resources.get(indexHandle));
+        p.cmd.drawIndexedIndirect(p.resources.get(drawCommandHandle),
     0,
     maxDrawCount, 
     sizeof(rhi::DrawIndexedIndirectArgs));
@@ -199,7 +191,8 @@ namespace nitro::renderer
             .write(albedoHandle, ResourceState::RenderTarget)
             .write(normalHandle, ResourceState::RenderTarget)
             .write(materialHandle, ResourceState::RenderTarget)
-            .write(emissiveHandle, ResourceState::RenderTarget);
+            .write(emissiveHandle, ResourceState::RenderTarget)
+            .read(uboHandle, rhi::ResourceState::UniformBuffer);
 
         GBufferOutputs output{
             .albedo = albedoHandle,

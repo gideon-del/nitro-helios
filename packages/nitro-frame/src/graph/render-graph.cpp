@@ -1,6 +1,7 @@
 #include <sstream>
 #include <climits>
 #include <ranges>
+#include <algorithm>
 #include "nitro-frame/graph/render-graph.h"
 #include "nitro-core/utils.h"
 #include "nitro-rhi/rhi-texture.h"
@@ -641,11 +642,6 @@ namespace nitro::frame
         std::vector<rhi::TextureBarrier> textureBarriers;
         std::vector<rhi::BufferBarrier> bufferBarriers;
 
-        PassContext context{
-            .cmd = info.cmd,
-            .resources = m_resourceManager,
-            .view = info.view,
-            .frame = info.frameInfo};
         for (auto &step : compiledGraph.steps)
         {
             assert(step.passIdx < (int)m_renderPasses.size() && "Out of range index");
@@ -690,7 +686,12 @@ namespace nitro::frame
             info.cmd.barrier(textureBarriers, bufferBarriers);
 
             auto &execute = pass.getExecute();
-
+            PassResources passResources{m_resourceManager, *this, step, info.frameInfo};
+            PassContext context{
+                .cmd = info.cmd,
+                .resources = passResources,
+                .view = info.view,
+            };
             if (info.timer)
             {
                 auto passName = std::format("{}-{}", pass.name(), std::to_string((int)info.frameInfo.viewHandle.index));
@@ -704,5 +705,32 @@ namespace nitro::frame
             }
         }
     };
+
+    rhi::RHITexture *PassResources::get(LogicalTextureHandle h) const
+    {
+        const LogicalTexture *logical = m_renderGraph.get(h);
+        assert(logical && "stale logical handle");
+
+        const bool declared = std::ranges::any_of(m_step.textureBarriers, [&](const TextureAccess &a)
+                                                  { return a.handle == logical->physicalHandle && a.history == logical->history; });
+
+        assert(declared && "pass uses a texture it did not declare");
+
+        return logical->history ? m_rm.previous(logical->physicalHandle, m_frame)
+                                : m_rm.get(logical->physicalHandle, m_frame);
+    }
+    rhi::RHIBuffer *PassResources::get(LogicalBufferHandle h) const
+    {
+        const LogicalBuffer *logical = m_renderGraph.get(h);
+        assert(logical && "stale logical handle");
+
+        const bool declared = std::ranges::any_of(m_step.bufferBarriers, [&](const BufferAccess &a)
+                                                  { return a.handle == logical->physicalHandle && a.history == logical->history; });
+
+        assert(declared && "pass uses a buffer it did not declare");
+
+        return logical->history ? m_rm.previous(logical->physicalHandle, m_frame)
+                                : m_rm.get(logical->physicalHandle, m_frame);
+    }
 
 } // namespace nitro::frame

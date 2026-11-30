@@ -53,8 +53,6 @@ namespace nitro::renderer
 
         auto uboHandle = ctx.builder.createBuffer("Depth Prepass UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(DepthPrePassCamera)), uboOptions);
 
-        auto uboPhysicalHandle = ctx.builder.get(uboHandle)->physicalHandle;
-
         rhi::TextureDesc depthDesc;
         depthDesc.format = rhi::TextureDesc::ImageFormat::Depth32Float;
         depthDesc.usage = rhi::TextureDesc::Usage::DepthStencil | rhi::TextureDesc::Usage::ShaderRead;
@@ -66,9 +64,8 @@ namespace nitro::renderer
         depthOptions.lifetime = frame::ResourceLifetimeType::Transient;
 
         auto depthHandle = ctx.builder.createTexture("Depth", depthDesc, frame::ResourceSize::textureViewRelative(), depthOptions);
-        auto depthPhysicalHandle = ctx.builder.get(depthHandle)->physicalHandle;
 
-        auto meshInstancePhysicalHandle = ctx.builder.get(ctx.scene.instances)->physicalHandle;
+        auto meshInstanceHandle = ctx.scene.instances;
 
         DepthPrePassCamera camera{
             .view = ctx.request.camera.view,
@@ -76,21 +73,21 @@ namespace nitro::renderer
         };
 
         auto sceneInstanceCount = cull.maxDrawCount;
-        auto vertexPhysicalHandle = ctx.builder.get(ctx.scene.vertices)->physicalHandle;
-        auto indexPhysicalHandle = ctx.builder.get(ctx.scene.indices)->physicalHandle;
-        auto drawCommandPhysicalHandle = ctx.builder.get(cull.drawCommands)->physicalHandle;
+        auto vertexHandle = ctx.scene.vertices;
+        auto indexHandle = ctx.scene.indices;
+        auto drawCommandHandle = cull.drawCommands;
         ctx.builder.addRenderPass("Depth PrePass", [=](const frame::PassContext &p)
                                   {
 
                                     auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
-                                    auto ubo =p.resources.get(uboPhysicalHandle, p.frame);
+                                    auto ubo =p.resources.get(uboHandle);
                                     ubo->upload(&camera, sizeof(DepthPrePassCamera));
                                     descriptorSet->writeBuffer(ubo, 2);
-                                    descriptorSet->writeBuffer(p.resources.get(meshInstancePhysicalHandle, p.frame), 3);
+                                    descriptorSet->writeBuffer(p.resources.get(meshInstanceHandle), 3);
                                     descriptorSet->commit();
 
-                                      auto depthTexture = p.resources.get(depthPhysicalHandle, p.frame);
+                                      auto depthTexture = p.resources.get(depthHandle);
                                       rhi::RenderingDesc renderPassDesc;
                                       renderPassDesc.depth.depthLoad = rhi::LoadOp::Clear;
                                       renderPassDesc.depth.depthStore = rhi::StoreOp::Store;
@@ -113,9 +110,9 @@ namespace nitro::renderer
 
         p.cmd.setViewPort(viewport);
         p.cmd.setScissor(scissor);
-        p.cmd.bindVertexBuffer(p.resources.get(vertexPhysicalHandle, p.frame));
-        p.cmd.bindIndexBuffer(p.resources.get(indexPhysicalHandle, p.frame));
-        p.cmd.drawIndexedIndirect(p.resources.get(drawCommandPhysicalHandle, p.frame),
+        p.cmd.bindVertexBuffer(p.resources.get(vertexHandle));
+        p.cmd.bindIndexBuffer(p.resources.get(indexHandle));
+        p.cmd.drawIndexedIndirect(p.resources.get(drawCommandHandle),
     0,
 sceneInstanceCount, sizeof(rhi::DrawIndexedIndirectArgs));
         
@@ -124,7 +121,8 @@ sceneInstanceCount, sizeof(rhi::DrawIndexedIndirectArgs));
             .read(ctx.scene.indices, rhi::ResourceState::IndexBuffer)
             .read(cull.drawCommands, rhi::ResourceState::IndirectDraw)
             .write(depthHandle, rhi::ResourceState::DepthWrite)
-            .read(ctx.scene.instances, rhi::ResourceState::ShaderRead);
+            .read(ctx.scene.instances, rhi::ResourceState::ShaderRead)
+            .read(uboHandle, rhi::ResourceState::UniformBuffer);
 
         DepthPrepassOutputs output;
         output.depth = depthHandle;

@@ -72,10 +72,9 @@ namespace nitro::renderer
 
         auto drawCountHandle = ctx.builder.createBuffer("Draw Count Buffer/" + std::string(params.name), drawCountDesc, frame::ResourceSize::bufferAbsolute(sizeof(uint32_t)), drawCountOptions);
 
-        auto drawCountPhysicalHandle = ctx.builder.get(drawCountHandle)->physicalHandle;
         ctx.builder.addRenderPass("Clear Draw Count " + std::string(params.name), [=](const frame::PassContext &passCtx)
                                   {
-        auto drawCountBuffer = passCtx.resources.get(drawCountPhysicalHandle, passCtx.frame);
+        auto drawCountBuffer = passCtx.resources.get(drawCountHandle);
         passCtx.cmd.fillBuffer(drawCountBuffer, 0, 4, 0); })
             .write(drawCountHandle, rhi::ResourceState::CopyDst);
 
@@ -93,8 +92,6 @@ namespace nitro::renderer
 
         auto drawCommandHandle = ctx.builder.createBuffer("Draw Commands/" + std::string(params.name), drawCommandDesc, frame::ResourceSize::bufferAbsolute(kMaxDrawCommands * sizeof(rhi::DrawIndexedIndirectArgs)), drawCommandOptions);
 
-        auto drawCommandPhysicalHandle = ctx.builder.get(drawCommandHandle)->physicalHandle;
-
         rhi::BufferDesc uboDesc;
         uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
         uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
@@ -106,8 +103,6 @@ namespace nitro::renderer
         uboOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         auto uboHandle = ctx.builder.createBuffer("Cull UBO" + std::string(params.name), uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(CullParamsUBO)), uboOptions);
-
-        auto uboPhysicalHandle = ctx.builder.get(uboHandle)->physicalHandle;
 
         rhi::TextureDesc hizDesc;
         hizDesc.format = rhi::TextureDesc::ImageFormat::ColorR32;
@@ -121,8 +116,6 @@ namespace nitro::renderer
         hizOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         auto hizHandle = ctx.builder.createTexture("HiZ", hizDesc, frame::ResourceSize::textureAbsolute(1, 1), hizOptions);
-
-        auto hizPhysicalHandle = ctx.builder.get(hizHandle)->physicalHandle;
 
         CullParamsUBO pc;
 
@@ -141,26 +134,26 @@ namespace nitro::renderer
 
         pc.skipNearPlane = params.testNearPlane ? 0u : 1u;
 
-        auto meshesPhysicalHandle = ctx.builder.get(ctx.scene.meshes)->physicalHandle;
-        auto instancesPhysicalHandle = ctx.builder.get(ctx.scene.instances)->physicalHandle;
-        auto instanceIdsPhysicalHandle = ctx.builder.get(ctx.scene.sceneInstanceIds)->physicalHandle;
+        auto meshesHandle = ctx.scene.meshes;
+        auto instancesHandle = ctx.scene.instances;
+        auto instanceIdsHandle = ctx.scene.sceneInstanceIds;
 
         auto sampler = ctx.samplers.linearClamp;
         ctx.builder.addRenderPass("Mesh Compact" + std::string(params.name), [=](const frame::PassContext &p)
                                   {
-                                    auto* ubo = p.resources.get(uboPhysicalHandle, p.frame);
+                                    auto* ubo = p.resources.get(uboHandle);
                                     ubo->upload(&pc, sizeof(CullParamsUBO));
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       descriptorSet->writeBuffer(ubo, 0);
-                                      descriptorSet->writeBuffer(p.resources.get(meshesPhysicalHandle, p.frame), 2);
-                                      descriptorSet->writeBuffer(p.resources.get(instancesPhysicalHandle, p.frame), 3);
-                                      descriptorSet->writeBuffer(p.resources.get(drawCountPhysicalHandle, p.frame), 4);
-                                      descriptorSet->writeBuffer(p.resources.get(drawCommandPhysicalHandle, p.frame), 5);
-                                      descriptorSet->writeBuffer(p.resources.get(instanceIdsPhysicalHandle, p.frame), 6);
+                                      descriptorSet->writeBuffer(p.resources.get(meshesHandle), 2);
+                                      descriptorSet->writeBuffer(p.resources.get(instancesHandle), 3);
+                                      descriptorSet->writeBuffer(p.resources.get(drawCountHandle), 4);
+                                      descriptorSet->writeBuffer(p.resources.get(drawCommandHandle), 5);
+                                      descriptorSet->writeBuffer(p.resources.get(instanceIdsHandle), 6);
 
                                       rhi::TextureBinding binding;
-                                      binding.texture = p.resources.get(hizPhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(hizHandle);
                                       binding.sampler = sampler;
 
                                       descriptorSet->writeTexture(binding, 7, rhi::ImageLayout::ShaderReadOnly);
@@ -176,7 +169,8 @@ namespace nitro::renderer
             .read(ctx.scene.sceneInstanceIds, rhi::ResourceState::ShaderRead)
             .read(hizHandle, rhi::ResourceState::ShaderRead)
             .write(drawCountHandle, rhi::ResourceState::ShaderWrite)
-            .write(drawCommandHandle, rhi::ResourceState::ShaderWrite);
+            .write(drawCommandHandle, rhi::ResourceState::ShaderWrite)
+            .read(uboHandle, rhi::ResourceState::UniformBuffer);
 
         CullOutputs output{
             .drawCommands = drawCommandHandle,

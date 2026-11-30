@@ -14,6 +14,8 @@ namespace nitro::renderer
         float intensity = 1.0f;
         float pad[2];
     };
+
+    static_assert(sizeof(PointLightDesc) == 48);
     struct LightManagerFrameResource
     {
         rhi::RHIBuffer *lightBuffer = nullptr;

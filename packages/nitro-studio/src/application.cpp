@@ -163,6 +163,7 @@ namespace nitro::studio
     Application::~Application()
     {
         m_device->waitIdle();
+        m_device->destroyTimer(m_rendererTimer);
         destroyEnvironment();
     }
 

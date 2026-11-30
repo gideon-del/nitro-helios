@@ -26,8 +26,6 @@ namespace nitro::renderer
 
         auto blurHandle = ctx.builder.createTexture("Bilateral Blur/" + std::string(params.name), blurDesc, frame::ResourceSize::textureViewRelative(0.5f), blurOptions);
 
-        auto blurPhysicalHandle = ctx.builder.get(blurHandle)->physicalHandle;
-
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {
                 .type = rhi::RHIDescriptorBinding::Type::Sampler,
@@ -59,7 +57,7 @@ namespace nitro::renderer
             .radius = params.radius,
             .depthSigma = params.depthSigma};
 
-        auto sourcePhysicalHandle = ctx.builder.get(params.source)->physicalHandle;
+        auto sourceHandle = params.source;
         auto sampler = ctx.samplers.nearestClamp;
 
         ctx.builder.addRenderPass("Bilateral Blur/" + std::string(params.name), [=](const frame::PassContext &p)
@@ -67,11 +65,11 @@ namespace nitro::renderer
                                       auto *descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       rhi::TextureBinding binding;
-                                      binding.texture = p.resources.get(sourcePhysicalHandle, p.frame);
+                                      binding.texture = p.resources.get(sourceHandle);
                                       binding.sampler = sampler;
                                       descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
 
-                                      descriptorSet->writeStorageImage(p.resources.get(blurPhysicalHandle, p.frame), 1, rhi::ImageLayout::General, rhi::TextureSubresource{});
+                                      descriptorSet->writeStorageImage(p.resources.get(blurHandle), 1, rhi::ImageLayout::General, rhi::TextureSubresource{});
 
                                       descriptorSet->commit();
 

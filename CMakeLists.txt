@@ -10,7 +10,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 find_package(Vulkan REQUIRED)
 find_package(glfw3 REQUIRED) 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin/shaders")
-file(GLOB_RECURSE SHADER_SOURCES
+
+set(SHADER_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders/common")
+file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.vert"
     "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag"
     "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.comp"
@@ -23,9 +25,19 @@ file(RELATIVE_PATH REL_PATH
     )
    
     set(OUT_FILE "${CMAKE_BINARY_DIR}/bin/shaders/${REL_PATH}.spv")
+     set(DEP_FILE "${OUT_FILE}.d")
      get_filename_component(OUT_DIR ${OUT_FILE} DIRECTORY)
     file(MAKE_DIRECTORY ${OUT_DIR})
-    add_custom_command(OUTPUT ${OUT_FILE} COMMAND ${Vulkan_GLSLC_EXECUTABLE} ${SOURCE} -o ${OUT_FILE} DEPENDS ${SOURCE})
+    add_custom_command(OUTPUT ${OUT_FILE} COMMAND 
+    ${Vulkan_GLSLC_EXECUTABLE} ${SOURCE} 
+    -o ${OUT_FILE} 
+    -I ${SHADER_INCLUDE_DIR}
+    -MD -MF ${DEP_FILE}
+
+    DEPFILE ${DEP_FILE}
+    DEPENDS ${SOURCE}
+     COMMENT "glslc ${REL_PATH}"
+    )
     list(APPEND SPIRV_BINARIES ${OUT_FILE})
 endforeach()
 

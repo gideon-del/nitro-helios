@@ -21,7 +21,8 @@ namespace nitro::rhi
         Present,
 
         VertexBuffer,
-        IndexBuffer
+        IndexBuffer,
+        UniformBuffer
     };
     enum class ImageLayout
     {
