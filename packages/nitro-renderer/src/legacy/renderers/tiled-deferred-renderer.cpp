@@ -141,7 +141,7 @@ namespace nitro::renderer
           m_swapchain(swapchain),
           m_isMetal(isMetal)
     {
-        rhi::RHITexture *hdrTexture = loadHDRImage(m_device, "./assets/flamingo_pan_2k.hdr");
+        rhi::RHITexture *hdrTexture = loadHDRImage(m_device, "./assets/environments/flamingo_pan_2k.hdr");
         m_cubemapTexture = createCubeMap(m_device, hdrTexture, 512, shaderDir, isMetal);
         m_irradianceTexture = generateIrradianceMap(m_device, m_cubemapTexture, 64, shaderDir, isMetal);
         m_prefilterMap = generatePrefliteredMap(m_device, m_cubemapTexture, 512, shaderDir, isMetal);
@@ -447,7 +447,7 @@ namespace nitro::renderer
                 ssaoPc.textureSize = settings.viewportSize;
                 ssaoPc.totalSamples = static_cast<uint>(ctx.ssaoSamples.samples.size());
                 ssaoPc.radius = settings.ssao.radius;
-                // m_ssaoPass->execute(cmd, ssaoPc, resources, ssaoTextures.ssaoTex, ctx.ssaoSamples.samples, settings.ssao.depthSigma);
+                m_ssaoPass->execute(cmd, ssaoPc, resources, ssaoTextures.ssaoTex, ctx.ssaoSamples.samples, settings.ssao.depthSigma);
             },
         });
 
