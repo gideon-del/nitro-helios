@@ -7,6 +7,7 @@ namespace nitro::renderer
     {
         frame::LogicalBufferHandle count;
         frame::LogicalBufferHandle indices;
+        uint32_t numTilesX;
     };
 
     TileLightCullOutput addTileLightCullPass(RenderContext &ctx, frame::LogicalTextureHandle depth);

@@ -56,6 +56,14 @@ namespace nitro::studio
         return samples;
     };
 
+    static glm::vec3 hsvToRgb(float h, float s, float v)
+    {
+        glm::vec3 k = glm::vec3(0.0f, 4.0f, 2.0f);
+        glm::vec3 p = glm::abs(glm::mod(h * 6.0f + k, 6.0f) - 3.0f);
+        glm::vec3 rgb = glm::clamp(p - 1.0f, 0.0f, 1.0f);
+        return v * glm::mix(glm::vec3(1.0f), rgb, s);
+    }
+
     static rhi::RHITexture *generateSSAONoiseTexture(std::shared_ptr<rhi::RHIDevice> device)
     {
         std::vector<glm::vec4> noiseSamples;
@@ -141,7 +149,7 @@ namespace nitro::studio
             bakeEnvironment(m_hdrFiles[m_selectedHdr]);
         }
         // m_scene.loadGltfScene("./assets/gltf/ABeautifulGame/glTF/ABeautifulGame.gltf", m_device);
-        m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+        m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -280,6 +288,34 @@ namespace nitro::studio
         m_device->destroy(m_environment.brdfLut);
     }
 
+    void Application::spawnLight()
+    {
+        if (!m_sponzaAABB.isValid())
+            return;
+        std::mt19937 rng(1234);
+
+        std::uniform_real_distribution<float> zDist(m_sponzaAABB.min.z, m_sponzaAABB.max.z);
+        std::uniform_real_distribution<float> xDist(m_sponzaAABB.min.x, m_sponzaAABB.max.x);
+        std::uniform_real_distribution<float> yDist(m_sponzaAABB.min.y, m_sponzaAABB.max.y);
+        std::uniform_real_distribution<float> hueDist(0.0f, 1.0f);
+
+        for (int32_t i = 0; i < m_lightSpawnSettings.count; i++)
+        {
+            float x = xDist(rng);
+            float y = yDist(rng);
+            float z = zDist(rng);
+            glm::vec3 pos{x, y, z};
+
+            glm::vec3 color = hsvToRgb(hueDist(rng), 1.0f, 1.0f);
+            auto entityHandle = m_scene.addPointLightEntity(m_lightSpawnSettings.radius, m_lightSpawnSettings.intensity, color);
+
+            if (auto *entity = m_entityStore->get(entityHandle))
+            {
+                entity->transformation.setTranslation(pos);
+                m_scene.updateEntity(entityHandle);
+            }
+        }
+    };
     void Application::handleResize()
     {
 
@@ -375,8 +411,9 @@ namespace nitro::studio
             "SpeculaIBL",
             "Shadow Cascade",
             "SSAO",
+            "Tile Light",
         };
-        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::SSAO) + 1);
+        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::TileLights) + 1);
 
         int mode = static_cast<int>(m_pipelineSettings.debugMode);
         if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
@@ -442,13 +479,31 @@ namespace nitro::studio
 
         ImGui::Text("Render Passes");
 
-        for (auto &[passName, frameTime] : renderPassesTimes)
+        for (auto &entry : renderPassesTimes)
         {
-            if (passName == "frame-time")
+            if (entry.name == "frame-time")
                 continue;
 
-            ImGui::Text("%s : %.2f ms", passName.c_str(), frameTime);
+            ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
         }
+
+        ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
+
+        ImGui::SeparatorText("Point Lights");
+        ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);
+        ImGui::DragFloat("Light Radius", &m_lightSpawnSettings.radius, 0.05f, 0.5f, 15.0f);
+        ImGui::DragInt("Light Count", &m_lightSpawnSettings.count, 1, 1, 4096);
+
+        if (ImGui::Button("Spawn Light"))
+        {
+            spawnLight();
+        }
+
+        if (ImGui::Button("Clear Light"))
+        {
+            m_scene.clearPointLights();
+        }
+
         ImGui::End();
         m_device->endImGuiFrame();
         m_device->drawImGui(cmd);

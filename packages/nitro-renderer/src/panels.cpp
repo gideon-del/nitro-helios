@@ -150,12 +150,12 @@ namespace nitro::renderer
 
             ImGui::Text("Render Passes");
 
-            for (auto &[passName, frameTime] : stats.perpassTimer)
+            for (auto &entry : stats.perpassTimer)
             {
-                if (passName == "frame-time")
+                if (entry.name == "frame-time")
                     continue;
 
-                ImGui::Text("%s : %.2f ms", passName.c_str(), frameTime);
+                ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
             }
         }
     }

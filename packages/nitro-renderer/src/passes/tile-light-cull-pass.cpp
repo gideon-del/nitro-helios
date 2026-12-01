@@ -16,7 +16,10 @@ namespace
         uint32_t numTilesX;
         uint32_t numTilesY;
         uint32_t totalLightCount;
+        uint32_t _pad;
     };
+
+    static_assert(sizeof(CameraUBO) == 160);
 
 }
 namespace nitro::renderer
@@ -124,11 +127,7 @@ namespace nitro::renderer
 
                                       p.cmd.bindComputePipeline(pipeline);
                                       p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
-
-                                      uint32_t groupX = std::max((p.view.size.width) + 15 / 16, 1u);
-                                      uint32_t groupY = std::max((p.view.size.height) + 15 / 16, 1u);
-
-                                      p.cmd.dispatch(groupX, groupY, 1); })
+p.cmd.dispatch(uboData.numTilesX, uboData.numTilesY, 1); })
             .read(uboHandle, rhi::ResourceState::UniformBuffer)
             .read(pointLightHandle, rhi::ResourceState::ShaderRead)
             .write(lightCountHandle, rhi::ResourceState::ShaderWrite)
@@ -137,7 +136,8 @@ namespace nitro::renderer
 
         TileLightCullOutput cullOutput{
             .count = lightCountHandle,
-            .indices = lightIndicesHandle};
+            .indices = lightIndicesHandle,
+            .numTilesX = uboData.numTilesX};
 
         return cullOutput;
     }

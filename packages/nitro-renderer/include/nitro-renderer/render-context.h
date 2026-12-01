@@ -113,7 +113,8 @@ namespace nitro::renderer
             DiffuseIBL,
             SpecularIBL,
             Cascade,
-            SSAO
+            SSAO,
+            TileLights
         } debugMode = DebugMode::Lit;
 
         struct Lighting

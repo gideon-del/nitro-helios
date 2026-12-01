@@ -17,19 +17,18 @@ namespace nitro::rhi::vulkan
         bool used = false;
         uint32_t count = 0;
         std::unordered_map<std::string, uint32_t> nameToIndex;
+        std::vector<std::string> names;
     };
     class VulkanTimer : public RHITimer
     {
     public:
-        VulkanTimer(VulkanDevice *device, uint32_t maxTimers = 16);
+        VulkanTimer(VulkanDevice *device, uint32_t maxTimers = 64);
         ~VulkanTimer() override;
 
         void beginFrame(RHICommandBuffer *cmd) override;
         void begin(RHICommandBuffer *cmd, const std::string &name) override;
         void end(RHICommandBuffer *cmd, const std::string &name) override;
         void endFrame() override;
-        float getResult(const std::string &name) const override;
-        TimerResult getAllResults() const override { return m_results; };
 
     private:
         VulkanDevice *m_device;
@@ -40,6 +39,5 @@ namespace nitro::rhi::vulkan
         uint32_t m_queryCount;
 
         std::vector<uint64_t> m_timestamps;
-        TimerResult m_results;
     };
 }

@@ -86,7 +86,7 @@ namespace nitro::renderer
 
         return assetManager->import(baseDir / image.uri);
     };
-    void Scene::loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device)
+    geometry::AABB Scene::loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device)
     {
         tinygltf::TinyGLTF loader;
         loader.SetImagesAsIs(true);
@@ -104,6 +104,7 @@ namespace nitro::renderer
         tinygltf::Scene defaultScene = model.scenes[model.defaultScene];
         std::vector<GPUMaterialHandle> materialIndices;
 
+        geometry::AABB bounds;
         auto t0 = std::chrono::high_resolution_clock::now();
         for (auto &gltfMaterial : model.materials)
         {
@@ -257,8 +258,13 @@ namespace nitro::renderer
                     auto name = mesh.name;
                     auto meshId = meshManager->addMesh(mesh);
 
-                    addMeshEntity(meshId, material, transformation, name);
+                    auto handle = addMeshEntity(meshId, material, transformation, name);
 
+                    if (auto *e = m_entityStore->get(handle))
+                    {
+                        bounds.expand(e->worldAABBMin);
+                        bounds.expand(e->worldAABBMax);
+                    }
                     primitiveIdx++;
                 }
             }
@@ -269,6 +275,8 @@ namespace nitro::renderer
 
         for (auto nodeIdx : defaultScene.nodes)
             walkNode(nodeIdx, geometry::MeshTransformation{});
+
+        return bounds;
     }
 
     OptionalEntityHandle Scene::pickEntity(const geometry::Ray &ray)
@@ -728,6 +736,7 @@ namespace nitro::renderer
         auto pointLight = m_lightManager->getPointLight(pointLightHandle);
 
         pointLight->entity = entityHandle;
+        pointLight->color = glm::vec4(color, 1.0f);
         entity->pointLight = pointLightHandle;
 
         calculatePointLightAABB(*entity);
@@ -752,5 +761,48 @@ namespace nitro::renderer
         auto position = entity.transformation.baseTranslation();
         entity.worldAABBMin = position - pointLight->radius;
         entity.worldAABBMax = position + pointLight->radius;
+    }
+
+    void Scene::clearPointLights()
+    {
+
+        std::vector<EntityHandle> pointLightHandles;
+        m_entityStore->forEach([&](const Entity &entity)
+                               {
+   if(!entity.pointLight) return;
+      
+   if(auto* pointLight = m_lightManager->getPointLight(*entity.pointLight)){
+    pointLightHandles.push_back(pointLight->entity);
+   } });
+
+        for (auto &handle : pointLightHandles)
+        {
+            destroyEntity(handle);
+        }
+    }
+
+    void Scene::destroyEntity(const EntityHandle handle)
+    {
+        auto entity = m_entityStore->get(handle);
+        if (!entity)
+            return;
+        m_grid.removeEntity(handle, entity->cells);
+
+        if (entity->meshInstance)
+        {
+            meshManager->destroy(*entity->meshInstance);
+            markInstanceIdBuffersDirty();
+            decreaseMeshInstanceCount();
+        }
+        if (entity->pointLight)
+        {
+            m_lightManager->destroy(*entity->pointLight);
+            decreaseLightCount();
+        }
+
+        if (m_selectedEntity && m_selectedEntity == handle)
+            m_selectedEntity = std::nullopt;
+
+        m_entityStore->destroy(handle);
     }
 } // namespace nitro::renderer

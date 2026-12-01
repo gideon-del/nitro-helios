@@ -86,7 +86,7 @@ namespace nitro::renderer
         uint32_t bufferBarriers = 0;
         std::string renderer;
         std::string backend;
-        std::unordered_map<std::string, float> perpassTimer;
+        std::span<const rhi::TimerEntry> perpassTimer;
     };
 
     enum class ToneMapMode

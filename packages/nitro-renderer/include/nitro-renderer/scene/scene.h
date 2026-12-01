@@ -5,6 +5,7 @@
 #include <nitro-rhi/rhi.h>
 #include "spatial-grid.h"
 #include "nitro-geometry/ray.h"
+#include "nitro-geometry/aabb.h"
 #include "editor-commands.h"
 #include "nitro-assets/manager.h"
 #include "nitro-renderer/cache/gpu-resource-cache.h"
@@ -117,13 +118,14 @@ namespace nitro::renderer
 
         uint32_t lightCount() const { return m_lightCount; }
         const OptionalEntityHandle &selectedEntity() const { return m_selectedEntity; }
-        void loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device);
+        geometry::AABB loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device);
 
         void updateEntity(const EntityHandle &handle);
         void reclaimEntitySlot(const EntityHandle &handle);
         void reactivateEntitySlot(EntityHandle &handle, Entity entity, std::optional<MeshInstance> meshInstance, std::optional<PointLight> pointLight);
         void deactivateEntitySlot(const EntityHandle &handle);
         void pushCommand(std::unique_ptr<IEditorCommand> cmd);
+        void destroyEntity(const EntityHandle handle);
 
         void flush();
         OptionalEntityHandle pickEntity(const geometry::Ray &ray);
@@ -138,6 +140,7 @@ namespace nitro::renderer
         EntityHandle addPointLightEntity(float radius, float intensity, glm::vec3 color);
         EntityHandle addPointLightEntity(EntityID &id, float radius, float intensity, glm::vec3 color);
 
+        void clearPointLights();
         static constexpr uint32_t s_MAX_DRAW_COMMANDS = 100000;
         static constexpr uint32_t s_VERSION = 2;
 

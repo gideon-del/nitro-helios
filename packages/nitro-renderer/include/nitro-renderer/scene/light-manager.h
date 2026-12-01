@@ -35,6 +35,7 @@ namespace nitro::renderer
         void deactivateSlot(const PointLightHandle &handle);
         bool reactivateSlot(const PointLightHandle &handle, PointLight light);
         void clear();
+        void destroy(const PointLightHandle handle);
 
         rhi::RHIBuffer *getPointLightBuffer() { return m_frameResources.current(m_device->getCurrentFrameIndex()).lightBuffer; }
         uint32_t pointLightCount() const { return m_pool.size(); };

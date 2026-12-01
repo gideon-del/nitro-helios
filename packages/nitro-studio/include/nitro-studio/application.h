@@ -7,6 +7,7 @@
 #include "nitro-renderer/scene/scene.h"
 #include "nitro-assets/manager.h"
 #include "nitro-geometry/camera.h"
+#include "nitro-geometry/aabb.h"
 #include "nitro-core/types/size.h"
 #include "nitro-renderer/cache/gpu-resource-cache.h"
 #include "nitro-studio/camera-controller.h"
@@ -46,6 +47,13 @@ namespace nitro::studio
         }
     };
 
+    struct LightSpawnSettings
+    {
+        float radius = 2.0f;
+        int32_t count = 10.0f;
+        float intensity = 15.0f;
+    };
+
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera);
     class Application
     {
@@ -70,6 +78,8 @@ namespace nitro::studio
         void destroyEnvironment();
 
         void bakeEnvironment(const std::filesystem::path &path);
+
+        void spawnLight();
 
     private:
         GlfwContext m_glfw;
@@ -124,5 +134,8 @@ namespace nitro::studio
         renderer::AmbientOcclusionData m_ambientOcclusionData;
 
         rhi::RHITimer *m_rendererTimer = nullptr;
+
+        LightSpawnSettings m_lightSpawnSettings;
+        geometry::AABB m_sponzaAABB;
     };
 } // namespace nitro::studio

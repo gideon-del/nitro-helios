@@ -88,6 +88,7 @@ namespace nitro::renderer
         MeshInstanceHandle addMeshInstances(MeshInstance &instance);
         void reclaimInstance(const MeshInstanceHandle &handle);
         void deactivateMeshInstance(const MeshInstanceHandle &handle);
+        void destroy(const MeshInstanceHandle &handle);
         bool reactivateMeshInstance(MeshInstanceHandle &handle, MeshInstance &instance);
         rhi::RHIBuffer *getVertexMegaBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).vertexBuffer; }
         rhi::RHIBuffer *getIndexMegaBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).indexBuffer; }

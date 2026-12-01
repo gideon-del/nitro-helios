@@ -420,6 +420,11 @@ namespace nitro::renderer
         m_instances.deactivate(handle);
         m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
     };
+    void MeshManager::destroy(const MeshInstanceHandle &handle)
+    {
+        m_instances.free(handle);
+        m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
+    };
     bool MeshManager::reactivateMeshInstance(MeshInstanceHandle &handle, MeshInstance &instance)
     {
         MeshInstance copied = instance;

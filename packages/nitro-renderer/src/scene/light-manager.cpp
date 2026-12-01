@@ -81,6 +81,12 @@ namespace nitro::renderer
         markLightBufferDirty();
     }
 
+    void LightManager::destroy(const PointLightHandle handle)
+    {
+        m_pool.free(handle);
+        markLightBufferDirty();
+    }
+
     bool LightManager::reactivateSlot(const PointLightHandle &handle, PointLight light)
     {
         auto ok = m_pool.reactivate(handle, std::move(light));
@@ -98,6 +104,7 @@ namespace nitro::renderer
 
         if (neededSize > resource.capacity)
         {
+            m_device->destroyBuffer(resource.lightBuffer);
             resource.capacity = std::max(neededSize * 2, size_t(1024));
 
             rhi::BufferDesc desc;
@@ -166,7 +173,7 @@ namespace nitro::renderer
 
         if (m_dirtyPointLightBuffer & bit)
         {
-            std::cout << "Built Light buffer again " << frameIdx << std::endl;
+
             buildPointLightFrameBuffer(frameIdx);
             m_dirtyPointLightBuffer &= ~bit;
         }

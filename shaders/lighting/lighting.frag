@@ -1,5 +1,7 @@
 #version 450
-
+#extension GL_GOOGLE_include_directive : require
+#include "tile-light.glsl"
+#include "brdf.glsl"
 
 #define DEBUG_NONE     0
 #define DEBUG_GGX      1
@@ -11,6 +13,7 @@
 #define DEBUG_SpecularIBL   7
 #define DEBUG_CASCADE 8
 #define DEBUG_SSAO 9
+#define DEBUG_TILE_LIGHTS 10
 
 
 
@@ -26,6 +29,7 @@ layout(set = 0, binding = 0) uniform LightingFrame {
     float envIntensity;
     bool hasEnvironment;
     float aoDepthSigma;  
+    uint numTilesX;
 } frame;
 
 
@@ -56,12 +60,22 @@ layout(set=0, binding=14) uniform sampler2DShadow shadowMap3;
 
 layout(set = 0, binding = 15) uniform sampler2D ssaoTex;
 
+layout(std430,set=0, binding=16)readonly buffer LightBuffer {
+ PointLight pointLights[];
+};
+
+layout(std430,set=0, binding=17)readonly buffer TileLightCounts {
+    uint tileLightCount[];
+};
+layout(std430,set=0, binding=18)readonly buffer TileLightIndices {
+    uint tileLightIndices[];
+};
+
+
 layout(location = 0) out vec4 outColor;
 layout(location = 0) in vec2  fragUV;
 
-const float PI = 3.14159265358979323846;
-const float TWO_PI = 6.28318530717958647692;
-const float HALF_PI = 1.57079632679489661923;
+
 const vec3 kCascadeTint[4] = vec3[](vec3(1,0.2,0.2), vec3(0.2,1,0.2), vec3(0.2,0.4,1), vec3(1,1,0.2));
 vec3 reconstructPosition(vec2 uv, float depth, mat4 invViewProj) {
  vec4 clipPos = vec4(uv * 2.0 - 1.0, depth, 1.0);
@@ -145,33 +159,6 @@ return mix(vec3(0,0,1), vec3(1,0,0), t);
 
 
 
-float distributionGGX(vec3 N, vec3 H, float roughness) {
-float a = roughness * roughness;
-float a2 = a*a;
-float NdotH = max(dot(N,H), 0.0);
-float NdotH2 = NdotH * NdotH;
-float denom = (NdotH2 * (a2 - 1.0) + 1.0);
-denom = PI * denom * denom;
-
-return a2/max(denom, 0.00001);
-}
-
-vec3 fresnelSchlick(vec3 Fo, float cosTheta) {
-  return Fo + (1.0 -Fo) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
-}
-
-float geometrySchlickGGX(float NdotV, float roughness) {
-  float r = roughness + 1.0;
-  float k = (r*r)/8.0;
-  return NdotV / (NdotV * (1.0 - k) + k);
-}
-
-float geometrySmith(vec3 N, vec3 L, vec3 V, float roughness) {
-float ggx_V =geometrySchlickGGX(max(dot(N,V), 0.0), roughness);
-float ggx_L =geometrySchlickGGX(max(dot(N,L), 0.0), roughness);
-
-return ggx_L * ggx_V;
-}
 
 
 
@@ -208,8 +195,6 @@ float G = geometrySmith(N, L, V, roughness);
 vec3 F = fresnelSchlick(F0, max(dot(H, V), 0.0));
 
 
-vec3 specular = ( D * F * G) / max(4 * NdotL * NdotV, 1e-4);
-
 
 vec3 R = reflect(-V, N);
 vec3 Fr = F0 + (max(vec3(1.0-roughness), F0) - F0) * pow(1.0 - NdotV, 5.0);
@@ -223,14 +208,32 @@ vec3 specularIBL = prefilt * (F0 * brdf.x + brdf.y);
 vec3 radiance = frame.lightColor.rgb * frame.lightColor.a;
 
 
-vec3 kDdirect = (1.0 - F) * (1.0 - metallic);
-
-vec3 direct = (kDdirect * albedo / PI + specular) * radiance * NdotL;
 vec3 geoN = normalize(cross(dFdx(worldPos), dFdy(worldPos)));
-
-
 if(dot(geoN, V)  <0.0) geoN = -geoN;
-direct *= computeShadow(worldPos, geoN, L);
+vec3 direct = evaluateDirect(N, V, L, radiance, albedo, metallic, roughness, F0) * computeShadow(worldPos, geoN, L);
+
+
+uvec2 tileId = uvec2(gl_FragCoord.xy) / TILE_SIZE;
+
+uint tile = tileId.y * frame.numTilesX + tileId.x;
+uint tileBase= tile * MAX_LIGHTS_PER_TILE;
+uint rawLightCount = tileLightCount[tile];
+uint clampedLightCount = min(rawLightCount, MAX_LIGHTS_PER_TILE);
+
+for(uint i =0; i < clampedLightCount; i++){
+  PointLight light = pointLights[tileLightIndices[tileBase + i]];
+  vec3 toLight = light.position.xyz - worldPos;
+  float dist2 = max(dot(toLight, toLight), 1e-4);
+  vec3 Lp = toLight * inversesqrt(dist2);
+  float window  = pow(max(1.0 - pow(sqrt(dist2) / light.radius, 4.0), 0.0), 2.0);
+  vec3 Lradiance = light.color.rgb * light.intensity * window / dist2;
+
+   direct += evaluateDirect(N, V, Lp, Lradiance, albedo, metallic, roughness, F0);
+
+
+}
+
+
 
 float zFull = -(shadow.view * vec4(worldPos, 1.0)).z;
 
@@ -267,6 +270,7 @@ vec3 color = direct + ambient + texelFetch(gEmissive, p, 0).rgb;
 
 
 
+
 vec3 result;
 switch (frame.debugMode)
 {
@@ -279,7 +283,21 @@ switch (frame.debugMode)
     case DEBUG_SpecularIBL:   result = specularIBL; break;
     case DEBUG_CASCADE:   result = kCascadeTint[selectCascade(worldPos)] * (0.25 + 0.75 * NdotL); break;; break;
     case DEBUG_SSAO: result = vec3(ssao); break;
-    default:             result = color; break;
+    case DEBUG_TILE_LIGHTS: {
+      vec3 heat;
+if (rawLightCount == 0u)                       heat = vec3(0.0);
+else if (rawLightCount > MAX_LIGHTS_PER_TILE)  heat = vec3(1.0, 0.0, 1.0);          
+else {
+    float t = clamp(float(rawLightCount) / 16.0, 0.0, 1.0);                         
+    heat = t < 0.5 ? mix(vec3(0,0,1), vec3(0,1,0), t * 2.0)               
+                   : mix(vec3(0,1,0), vec3(1,0,0), t * 2.0 - 1.0);        
+}
+float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+result = mix(vec3(luma), heat, 0.6);  
+
+        break;
+    }
+    default:  result = color; break;
 }
 
 outColor = vec4(result, 1.0);

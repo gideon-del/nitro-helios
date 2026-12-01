@@ -10,6 +10,7 @@
 #include "nitro-renderer/shadows/cascades.h"
 #include "nitro-renderer/passes/ambient-occlusion-pass.h"
 #include "nitro-renderer/passes/bilateral-blur-pass.h"
+#include "nitro-renderer/passes/tile-light-cull-pass.h"
 #include <array>
 namespace nitro::renderer
 {
@@ -123,7 +124,7 @@ namespace nitro::renderer
         bool isDataView(PipelineSettings::DebugMode m)
         {
             using M = PipelineSettings::DebugMode;
-            return m == M::SSAO || m == M::Fresnel || m == M::Geometry || m == M::GGX || m == M::Cascade;
+            return m == M::SSAO || m == M::Fresnel || m == M::Geometry || m == M::GGX || m == M::Cascade || m == M::TileLights;
         }
     }
 
@@ -131,9 +132,9 @@ namespace nitro::renderer
     {
         const auto mode = ctx.request.pipelineSettings.debugMode;
         auto cull = addMeshCompactPass(ctx, {.planes = extractFrustum(ctx.request.camera.viewProj),
-                                             .frustumCull = true,
-                                             .lodEnabled = true,
-                                             .occlusion = false,
+                                             .frustumCull = ctx.request.pipelineSettings.frustumCullEnabled,
+                                             .lodEnabled = ctx.request.pipelineSettings.lodEnabled,
+                                             .occlusion = ctx.request.pipelineSettings.occlusionCullEnabled,
                                              .testNearPlane = true,
                                              .name = "Geometry"});
 
@@ -161,6 +162,9 @@ namespace nitro::renderer
 
         if (mode == PipelineSettings::DebugMode::Depth)
             return publish(ctx, addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output);
+
+        auto tile = addTileLightCullPass(ctx, depthOutput.depth);
+
         auto gbuf = addGBufferPass(ctx, cull, depthOutput);
 
         if (isGBufferView(mode))
@@ -172,7 +176,7 @@ namespace nitro::renderer
                                                      .depthSigma = ctx.request.pipelineSettings.ssao.depthSigma,
                                                      .name = "AO"});
 
-        auto lightOutput = addDeferredLightingPass(ctx, gbuf, shadowOutput, blurOutput);
+        auto lightOutput = addDeferredLightingPass(ctx, gbuf, shadowOutput, blurOutput, tile);
 
         if (isDataView(mode))
             return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);

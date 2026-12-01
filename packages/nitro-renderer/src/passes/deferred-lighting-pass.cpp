@@ -16,7 +16,8 @@ namespace
         float envIntensity;
         uint32_t hasEnvironment;
         float aoDepthSigma;
-        float _pads[3];
+        uint32_t numTilesX;
+        float _pads[2];
     };
     static_assert(sizeof(LightingFrame) == 176);
 
@@ -55,6 +56,8 @@ namespace
             return 8;
         case M::SSAO:
             return 9;
+        case M::TileLights:
+            return 10;
         case M::Lit:
         case M::Depth:
         case M::Albedo:
@@ -69,7 +72,7 @@ namespace
 }
 namespace nitro::renderer
 {
-    LightingOutputs addDeferredLightingPass(RenderContext &ctx, const GBufferOutputs &gbuf, const ShadowCascadeOutput &shadow, const BilateralBlurOutputs &ssao)
+    LightingOutputs addDeferredLightingPass(RenderContext &ctx, const GBufferOutputs &gbuf, const ShadowCascadeOutput &shadow, const BilateralBlurOutputs &ssao, const TileLightCullOutput &tileLight)
     {
         rhi::TextureDesc lightingDesc;
         lightingDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
@@ -170,6 +173,16 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::Sampler,
              rhi::RHIDescriptorBinding::ShaderStage::Fragment,
              15},
+
+            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             16},
+            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             17},
+            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             18},
         };
 
         auto layout = ctx.layouts.get(bindings);
@@ -196,7 +209,8 @@ namespace nitro::renderer
             .prefilterMipCount = ctx.request.sceneData->environment.prefilterMipCount,
             .envIntensity = ctx.request.sceneData->environment.intensity,
             .hasEnvironment = ctx.request.sceneData->environment.valid() ? 1u : 0u,
-            .aoDepthSigma = ctx.request.pipelineSettings.ssao.depthSigma};
+            .aoDepthSigma = ctx.request.pipelineSettings.ssao.depthSigma,
+            .numTilesX = tileLight.numTilesX};
         auto sampler = ctx.samplers.linearClamp;
         auto shadowSampler = ctx.samplers.shadow;
         auto nearestSampler = ctx.samplers.nearestClamp;
@@ -216,6 +230,10 @@ namespace nitro::renderer
         {
             shadowFrame.cascadeViewProj[i] = shadow.data.viewProj[i];
         }
+
+        auto lightCountHandle = tileLight.count;
+        auto lightIndicesHandle = tileLight.indices;
+        auto pointLightHandle = ctx.scene.lights;
 
         auto &renderPass = ctx.builder.addRenderPass("Deferred Lighting", [=](const frame::PassContext &p)
                                                      {
@@ -268,9 +286,12 @@ namespace nitro::renderer
                                       descriptorSet->writeTexture(textureBinding, 11 +i, rhi::ImageLayout::ShaderReadOnly);
                          }
                          textureBinding.sampler = nearestSampler;
-     textureBinding.texture = p.resources.get(ssaoHandle);
+                            textureBinding.texture = p.resources.get(ssaoHandle);
                                       descriptorSet->writeTexture(textureBinding, 15, rhi::ImageLayout::ShaderReadOnly);
 
+                                      descriptorSet->writeBuffer(p.resources.get(pointLightHandle), 16);
+                                      descriptorSet->writeBuffer(p.resources.get(lightCountHandle), 17);
+                                      descriptorSet->writeBuffer(p.resources.get(lightIndicesHandle), 18);
                                    
 
                                       descriptorSet->commit();
@@ -310,7 +331,12 @@ namespace nitro::renderer
                                .read(environmentHandle, rhi::ResourceState::ShaderRead)
                                .read(irradianceHandle, rhi::ResourceState::ShaderRead)
                                .read(prefilterHandle, rhi::ResourceState::ShaderRead)
-                               .read(brdfLUTHandle, rhi::ResourceState::ShaderRead);
+                               .read(brdfLUTHandle, rhi::ResourceState::ShaderRead)
+                               .read(tileLight.count, rhi::ResourceState::ShaderRead)
+                               .read(tileLight.indices, rhi::ResourceState::ShaderRead)
+                               .read(ctx.scene.lights, rhi::ResourceState::ShaderRead)
+
+            ;
 
         for (auto &s : shadow.outputs)
         {

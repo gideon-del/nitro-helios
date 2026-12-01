@@ -45,12 +45,21 @@ namespace nitro::rhi::vulkan
                                                sizeof(uint64_t) * m_current->count, m_timestamps.data(),
                                                sizeof(uint64_t), VK_QUERY_RESULT_64_BIT); // no WAIT
             if (r == VK_SUCCESS)
-                for (auto &[name, idx] : m_current->nameToIndex)
-                    m_results[name] = (m_timestamps[idx + 1] - m_timestamps[idx]) * m_timestampPeriod / 1e6f;
+            {
+                beginResults();
+                for (uint32_t i = 0; i < m_current->names.size(); ++i)
+                {
+                    uint32_t idx = i * 2;
+                    float ms = (m_timestamps[idx + 1] - m_timestamps[idx]) * m_timestampPeriod / 1e6f;
+
+                    record(m_current->names[i], ms);
+                }
+            }
         }
 
         vkCmdResetQueryPool(vkCmd->cmd, m_current->pool, 0, m_queryCount);
         m_current->nameToIndex.clear();
+        m_current->names.clear();
         m_current->count = 0;
         m_current->used = true;
     }
@@ -63,7 +72,7 @@ namespace nitro::rhi::vulkan
 
         if (m_current->nameToIndex.find(name) == m_current->nameToIndex.end())
         {
-
+            m_current->names.push_back(name);
             m_current->nameToIndex[name] = m_current->count;
             m_current->count += 2;
         }
@@ -95,9 +104,4 @@ namespace nitro::rhi::vulkan
     {
     }
 
-    float VulkanTimer::getResult(const std::string &name) const
-    {
-        auto it = m_results.find(name);
-        return it != m_results.end() ? it->second : 0.0f;
-    }
 }
