@@ -102,6 +102,7 @@ namespace nitro::studio
         renderer::Scene m_scene;
 
         geometry::OrbitalCamera m_editorCamera;
+        geometry::OrbitalCamera m_editorPrevCamera;
 
         CameraController m_cameraController;
         FrameClock m_frameClock;

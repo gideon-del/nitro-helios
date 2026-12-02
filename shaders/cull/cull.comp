@@ -56,6 +56,7 @@ layout(set=0, binding=0) uniform CullParams {
 vec4 cullPlanes[6];
 mat4 cameraView;
 mat4 cameraProj;
+mat4 prevViewProj;
   uint objectCount;
   float projScaleY;
    float screenHeight;
@@ -113,74 +114,69 @@ bool aabbInFrustum(vec3 center, vec3 halfExtent, Frustum frustum) {
     vec3 p = center + halfExtent * sign(n);
 
     float dist = dot(n, p) + d;
-float epsilon = 0.01;
+    float epsilon = 0.01;
 
-if(dist < -epsilon)
-    return false;
- }
+    if(dist < -epsilon)
+        return false;
+    }
 
  return true;
 }
 
-bool isOccluded(
-    vec3 center,
-    float radius,
-    sampler2D hizBuffer
-) {
-vec4 clip = cameraProj * cameraView * vec4(center, 1.0);
-if (clip.w <= 0.0) return false;
-vec3 ndc = clip.xyz / clip.w;
-vec2 centerUV = ndc.xy * 0.5 + 0.5;
+bool isOccluded(vec3 worldMin, vec3 worldMax){
+vec3 corners[8] = {
+ vec3(worldMin.x, worldMin.y, worldMin.z),
+ vec3(worldMin.x, worldMax.y, worldMin.z),
+ vec3(worldMin.x, worldMax.y, worldMax.z),
+ vec3(worldMin.x, worldMin.y, worldMax.z),
 
+ vec3(worldMax.x, worldMin.y, worldMin.z),
+ vec3(worldMax.x, worldMax.y, worldMin.z),
+ vec3(worldMax.x, worldMax.y, worldMax.z),
+ vec3(worldMax.x, worldMin.y, worldMax.z),
+};
 
+vec2 uvMin = vec2(FLT_MAX);
+vec2 uvMax = vec2(-FLT_MAX);
+float minZ = FLT_MAX;
 
+for(int i =0; i < 8; i++){
+    vec3 c = corners[i];
+    vec4 clip = prevViewProj * vec4(c, 1.0);
+    if(clip.w <= 0.0) return false;
+    vec3 ndc = clip.xyz /clip.w;
+    vec2 uv = ndc.xy * 0.5 + 0.5;
 
-float projRadius = (projScaleY * radius * screenHeight) / (clip.w * 2.0);
-// float projRadius = (projScaleY * radius) / (clip.w);
+     uvMin = min(uvMin, uv);
+     uvMax = max(uvMax, uv);
+     minZ = min(minZ, ndc.z);
 
-vec2 screenSize = vec2(
-        textureSize(hizBuffer, 0)
-    );
-
-    vec2 radiusUV =
-        vec2(projRadius) / screenSize;
-
- vec2 uvMin = centerUV - radiusUV;
-    vec2 uvMax = centerUV + radiusUV;
-    if (uvMax.x < 0.0 ||
+}
+if (uvMax.x < 0.0 ||
         uvMin.x > 1.0 ||
         uvMax.y < 0.0 ||
         uvMin.y > 1.0)
     {
         return false;
     }
-
     uvMin = clamp(uvMin, vec2(0.0), vec2(1.0));
     uvMax = clamp(uvMax, vec2(0.0), vec2(1.0));
+vec2 hizSize = vec2(textureSize(hizDepth, 0));
+vec2 diameterPx = (uvMax - uvMin) * hizSize;
 
-float mip = log2(max(projRadius, 1.0));
-mip = clamp(mip,0.0, float(maxMip));
-
-
-
-float d0 = textureLod(hizBuffer, vec2(uvMin.x, uvMin.y), mip).r;
-float d1 = textureLod(hizBuffer, vec2(uvMax.x, uvMin.y), mip).r;
-float d2 = textureLod(hizBuffer, vec2(uvMin.x, uvMax.y), mip).r;
-float d3 = textureLod(hizBuffer, vec2(uvMax.x, uvMax.y), mip).r;
-float d4 = textureLod(hizBuffer, centerUV, mip).r;
-
-float hizDepth = max(max(max(d0, d1), max(d2, d3)), d4);
-
-vec4 viewCenter = cameraView * vec4(center,1.0);
+float mip = ceil(log2(max(max(diameterPx.x, diameterPx.y), 1.0)));
+mip = clamp(mip, 0.0, float(maxMip));
 
 
+float d0 = textureLod(hizDepth, vec2(uvMin.x, uvMin.y), mip).r;
+float d1 = textureLod(hizDepth, vec2(uvMax.x, uvMin.y), mip).r;
+float d2 = textureLod(hizDepth, vec2(uvMin.x, uvMax.y), mip).r;
+float d3 = textureLod(hizDepth, vec2(uvMax.x, uvMax.y), mip).r;
 
-vec4 nearestPSClip = cameraProj * vec4(viewCenter.xy,  viewCenter.z + radius,1.0);
-vec4 nearestBSClip = cameraProj * vec4(viewCenter.xy,  viewCenter.z - radius,1.0);
+float d = max(max(d0, d1), max(d2, d3));
 
-float objDepth = min(min(nearestPSClip.z / nearestPSClip.w, nearestBSClip.z / nearestBSClip.w), clip.z / clip.w);
+return minZ > d;
 
- return objDepth > hizDepth;
 
 }
 
@@ -251,7 +247,7 @@ float worldRadius = desc.boundingSphereRadius * maxScale;
 bool visible = frustumCullEnabled != 0 ? aabbInFrustum(aabbCenter, aabbHalfExtent, cascadeFrustum)
 : true;
 if(visible) {
-visible = occlusionCullEnabled == 1 ? !isOccluded(aabbCenter, worldRadius, hizDepth) : true;
+visible = occlusionCullEnabled == 1 ? !isOccluded(worldMin, worldMax) : true;
 
 };
 MeshLOD lod = lodEnabled != 0 ? selectLOD(aabbCenter, worldRadius,cameraProj * cameraView, desc)

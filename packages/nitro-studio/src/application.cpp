@@ -228,6 +228,7 @@ namespace nitro::studio
 
     void Application::handleCameraInput()
     {
+        m_editorPrevCamera = m_editorCamera;
         const ImGuiIO &io = ImGui::GetIO();
 
         bool dragging = io.MouseDown[ImGuiMouseButton_Left] || io.MouseDown[ImGuiMouseButton_Right];
@@ -358,6 +359,7 @@ namespace nitro::studio
 
         request.sceneData = &m_sceneData;
         request.camera = toCameraData(m_editorCamera);
+        request.prevCamera = toCameraData(m_editorPrevCamera);
         request.pipelineSettings = m_pipelineSettings;
         request.postSettings = m_postSettings;
         auto sceneTexture = m_renderer.render(m_view, request, frameInfo);
@@ -488,6 +490,7 @@ namespace nitro::studio
         }
 
         ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
+        ImGui::Checkbox("Occlusion Culling", &m_pipelineSettings.occlusionCullEnabled);
 
         ImGui::SeparatorText("Point Lights");
         ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);

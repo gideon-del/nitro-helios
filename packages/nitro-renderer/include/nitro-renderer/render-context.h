@@ -161,6 +161,7 @@ namespace nitro::renderer
     struct RenderRequest
     {
         CameraData camera{};
+        CameraData prevCamera{};
 
         PipelineSettings pipelineSettings;
         PostSettings postSettings;

@@ -2,6 +2,7 @@
 #include "nitro-frame/resources/resource-manager.h"
 #include "nitro-renderer/render-context.h"
 #include <cstdint>
+#include <optional>
 
 namespace nitro::renderer
 {
@@ -21,6 +22,12 @@ namespace nitro::renderer
         uint32_t maxDrawCount;
     };
 
-    CullOutputs addMeshCompactPass(RenderContext &ctx, const CullParams &params);
+    struct HiZInput
+    {
+        frame::LogicalTextureHandle texture;
+        uint32_t mipCount;
+    };
+
+    CullOutputs addMeshCompactPass(RenderContext &ctx, const CullParams &params, std::optional<HiZInput> hiz = std::nullopt);
 
 } // namespace nitro::renderer

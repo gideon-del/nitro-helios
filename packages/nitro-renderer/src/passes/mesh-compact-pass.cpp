@@ -7,6 +7,7 @@ namespace
         glm::vec4 cullPlanes[6];
         glm::mat4 cameraView;
         glm::mat4 cameraProj;
+        glm::mat4 prevViewProj;
         uint32_t objectCount;
         float projScaleY;
         float screenHeight;
@@ -16,13 +17,13 @@ namespace
         uint32_t occlusionCullEnabled;
         uint32_t skipNearPlane;
     };
-    static_assert(sizeof(CullParamsUBO) == 256, "must match the shader's push constant block");
+    static_assert(sizeof(CullParamsUBO) == 320, "must match the shader's push constant block");
 
 }
 
 namespace nitro::renderer
 {
-    CullOutputs addMeshCompactPass(RenderContext &ctx, const CullParams &params)
+    CullOutputs addMeshCompactPass(RenderContext &ctx, const CullParams &params, std::optional<HiZInput> hiz)
     {
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {rhi::RHIDescriptorBinding::Type::UniformBuffer,
@@ -112,21 +113,22 @@ namespace nitro::renderer
         hizOptions.scope = frame::ResourceScope::View;
         hizOptions.viewHandle = ctx.view.handle;
         hizOptions.instanceType = frame::ResourceInstanceType::Single;
-        hizOptions.historyCount = 2;
         hizOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
-        auto hizHandle = ctx.builder.createTexture("HiZ", hizDesc, frame::ResourceSize::textureAbsolute(1, 1), hizOptions);
+        auto hizHandle = ctx.builder.createTexture("HiZ Placeholder", hizDesc, frame::ResourceSize::textureAbsolute(1, 1), hizOptions);
 
         CullParamsUBO pc;
 
         pc.objectCount = ctx.request.sceneData->meshInstanceCount;
         pc.frustumCullEnabled = params.frustumCull ? 1 : 0;
         pc.lodEnabled = params.lodEnabled ? 1 : 0;
-        pc.occlusionCullEnabled = 0;
+        pc.occlusionCullEnabled = params.occlusion ? 1 : 0;
         pc.cameraProj = ctx.request.camera.proj;
-        pc.projScaleY = ctx.request.camera.proj[1][1];
         pc.cameraView = ctx.request.camera.view;
+        pc.prevViewProj = ctx.request.prevCamera.viewProj;
+        pc.projScaleY = ctx.request.camera.proj[1][1];
         pc.screenHeight = ctx.view.size.height;
+        pc.maxMip = hiz ? hiz->mipCount - 1 : 0;
         for (int i = 0; i < (int)params.planes.size(); i++)
         {
             pc.cullPlanes[i] = params.planes[i];
@@ -138,11 +140,13 @@ namespace nitro::renderer
         auto instancesHandle = ctx.scene.instances;
         auto instanceIdsHandle = ctx.scene.sceneInstanceIds;
 
-        auto sampler = ctx.samplers.linearClamp;
+        auto sampler = ctx.samplers.nearestClamp;
         ctx.builder.addRenderPass("Mesh Compact" + std::string(params.name), [=](const frame::PassContext &p)
                                   {
                                     auto* ubo = p.resources.get(uboHandle);
-                                    ubo->upload(&pc, sizeof(CullParamsUBO));
+                                    auto copiedPc = pc;
+                                    copiedPc.occlusionCullEnabled = pc.occlusionCullEnabled && p.view.historyValid && hiz;
+                                    ubo->upload(&copiedPc, sizeof(CullParamsUBO));
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       descriptorSet->writeBuffer(ubo, 0);
@@ -153,7 +157,7 @@ namespace nitro::renderer
                                       descriptorSet->writeBuffer(p.resources.get(instanceIdsHandle), 6);
 
                                       rhi::TextureBinding binding;
-                                      binding.texture = p.resources.get(hizHandle);
+                                      binding.texture = p.resources.get(hiz ?hiz->texture :hizHandle);
                                       binding.sampler = sampler;
 
                                       descriptorSet->writeTexture(binding, 7, rhi::ImageLayout::ShaderReadOnly);
@@ -167,7 +171,7 @@ namespace nitro::renderer
             .read(ctx.scene.meshes, rhi::ResourceState::ShaderRead)
             .read(ctx.scene.instances, rhi::ResourceState::ShaderRead)
             .read(ctx.scene.sceneInstanceIds, rhi::ResourceState::ShaderRead)
-            .read(hizHandle, rhi::ResourceState::ShaderRead)
+            .read(hiz ? hiz->texture : hizHandle, rhi::ResourceState::ShaderRead)
             .write(drawCountHandle, rhi::ResourceState::ShaderWrite)
             .write(drawCommandHandle, rhi::ResourceState::ShaderWrite)
             .read(uboHandle, rhi::ResourceState::UniformBuffer);

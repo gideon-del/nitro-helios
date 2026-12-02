@@ -11,7 +11,9 @@
 #include "nitro-renderer/passes/ambient-occlusion-pass.h"
 #include "nitro-renderer/passes/bilateral-blur-pass.h"
 #include "nitro-renderer/passes/tile-light-cull-pass.h"
+#include "nitro-renderer/passes/hiz-build-pass.h"
 #include <array>
+#include <bit>
 namespace nitro::renderer
 {
 
@@ -130,13 +132,24 @@ namespace nitro::renderer
 
     void DeferredPipeline::declare(RenderContext &ctx)
     {
+        rhi::TextureDesc hizDesc;
+        hizDesc.format = rhi::TextureDesc::ImageFormat::ColorR32;
+        hizDesc.usage = rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::Storage;
+        uint32_t w = std::max(1u, ctx.view.size.width / 2), h = std::max(1u, ctx.view.size.height / 2);
+        uint32_t mipCount = std::bit_width(std::max(w, h));
+        hizDesc.mipmaps = mipCount;
+
+        frame::GPUResourceOptions hizOptions;
+        hizOptions.scope = frame::ResourceScope::View;
+        hizOptions.viewHandle = ctx.view.handle;
+        hizOptions.instanceType = frame::ResourceInstanceType::Temporal;
+        hizOptions.historyCount = 2;
+        hizOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+
+        auto hizTemporal = ctx.builder.createTemporalTexture("HiZ Buffer", hizDesc, frame::ResourceSize::textureViewRelative(0.5f), hizOptions);
+
         const auto mode = ctx.request.pipelineSettings.debugMode;
-        auto cull = addMeshCompactPass(ctx, {.planes = extractFrustum(ctx.request.camera.viewProj),
-                                             .frustumCull = ctx.request.pipelineSettings.frustumCullEnabled,
-                                             .lodEnabled = ctx.request.pipelineSettings.lodEnabled,
-                                             .occlusion = ctx.request.pipelineSettings.occlusionCullEnabled,
-                                             .testNearPlane = true,
-                                             .name = "Geometry"});
+        auto cull = addMeshCompactPass(ctx, {.planes = extractFrustum(ctx.request.camera.viewProj), .frustumCull = ctx.request.pipelineSettings.frustumCullEnabled, .lodEnabled = ctx.request.pipelineSettings.lodEnabled, .occlusion = ctx.request.pipelineSettings.occlusionCullEnabled, .testNearPlane = true, .name = "Geometry"}, HiZInput{.texture = hizTemporal.previous, .mipCount = mipCount});
 
         auto cascadeData = computeCascades(
             ctx.request.camera,
@@ -159,7 +172,7 @@ namespace nitro::renderer
         }
 
         auto depthOutput = addDepthPrepass(ctx, cull);
-
+        addHiZBuildPass(ctx, depthOutput.depth, {.texture = hizTemporal.current, .mipCount = mipCount});
         if (mode == PipelineSettings::DebugMode::Depth)
             return publish(ctx, addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output);
 

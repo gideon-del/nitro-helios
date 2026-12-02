@@ -211,9 +211,9 @@ namespace nitro::renderer
                         vertices.push_back(vertex);
                     }
 
-                    tinygltf::Accessor indicesAccessor = model.accessors[primitive.indices];
-                    tinygltf::BufferView bufferView = model.bufferViews[indicesAccessor.bufferView];
-                    tinygltf::Buffer buffer = model.buffers[bufferView.buffer];
+                    const tinygltf::Accessor &indicesAccessor = model.accessors[primitive.indices];
+                    const tinygltf::BufferView &bufferView = model.bufferViews[indicesAccessor.bufferView];
+                    const tinygltf::Buffer &buffer = model.buffers[bufferView.buffer];
                     const uint8_t *data = buffer.data.data() + bufferView.byteOffset + indicesAccessor.byteOffset;
 
                     indices.resize(indicesAccessor.count);
