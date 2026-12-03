@@ -1,6 +1,7 @@
 // nitro-renderer/stage-outputs.h
 #pragma once
 #include "nitro-frame/resources/resource-types.h"
+#include <optional>
 
 namespace nitro::renderer
 {
@@ -8,6 +9,29 @@ namespace nitro::renderer
     struct SceneColor
     {
         frame::LogicalTextureHandle texture;
+    };
+
+    struct CullStats
+    {
+        uint32_t totalObjects;
+        uint32_t frustumCulled;
+        uint32_t occlusionTested;
+        uint32_t hiZCulled;
+        uint32_t lodCounts[4];
+        uint32_t drawsEmitted;
+    };
+
+    static_assert(sizeof(CullStats) == 36);
+
+    struct ViewStats
+    {
+        std::optional<CullStats> cull;
+    };
+
+    struct RenderResult
+    {
+        rhi::RHITextureHandle output;
+        ViewStats stats;
     };
 
 }

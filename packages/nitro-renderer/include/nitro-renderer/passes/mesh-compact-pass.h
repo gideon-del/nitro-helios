@@ -20,6 +20,7 @@ namespace nitro::renderer
     {
         frame::LogicalBufferHandle drawCommands, drawCount;
         uint32_t maxDrawCount;
+        frame::PhysicalBufferHandle cullStatHandle;
     };
 
     struct HiZInput

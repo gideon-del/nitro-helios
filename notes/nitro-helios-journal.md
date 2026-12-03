@@ -12,3 +12,8 @@ float(i)/float(count)
 - Use a Normal distribution curve to compute the weights for both the bilateral blur and also the occlusion weight in the lighting pass
 - Use nearest AO fallback in the lighting pass in case the weights is close to zero.
 - Debugging tip i learned,check that the visualization shows the true value before trusting it.
+
+## HiZ (Lessons)
+
+- Make sure to confirm if a cache works and if a gate is blocked (historyValid) check why it's blocked
+- Also make sure fields have defaults so as not to cause two fields to be non equal.

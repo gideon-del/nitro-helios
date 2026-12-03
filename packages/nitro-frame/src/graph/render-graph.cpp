@@ -642,7 +642,7 @@ namespace nitro::frame
         std::vector<rhi::TextureBarrier> textureBarriers;
         std::vector<rhi::BufferBarrier> bufferBarriers;
 
-        for (auto &step : compiledGraph.steps)
+               for (auto &step : compiledGraph.steps)
         {
             assert(step.passIdx < (int)m_renderPasses.size() && "Out of range index");
             auto &pass = m_renderPasses[step.passIdx];

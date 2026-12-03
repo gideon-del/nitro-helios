@@ -81,6 +81,7 @@ namespace nitro::rhi::metal
 
     RHIBufferHandle MetalDevice::create(const BufferDesc &desc)
     {
+        assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
         auto handle = m_bufferPool.emplace(std::make_unique<MetalBuffer>(this, desc));
         auto buffer = m_bufferPool.get(handle)->get();
 
@@ -106,6 +107,7 @@ namespace nitro::rhi::metal
 
     RHITextureHandle MetalDevice::create(const TextureDesc &desc)
     {
+        assert(desc.size.width > 0 && desc.size.height > 0);
         auto handle = m_texturePool.emplace(std::make_unique<MetalTexture>(this, desc));
         auto texture = m_texturePool.get(handle)->get();
 

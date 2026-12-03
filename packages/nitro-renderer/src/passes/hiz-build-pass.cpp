@@ -50,17 +50,19 @@ namespace nitro::renderer
                                       subResource.baseLayer = 0;
                                       subResource.mipCount = 1;
                                       subResource.layerCount = 1;
-                                      descriptorSet->writeStorageImage(p.resources.get(hizHandle), 3, rhi::ImageLayout::General, subResource);
+                                       auto* hizTex  = p.resources.get(hizHandle);
+                                         assert(hizTex->state().mipCount() == mipCount);
+                                      descriptorSet->writeStorageImage(hizTex, 3, rhi::ImageLayout::General, subResource);
                                       descriptorSet->commit();
 
                                       p.cmd.bindComputePipeline(pipeline);
                                       p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
 
-                                      auto halfWidth = (p.view.size.width / 2);
-                                      auto halfHeight = (p.view.size.height / 2);
+                                    
 
-                                      uint32_t groupX = std::max(1u, (halfWidth + 7) / 8);
-                                      uint32_t groupY = std::max(1u, (halfHeight + 7) / 8);
+                                      auto base = hizTex->extent();
+                                      uint32_t groupX = std::max(1u, (base.width + 7) / 8);
+                                      uint32_t groupY = std::max(1u, (base.height + 7) / 8);
 
                                       p.cmd.dispatch(groupX, groupY, 1); })
             .read(depth, rhi::ResourceState::ShaderRead)
@@ -73,8 +75,10 @@ namespace nitro::renderer
                                       {
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
+                                      auto* hizTex  = p.resources.get(hizHandle);
+                                      assert(hizTex->state().mipCount() == mipCount);
                                       rhi::TextureBinding binding;
-                                      binding.texture = p.resources.get(hizHandle);
+                                      binding.texture = hizTex;
                                       binding.sampler = sampler;
 
                                        rhi::TextureSubresource subResource{};
@@ -87,14 +91,15 @@ namespace nitro::renderer
                                        subResource.baseMip = i;
                                       subResource.baseLayer = 0;
                                      
-                                      descriptorSet->writeStorageImage(p.resources.get(hizHandle), 3, rhi::ImageLayout::General, subResource);
+                                      descriptorSet->writeStorageImage(hizTex, 3, rhi::ImageLayout::General, subResource);
                                       descriptorSet->commit();
 
                                       p.cmd.bindComputePipeline(pipeline);
                                       p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
 
-                                      auto mipWidth = std::max(1u, (p.view.size.width / 2) >> i);
-                                      auto mipHeight =std::max(1u,  (p.view.size.height / 2) >> i);
+                                      auto base = hizTex->extent(); 
+                                      auto mipWidth = std::max(1u, (base.width) >> i);
+                                      auto mipHeight =std::max(1u,  (base.height) >> i);
 
                                       uint32_t groupX = std::max(1u,( mipWidth + 7 )/ 8);
                                       uint32_t groupY = std::max(1u, (mipHeight + 7) / 8);

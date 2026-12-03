@@ -6,6 +6,7 @@
 #define MODE_EMISSIVE  4
 #define MODE_SCALAR  6
 #define MODE_WORLDPOS  5
+#define MODE_HiZ  7
 
 layout(location=0) in vec2 fragUV;
 layout(location=0) out vec4 outColor;
@@ -16,6 +17,9 @@ layout(push_constant) uniform PC {
     uint  mode;
     float near;
     float far;
+    float mip;
+    uint maxMip;
+    float range;
 };
 
 vec3 octDecode(vec2 n) { 
@@ -39,7 +43,7 @@ return normalize(v);
 
 vec3 linearizeDepth(float d){
     float linear = near * far / (far - d * (far - near));  
-    float v = (linear - near) / (far - near);
+    float v = clamp(linear / range, 0.0, 1.0); 
 
     return vec3(v);
 }
@@ -52,11 +56,13 @@ vec3 reconstruct(float depth,vec2 uv) {
 }
 
 void main() {
-   vec4 s = texture(source, fragUV);
+    float lod = (mode == MODE_HiZ) ? clamp(mip, 0.0, float(maxMip)) : 0.0;
+   vec4 s = textureLod(source, fragUV, lod);
     vec3 c = s.rgb;
 
     switch(mode) {
         case MODE_DEPTH: c = linearizeDepth(s.r); break;
+        case MODE_HiZ: c = linearizeDepth(s.r); break;
         case MODE_ALBEDO: c = s.rgb; break;
         case MODE_NORMAL:   c = octDecode(s.rg) * 0.5 + 0.5; break;
         case MODE_MATERIAL: c = vec3(s.g, s.b, 0.0); break;

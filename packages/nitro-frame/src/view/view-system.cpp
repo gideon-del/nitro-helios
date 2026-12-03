@@ -80,6 +80,7 @@ namespace nitro::frame
         view->view.historyValid = !view->historyLost &&
                                   view->lastFrameNumber != UINT64_MAX &&
                                   info.frameNumber - view->lastFrameNumber == 1;
+
         RenderGraphBuilder graphBuilder(m_resourceManager);
 
         auto logicalOutput = build(graphBuilder, view->view);
@@ -132,6 +133,7 @@ namespace nitro::frame
         view->lastFrameNumber = info.frameNumber;
         view->view.frameIdx++;
         view->historyLost = false;
+
         return outputTexture->getHandle();
     }
 

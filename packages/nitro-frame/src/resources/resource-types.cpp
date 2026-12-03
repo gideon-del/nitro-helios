@@ -11,6 +11,20 @@ namespace nitro::frame
 
         return size;
     };
+    Extent2D ResourceSize::calculateTextureExtent(Extent2D view) const
+    {
+
+        switch (type)
+        {
+        case Type::Absolute:
+            return {width, height};
+        case Type::ViewRelative:
+            return viewRelativeExtent(view, scale);
+        default:
+            assert(false);
+            return {1, 1};
+        }
+    };
 
     ResourceSize ResourceSize::bufferViewRelative(size_t bytesPerPixel, float scale)
     {
@@ -52,45 +66,21 @@ namespace nitro::frame
 
         return size;
     };
-    uint32_t ResourceSize::calculateTextureWidth(const uint32_t screenWidth)
-    {
-        switch (type)
-        {
-        case Type::ViewRelative:
-            return static_cast<uint32_t>(float(screenWidth) * scale);
 
-        default:
-
-            return std::max(width, 1u);
-        }
-    }
-    uint32_t ResourceSize::calculateTextureHeight(const uint32_t screenHeight)
-    {
-        switch (type)
-        {
-        case Type::ViewRelative:
-            return static_cast<uint32_t>(float(screenHeight) * scale);
-
-        default:
-
-            return std::max(height, 1u);
-        }
-    }
-    size_t ResourceSize::calculateBufferSize(const uint32_t screenWidth, const uint32_t screenHeight)
+    size_t ResourceSize::calculateBufferSize(Extent2D view) const
     {
         switch (type)
         {
         case Type::ViewRelative:
         {
-            uint32_t w = uint32_t(screenWidth * scale);
-            uint32_t h = uint32_t(screenHeight * scale);
-            return std::max(size_t(1), size_t(w) * h * bytesPerTile);
+            auto resolvedExtent = viewRelativeExtent(view, scale);
+            return std::max(size_t(1), size_t(resolvedExtent.width) * resolvedExtent.height * bytesPerTile);
         }
         case Type::TileRelative:
         {
 
-            uint32_t tilesX = (screenWidth + tileSize - 1) / tileSize;
-            uint32_t tilesY = (screenHeight + tileSize - 1) / tileSize;
+            uint32_t tilesX = (view.width + tileSize - 1) / tileSize;
+            uint32_t tilesY = (view.height + tileSize - 1) / tileSize;
             return std::max(size_t(1), size_t(tilesX) * tilesY * bytesPerTile);
         }
 

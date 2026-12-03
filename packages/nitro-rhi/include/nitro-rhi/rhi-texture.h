@@ -19,6 +19,7 @@ namespace nitro::rhi
         } sampler = Sampler::Sampler2D;
         enum class ImageFormat
         {
+            Undefined,
             ColorRGBA8,
             ColorRG8U,
             ColorRGBA16,
@@ -29,7 +30,7 @@ namespace nitro::rhi
             ColorBGRA8_SRGB,
             Depth32Float,
             Depth32FloatStencil8
-        } format;
+        } format = ImageFormat::Undefined;
 
         enum class Usage : uint32_t
         {
@@ -42,7 +43,8 @@ namespace nitro::rhi
 
         struct Size
         {
-            uint32_t width, height;
+            uint32_t width = 1, height = 1;
+            bool operator==(const Size &o) const = default;
         } size;
         enum class Type
         {
@@ -52,6 +54,8 @@ namespace nitro::rhi
         const void *initialData = nullptr;
         uint32_t mipmaps = 1;
         bool isAliased = false;
+
+        bool operator==(const TextureDesc &o) const = default;
     };
 
     inline bool hasTextureUsageFlag(TextureDesc::Usage value,
@@ -194,19 +198,6 @@ namespace nitro::rhi
     {
         a = a | b;
         return a;
-    }
-
-    inline bool operator==(const TextureDesc &a, const TextureDesc &b)
-    {
-        return a.sampler == b.sampler &&
-               a.format == b.format &&
-               a.usage == b.usage &&
-               a.size.width == b.size.width &&
-               a.size.height == b.size.height &&
-               a.type == b.type &&
-               a.initialData == b.initialData &&
-               a.mipmaps == b.mipmaps &&
-               a.isAliased == b.isAliased;
     }
 
     struct TextureSubresource

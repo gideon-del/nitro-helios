@@ -104,6 +104,7 @@ namespace nitro::renderer
             Material,
             Emissive,
             WorldPosition,
+            HiZ,
 
             GGX,
             Fresnel,
@@ -124,7 +125,9 @@ namespace nitro::renderer
 
         bool lodEnabled = true;
         bool frustumCullEnabled = true;
-        bool occlusionCullEnabled = false;
+        bool occlusionCullEnabled = true;
+        int32_t hizMip = 0;
+        float depthRange = 30.0f;
     };
 
     struct PostSettings

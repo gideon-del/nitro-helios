@@ -328,7 +328,7 @@ namespace nitro::geometry
             return mesh;
         }
 
-        static Mesh createUVSphere(uint32_t radius, uint32_t rings, uint32_t segments)
+        static Mesh createUVSphere(float radius, uint32_t rings, uint32_t segments)
         {
 
             float phiAngle = (M_PI * 2) / float(segments);
@@ -373,7 +373,7 @@ namespace nitro::geometry
                     float u = currentAngle / (2 * M_PI);
                     float v = currentThetaAngle / (M_PI);
                     glm::vec3 pos = startPos + glm::vec3(ringRadius * x, radius * y, ringRadius * z);
-                    glm::vec3 normal = glm::normalize(pos);
+                    glm::vec3 normal = glm::normalize(glm::vec3(ringRadius * x, radius * y, ringRadius * z));
                     if (ring == 0)
                     {
                         normal = glm::vec3(0.0f, 1.0f, 0.0f);
@@ -461,7 +461,7 @@ namespace nitro::geometry
                 mesh.indices.push_back(B);
                 mesh.indices.push_back(C);
             }
-            mesh.name = "Sphere";
+            mesh.name = "Cone";
             return mesh;
         }
 
@@ -522,8 +522,8 @@ namespace nitro::geometry
                 mesh.indices.push_back(base + 0);
             };
 
-            addFace({-hw, -hh, hd}, {hw, -hh, hd}, {hw, hh, hd}, {-hw, hh, hd}, {0, 0, -1});
-            addFace({hw, -hh, -hd}, {-hw, -hh, -hd}, {-hw, hh, -hd}, {hw, hh, -hd}, {0, 0, 1});
+            addFace({-hw, -hh, -hd}, {hw, -hh, hd}, {hw, hh, hd}, {-hw, hh, hd}, {0, 0, -1});
+            addFace({hw, -hh, hd}, {-hw, -hh, -hd}, {-hw, hh, -hd}, {hw, hh, -hd}, {0, 0, 1});
             addFace({hw, -hh, hd}, {hw, -hh, -hd}, {hw, hh, -hd}, {hw, hh, hd}, {1, 0, 0});
             addFace({-hw, -hh, -hd}, {-hw, -hh, hd}, {-hw, hh, hd}, {-hw, hh, -hd}, {-1, 0, 0});
             addFace({-hw, hh, hd}, {hw, hh, hd}, {hw, hh, -hd}, {-hw, hh, -hd}, {0, 1, 0});
@@ -557,8 +557,8 @@ namespace nitro::geometry
                 mesh.indices.push_back(base + 0);
             };
 
-            addFace({-hw, -hh, hd}, {hw, -hh, hd}, {hw, hh, hd}, {-hw, hh, hd}, {0, 0, -1});
-            addFace({hw, -hh, -hd}, {-hw, -hh, -hd}, {-hw, hh, -hd}, {hw, hh, -hd}, {0, 0, 1});
+            addFace({-hw, -hh, -hd}, {hw, -hh, hd}, {hw, hh, hd}, {-hw, hh, hd}, {0, 0, -1});
+            addFace({hw, -hh, hd}, {-hw, -hh, -hd}, {-hw, hh, -hd}, {hw, hh, -hd}, {0, 0, 1});
             addFace({hw, -hh, hd}, {hw, -hh, -hd}, {hw, hh, -hd}, {hw, hh, hd}, {1, 0, 0});
             addFace({-hw, -hh, -hd}, {-hw, -hh, hd}, {-hw, hh, hd}, {-hw, hh, -hd}, {-1, 0, 0});
             addFace({-hw, hh, hd}, {hw, hh, hd}, {hw, hh, -hd}, {-hw, hh, -hd}, {0, 1, 0});

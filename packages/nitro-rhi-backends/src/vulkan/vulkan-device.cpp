@@ -601,6 +601,8 @@ namespace nitro::rhi::vulkan
 
     RHIBufferHandle VulkanDevice::create(const BufferDesc &desc)
     {
+
+        assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
         auto handle = m_bufferPool.emplace(std::make_unique<VulkanBuffer>(this, desc));
         auto buffer = m_bufferPool.get(handle)->get();
         assignHandle(*buffer, handle);
@@ -647,6 +649,7 @@ namespace nitro::rhi::vulkan
 
     RHITextureHandle VulkanDevice::create(const TextureDesc &desc)
     {
+        assert(desc.size.width > 0 && desc.size.height > 0);
         auto handle = m_texturePool.emplace(std::make_unique<VulkanTexture>(this, desc));
         auto texture = m_texturePool.get(handle)->get();
 

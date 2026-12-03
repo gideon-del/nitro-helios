@@ -24,15 +24,19 @@ namespace nitro::frame
         size_t bytesPerTile = 1;
         size_t tileSize = 16;
 
-        uint32_t calculateTextureWidth(const uint32_t screenWidth);
-        uint32_t calculateTextureHeight(const uint32_t screenHeight);
-        size_t calculateBufferSize(const uint32_t screenWidth, const uint32_t screenHeight);
+        Extent2D calculateTextureExtent(Extent2D view) const;
+        size_t calculateBufferSize(Extent2D view) const;
         static ResourceSize bufferAbsolute(size_t bytes);
         static ResourceSize bufferViewRelative(size_t bytesPerPixel, float scale = 1.0f);
         static ResourceSize bufferTileRelative(uint32_t tileSize, size_t bytesPerTile);
 
         static ResourceSize textureAbsolute(uint32_t w, uint32_t h);
         static ResourceSize textureViewRelative(float scale = 1.0f);
+
+        static Extent2D viewRelativeExtent(Extent2D view, float scale)
+        {
+            return {std::max(1u, uint32_t(view.width * scale)), std::max(1u, uint32_t(view.height * scale))};
+        }
 
         bool operator==(const ResourceSize &) const = default;
     };

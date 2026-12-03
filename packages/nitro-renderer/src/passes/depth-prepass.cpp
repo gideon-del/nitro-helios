@@ -61,7 +61,7 @@ namespace nitro::renderer
         depthOptions.scope = frame::ResourceScope::View;
         depthOptions.viewHandle = ctx.view.handle;
         depthOptions.instanceType = frame::ResourceInstanceType::Single;
-        depthOptions.lifetime = frame::ResourceLifetimeType::Transient;
+        depthOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         auto depthHandle = ctx.builder.createTexture("Depth", depthDesc, frame::ResourceSize::textureViewRelative(), depthOptions);
 

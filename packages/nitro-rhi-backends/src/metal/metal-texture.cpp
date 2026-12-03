@@ -27,6 +27,9 @@ namespace nitro::rhi::metal
             return MTL::PixelFormatDepth32Float_Stencil8;
         case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
             return MTL::PixelFormatBGRA8Unorm_sRGB;
+        case TextureDesc::ImageFormat::Undefined:
+            assert(false && "Texture Format if required");
+            break;
         }
         return MTL::PixelFormatRGBA8Unorm;
     }

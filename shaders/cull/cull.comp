@@ -46,6 +46,7 @@ uint firstInstance;
 struct CullStats {
     uint totalObjects;
     uint frustumCulled;
+    uint occlusionTested;   
     uint hiZCulled;
     uint lodCounts[4];      
     uint drawsEmitted;
@@ -85,6 +86,7 @@ layout(std430, set=0,binding = 6) buffer SceneInstanceIdBuffet {
 };
 layout( set=0,binding = 7) uniform sampler2D hizDepth;
 
+layout(std430, set = 0, binding = 8) buffer CullStatsBuffer { CullStats stats; };
 
 struct Frustum {
  vec4 planes[6];
@@ -159,8 +161,14 @@ if (uvMax.x < 0.0 ||
     {
         return false;
     }
+
+    
     uvMin = clamp(uvMin, vec2(0.0), vec2(1.0));
     uvMax = clamp(uvMax, vec2(0.0), vec2(1.0));
+
+//         vec2 texel = 1.0 / hizSize;              // mip-0 texel in uv
+// uvMin -= texel; uvMax += texel;
+// uvMin = clamp(uvMin, 0.0, 1.0); uvMax = clamp(uvMax, 0.0, 1.0);
 vec2 hizSize = vec2(textureSize(hizDepth, 0));
 vec2 diameterPx = (uvMax - uvMin) * hizSize;
 
@@ -179,25 +187,23 @@ return minZ > d;
 
 
 }
-
-MeshLOD selectLOD(vec3 center,
+int selectLODIndex(vec3 center,
 float radius,
 mat4 viewProj,
-MeshDescriptor desc
-) {
+MeshDescriptor desc){
 vec4 clip = viewProj * vec4(center,1.0);
-
 
 float ndcRadius = (projScaleY * radius)/ clip.w;
 
 for(int i=0; i < 4; i++) {
     if(ndcRadius >= desc.lods[i].screenThreshold) {
-        return desc.lods[i];
+        return i;
     }
 }
 
-return desc.lods[3];
+return 3;
 }
+
 
 
 
@@ -206,6 +212,8 @@ void main() {
 uint id = gl_GlobalInvocationID.x;
 
 if(id >= objectCount) return;
+
+atomicAdd(stats.totalObjects, 1u);
  
 
 uint globalInstanceId = sceneInstanceIds[id];
@@ -244,14 +252,28 @@ vec3 scale = vec3(
 );
 float maxScale = max(scale.x, max(scale.y, scale.z));
 float worldRadius = desc.boundingSphereRadius * maxScale;
-bool visible = frustumCullEnabled != 0 ? aabbInFrustum(aabbCenter, aabbHalfExtent, cascadeFrustum)
+bool inFrustum  = frustumCullEnabled != 0 ? aabbInFrustum(aabbCenter, aabbHalfExtent, cascadeFrustum)
 : true;
-if(visible) {
-visible = occlusionCullEnabled == 1 ? !isOccluded(worldMin, worldMax) : true;
 
-};
-MeshLOD lod = lodEnabled != 0 ? selectLOD(aabbCenter, worldRadius,cameraProj * cameraView, desc)
-: desc.lods[0];
+if (!inFrustum) atomicAdd(stats.frustumCulled, 1u);
+
+bool visible = inFrustum;
+
+if (inFrustum && occlusionCullEnabled != 0) {
+    atomicAdd(stats.occlusionTested, 1u);
+    if (isOccluded(worldMin, worldMax)) { atomicAdd(stats.hiZCulled, 1u); visible = false; }
+}
+
+
+
+int lodIndex = lodEnabled != 0 ? selectLODIndex(aabbCenter, worldRadius, cameraProj * cameraView, desc) : 0;
+MeshLOD lod = desc.lods[lodIndex];
+
+if(visible){
+    atomicAdd(stats.lodCounts[lodIndex], 1u);
+    atomicAdd(stats.drawsEmitted, 1u);
+}
+
 
 DrawIndexedIndirectCommand cmd;
 cmd.indexCount = lod.indexCount;

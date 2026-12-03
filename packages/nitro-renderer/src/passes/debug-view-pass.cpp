@@ -8,11 +8,14 @@ namespace
         uint32_t mode;
         float near = 0;
         float far = 1;
+        float mip = 0.0f;
+        uint32_t maxMip = 0;
+        float range = 30.0f;
     };
 }
 namespace nitro::renderer
 {
-    DebugViewOutput addDebugViewPass(RenderContext &ctx, frame::LogicalTextureHandle source, GBufferView view)
+    DebugViewOutput addDebugViewPass(RenderContext &ctx, frame::LogicalTextureHandle source, GBufferView view, float mip, uint32_t maxMip)
     {
         rhi::TextureDesc outputDesc;
         outputDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA8;
@@ -26,7 +29,7 @@ namespace nitro::renderer
 
         auto outputHandle = ctx.builder.createTexture("Depth Debug", outputDesc, frame::ResourceSize::textureViewRelative(), outputOptions);
 
-              auto sourceHandle = source;
+        auto sourceHandle = source;
 
         std::vector<rhi::RHIDescriptorBinding> bindings{{.type = rhi::RHIDescriptorBinding::Type::Sampler,
                                                          .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
@@ -50,7 +53,10 @@ namespace nitro::renderer
             .invViewProj = ctx.request.camera.invViewProj,
             .mode = static_cast<uint32_t>(view),
             .near = ctx.request.camera.nearPlane,
-            .far = ctx.request.camera.farPlane};
+            .far = ctx.request.camera.farPlane,
+            .mip = mip,
+            .maxMip = maxMip,
+            .range = ctx.request.pipelineSettings.depthRange};
         ctx.builder.addRenderPass("Debug View", [=](const frame::PassContext &p)
                                   {
         auto descriptorSet = p.cmd.allocateDescriptorSet(layout);

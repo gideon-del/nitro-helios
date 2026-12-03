@@ -7,6 +7,7 @@
 #include "nitro-rhi/rhi-device.h"
 #include "nitro-rhi/pipeline-cache.h"
 #include "nitro-rhi/descriptor-layout-cache.h"
+#include "nitro-renderer/stage-outputs.h"
 #include <unordered_map>
 #include <memory>
 
@@ -24,7 +25,7 @@ namespace nitro::renderer
 
         void destroyView(frame::RenderViewHandle view);
 
-        rhi::RHITextureHandle render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
+        RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
 
         SceneRenderer(const SceneRenderer &) = delete;
         SceneRenderer &operator=(const SceneRenderer &) = delete;

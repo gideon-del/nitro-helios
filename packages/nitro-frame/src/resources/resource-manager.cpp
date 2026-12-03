@@ -291,6 +291,7 @@ namespace nitro::frame
             return false;
         if (!needsRebuild(*texture, size))
             return false;
+
         clearResource(*texture);
 
         auto count = getResourceCount(texture->info.options.instanceType, texture->info.options.historyCount);
@@ -298,8 +299,9 @@ namespace nitro::frame
         texture->resources.create(count, [&](uint32_t index)
                                   {
                                       auto desc = texture->info.descriptor;
-                                      desc.size.width = texture->info.size.calculateTextureWidth(size.width);
-                                      desc.size.height = texture->info.size.calculateTextureHeight(size.height);
+                                      auto textureSize = texture->info.size.calculateTextureExtent(size);
+                                      desc.size = {textureSize.width, textureSize.height};
+                                    
                                     
 
                                       return m_device.create(desc); });
@@ -324,7 +326,7 @@ namespace nitro::frame
         buffer->resources.create(count, [&](uint32_t index)
                                  {
                                       auto desc = buffer->info.descriptor;
-                                      desc.size = buffer->info.size.calculateBufferSize(size.width,size.height);
+                                      desc.size = buffer->info.size.calculateBufferSize(size);
 
                                       return m_device.create(desc); });
 
@@ -336,7 +338,9 @@ namespace nitro::frame
     bool ResourceManager::buildViewResources(const ViewBuildInfo &info)
     {
         bool historyLost = buildPersistentViewBuffers(info.handle, info.extent);
+
         historyLost |= buildPersistentViewTextures(info.handle, info.extent);
+
         rebuildTransientViewTextures(info);
         return historyLost;
     }
@@ -587,8 +591,8 @@ namespace nitro::frame
 
             auto desc = texture->info.descriptor;
 
-            desc.size.width = texture->info.size.calculateTextureWidth(info.extent.width);
-            desc.size.height = texture->info.size.calculateTextureHeight(info.extent.height);
+            auto textureSize = texture->info.size.calculateTextureExtent(info.extent);
+            desc.size = {textureSize.width, textureSize.height};
 
             auto requirement = m_device.textureMemoryRequirements(desc);
 
@@ -758,8 +762,8 @@ namespace nitro::frame
         if (!texture)
             return;
         auto desc = texture->info.descriptor;
-        desc.size.width = texture->info.size.calculateTextureWidth(extent.width);
-        desc.size.height = texture->info.size.calculateTextureHeight(extent.height);
+        auto textureSize = texture->info.size.calculateTextureExtent(extent);
+        desc.size = {textureSize.width, textureSize.height};
 
         clearResource(*texture);
 

@@ -11,7 +11,7 @@ ivec2 at(ivec2 p, ivec2 size) { return min(p, size - 1); }
 
 void main() {
     ivec2 dst = ivec2(gl_GlobalInvocationID.xy);
-    ivec2 src = dst * 2;
+
 
 ivec2 srcSize = textureSize(srcDepth, 0); 
    ivec2 dstSize =imageSize(dstDepth);
@@ -19,31 +19,16 @@ ivec2 srcSize = textureSize(srcDepth, 0);
 if (dst.x >= dstSize.x || dst.y >= dstSize.y) {
     return;
 }
-    float d00 = texelFetch(srcDepth, at(src+ ivec2(0,0),srcSize),0).r;
-    float d01 = texelFetch(srcDepth, at(src+ ivec2(0,1),srcSize),0).r;
-    float d11 = texelFetch(srcDepth, at(src+ ivec2(1,1),srcSize),0).r;
-    float d10 = texelFetch(srcDepth, at(src+ ivec2(1,0),srcSize),0).r;
+vec2  ratio   = vec2(srcSize) / vec2(dstSize);   
 
-   float maxDepth = max(max(d00,d11), max(d10,d01));
+ ivec2 lo = ivec2(floor(vec2(dst)     * ratio));            
+    ivec2 hi = ivec2(ceil (vec2(dst + 1) * ratio)); 
+    hi = min(hi, srcSize);           
 
-bool extraX = (srcSize.x & 1) == 1 && dst.x == dstSize.x - 1;
-if(extraX){
-  maxDepth = max(maxDepth, 
-   max(texelFetch(srcDepth, at(src + ivec2(2, 0),srcSize),0).r, texelFetch(srcDepth, at(src + ivec2(2, 1),srcSize),0).r)
-  ) ; 
-}
-
-bool extraY = (srcSize.y & 1) == 1 && dst.y == dstSize.y - 1;
-
-if(extraY){
-     maxDepth = max(maxDepth, 
-   max(texelFetch(srcDepth, at(src + ivec2(0, 2),srcSize),0).r, texelFetch(srcDepth, at(src + ivec2(1, 2),srcSize),0).r)
-  ); 
-}
-
-if(extraX && extraY){
-    maxDepth = max(maxDepth, texelFetch(srcDepth,at( src + ivec2(2, 2),srcSize),0).r);
-}
-   imageStore(dstDepth, dst, vec4(maxDepth));
+    float d = 0.0;
+    for (int y = lo.y; y < hi.y; y++)
+        for (int x = lo.x; x < hi.x; x++)
+            d = max(d, texelFetch(srcDepth, ivec2(x, y), 0).r);
+   imageStore(dstDepth, dst, vec4(d));
     
 }

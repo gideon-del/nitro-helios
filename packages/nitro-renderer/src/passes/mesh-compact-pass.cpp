@@ -1,5 +1,6 @@
 #include "nitro-renderer/passes/mesh-compact-pass.h"
 #include "nitro-renderer/passes/pass-constants.h"
+#include "nitro-renderer/stage-outputs.h"
 namespace
 {
     struct CullParamsUBO
@@ -47,6 +48,9 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::Sampler,
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
              7},
+            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             8},
         };
         auto *layout = ctx.layouts.get(bindings);
 
@@ -117,6 +121,23 @@ namespace nitro::renderer
 
         auto hizHandle = ctx.builder.createTexture("HiZ Placeholder", hizDesc, frame::ResourceSize::textureAbsolute(1, 1), hizOptions);
 
+        rhi::BufferDesc cullDesc;
+        cullDesc.storage = rhi::BufferDesc::StorageMode::Shared;
+        cullDesc.usage = rhi::BufferDesc::Usage::TransferDst | rhi::BufferDesc::Usage::Storage;
+
+        frame::GPUResourceOptions cullOptions;
+        cullOptions.scope = frame::ResourceScope::View;
+        cullOptions.viewHandle = ctx.view.handle;
+        cullOptions.instanceType = frame::ResourceInstanceType::PerFrame;
+        cullOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+
+        std::string statsName = "Cull Stats/" + std::string(params.name);
+        auto cullHandle = ctx.builder.createBuffer(statsName, cullDesc, frame::ResourceSize::bufferAbsolute(sizeof(CullStats)), cullOptions);
+
+        ctx.builder.addRenderPass("Clear " + statsName, [=](const frame::PassContext &p)
+                                  { p.cmd.fillBuffer(p.resources.get(cullHandle), 0, sizeof(CullStats), 0u); })
+            .write(cullHandle, rhi::ResourceState::CopyDst);
+
         CullParamsUBO pc;
 
         pc.objectCount = ctx.request.sceneData->meshInstanceCount;
@@ -126,7 +147,7 @@ namespace nitro::renderer
         pc.cameraProj = ctx.request.camera.proj;
         pc.cameraView = ctx.request.camera.view;
         pc.prevViewProj = ctx.request.prevCamera.viewProj;
-        pc.projScaleY = ctx.request.camera.proj[1][1];
+        pc.projScaleY = std::abs(ctx.request.camera.proj[1][1]);
         pc.screenHeight = ctx.view.size.height;
         pc.maxMip = hiz ? hiz->mipCount - 1 : 0;
         for (int i = 0; i < (int)params.planes.size(); i++)
@@ -145,7 +166,13 @@ namespace nitro::renderer
                                   {
                                     auto* ubo = p.resources.get(uboHandle);
                                     auto copiedPc = pc;
-                                    copiedPc.occlusionCullEnabled = pc.occlusionCullEnabled && p.view.historyValid && hiz;
+
+                                    copiedPc.occlusionCullEnabled = pc.occlusionCullEnabled == 1 && p.view.historyValid && hiz ? 1 : 0;
+
+                                   
+
+                                     
+                                   
                                     ubo->upload(&copiedPc, sizeof(CullParamsUBO));
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
@@ -155,6 +182,7 @@ namespace nitro::renderer
                                       descriptorSet->writeBuffer(p.resources.get(drawCountHandle), 4);
                                       descriptorSet->writeBuffer(p.resources.get(drawCommandHandle), 5);
                                       descriptorSet->writeBuffer(p.resources.get(instanceIdsHandle), 6);
+                                      descriptorSet->writeBuffer(p.resources.get(cullHandle), 8);
 
                                       rhi::TextureBinding binding;
                                       binding.texture = p.resources.get(hiz ?hiz->texture :hizHandle);
@@ -174,11 +202,13 @@ namespace nitro::renderer
             .read(hiz ? hiz->texture : hizHandle, rhi::ResourceState::ShaderRead)
             .write(drawCountHandle, rhi::ResourceState::ShaderWrite)
             .write(drawCommandHandle, rhi::ResourceState::ShaderWrite)
-            .read(uboHandle, rhi::ResourceState::UniformBuffer);
+            .read(uboHandle, rhi::ResourceState::UniformBuffer)
+            .write(cullHandle, rhi::ResourceState::ShaderWrite);
 
         CullOutputs output{
             .drawCommands = drawCommandHandle,
-            .drawCount = drawCountHandle};
+            .drawCount = drawCountHandle,
+            .cullStatHandle = ctx.builder.get(cullHandle)->physicalHandle};
 
         output.maxDrawCount = ctx.request.sceneData->meshInstanceCount;
 

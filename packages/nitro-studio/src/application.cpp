@@ -8,6 +8,7 @@
 namespace nitro::studio
 {
 
+    static constexpr bool kOcclusionTestScene = true;
     static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
@@ -88,6 +89,22 @@ namespace nitro::studio
         return device->createTexture(textureDesc);
     }
 
+    static void addOcclusionTestScene(renderer::Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
+                                      renderer::GPUMaterialHandle material, uint32_t gridSize, float spacing, float radius)
+    {
+        scene.addMeshEntity(wall, material,
+                            geometry::MeshTransformation(glm::translate(glm::mat4(1.0f), {0.0f, 8.0f, 0.0f})), "Wall");
+
+        for (uint32_t ix = 0; ix < gridSize; ix++)
+            for (uint32_t iz = 0; iz < gridSize; iz++)
+            {
+                float x = (ix - gridSize * 0.5f + 0.5f) * spacing;
+                float z = -spacing - iz * spacing;
+                scene.addMeshEntity(dense, material,
+                                    geometry::MeshTransformation(glm::translate(glm::mat4(1.0f), {x, radius, z})), "Occludee");
+            }
+    }
+
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
@@ -120,8 +137,17 @@ namespace nitro::studio
 
         assets::MaterialAssetHandle sphereMaterial = m_assetManager->registerMaterial(std::move(material), "Sphere Material");
 
-        addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
-
+        if constexpr (kOcclusionTestScene)
+        {
+            auto wallMesh = m_meshManager->addMesh(geometry::MeshGenerator::createWallMesh(90.0f, 16.0f, 1.0f));
+            auto denseMesh = m_meshManager->addMesh(geometry::MeshGenerator::createUVSphere(2, 128, 128));
+            auto material = m_materialManager->addMaterial(sphereMaterial);
+            addOcclusionTestScene(m_scene, denseMesh, wallMesh, material, 16, 6.0f, 2.0f);
+        }
+        else
+        {
+            addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
+        }
         m_meshManager->buildMegaBuffers();
         m_materialManager->buildMegaMaterialBuffer();
         m_scene.buildSceneInstanceId();
@@ -148,8 +174,8 @@ namespace nitro::studio
         {
             bakeEnvironment(m_hdrFiles[m_selectedHdr]);
         }
-        // m_scene.loadGltfScene("./assets/gltf/ABeautifulGame/glTF/ABeautifulGame.gltf", m_device);
-        m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+        if (!kOcclusionTestScene)
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -362,7 +388,7 @@ namespace nitro::studio
         request.prevCamera = toCameraData(m_editorPrevCamera);
         request.pipelineSettings = m_pipelineSettings;
         request.postSettings = m_postSettings;
-        auto sceneTexture = m_renderer.render(m_view, request, frameInfo);
+        auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};
         rpDesc.clearColor[0] = 0.0f;
@@ -380,7 +406,7 @@ namespace nitro::studio
 
         ImVec2 size = ImGui::GetContentRegionAvail();
 
-        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(m_device->resolve(sceneTexture)), size);
+        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(m_device->resolve(renderResult.output)), size);
         m_viewportHovered = ImGui::IsItemHovered();
         m_viewportFocused = ImGui::IsWindowFocused();
 
@@ -404,6 +430,7 @@ namespace nitro::studio
             "Material",
             "Emissive",
             "World Position",
+            "HiZ",
             "GGX (D)",
             "Fresnel (F)",
             "Geometry (G)",
@@ -421,17 +448,15 @@ namespace nitro::studio
         if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
             m_pipelineSettings.debugMode = static_cast<renderer::PipelineSettings::DebugMode>(mode);
 
+        ImGui::DragFloat("Depth Range", &m_pipelineSettings.depthRange, 0.05f, 10.0f, 1000.0f);
+        ImGui::DragInt("Hiz Mip", &m_pipelineSettings.hizMip, 1, 1, 20);
+
         ImGui::SeparatorText("Sun");
         if (ImGui::DragFloat3("Direction", &m_sun.direction.x, 0.01f, -1.0f, 1.0f))
             if (glm::length(m_sun.direction) > 1e-4f)
                 m_sun.direction = glm::normalize(m_sun.direction);
         ImGui::ColorEdit3("Color", &m_sun.color.x);
         ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
-
-        // ImGui::SeparatorText("Environment");
-        // ImGui::ColorEdit3("Ambient", &m_environment.ambientColor.x);
-        // ImGui::DragFloat("Ambient Intensity", &m_environment.ambientIntensity, 0.005f, 0.0f, 2.0f);
-        // ImGui::ColorEdit3("Sky", &m_environment.skyColor.x);
 
         ImGui::SeparatorText("Tonemap");
         ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
@@ -491,6 +516,17 @@ namespace nitro::studio
 
         ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
         ImGui::Checkbox("Occlusion Culling", &m_pipelineSettings.occlusionCullEnabled);
+
+        ImGui::SeparatorText("Culling Stats");
+        if (renderResult.stats.cull)
+        {
+            const auto &s = *renderResult.stats.cull;
+            ImGui::Text("Total Objects: %u", s.totalObjects);
+            ImGui::Text("Frustum Culled: %u", s.frustumCulled);
+            ImGui::Text("Occlusion Tested: %u", s.occlusionTested);
+            ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
+            ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
+        }
 
         ImGui::SeparatorText("Point Lights");
         ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);

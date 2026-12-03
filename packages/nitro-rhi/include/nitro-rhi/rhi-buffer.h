@@ -13,10 +13,11 @@ namespace nitro::rhi
             Shared,
             GPU,
             Dynamic
-        } storage;
+        } storage = StorageMode::GPU;
 
         enum class Usage : uint32_t
         {
+            None = 0,
             Vertex = 1 << 0,
             Index = 1 << 1,
             Uniform = 1 << 2,
@@ -24,9 +25,9 @@ namespace nitro::rhi
             Staging = 1 << 4,
             TransferDst = 1 << 5,
             Indirect = 1 << 6
-        } usage;
+        } usage = Usage::None;
 
-        size_t size;
+        size_t size = 0;
 
         const void *initialData = nullptr;
     };

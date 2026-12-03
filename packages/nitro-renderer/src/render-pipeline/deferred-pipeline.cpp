@@ -135,7 +135,9 @@ namespace nitro::renderer
         rhi::TextureDesc hizDesc;
         hizDesc.format = rhi::TextureDesc::ImageFormat::ColorR32;
         hizDesc.usage = rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::Storage;
-        uint32_t w = std::max(1u, ctx.view.size.width / 2), h = std::max(1u, ctx.view.size.height / 2);
+
+        auto hizSize = frame::ResourceSize::viewRelativeExtent(ctx.view.size, 0.5f);
+        uint32_t w = std::max(1u, hizSize.width), h = std::max(1u, hizSize.height);
         uint32_t mipCount = std::bit_width(std::max(w, h));
         hizDesc.mipmaps = mipCount;
 
@@ -150,6 +152,8 @@ namespace nitro::renderer
 
         const auto mode = ctx.request.pipelineSettings.debugMode;
         auto cull = addMeshCompactPass(ctx, {.planes = extractFrustum(ctx.request.camera.viewProj), .frustumCull = ctx.request.pipelineSettings.frustumCullEnabled, .lodEnabled = ctx.request.pipelineSettings.lodEnabled, .occlusion = ctx.request.pipelineSettings.occlusionCullEnabled, .testNearPlane = true, .name = "Geometry"}, HiZInput{.texture = hizTemporal.previous, .mipCount = mipCount});
+
+        m_cullSateGeometryHandle = cull.cullStatHandle;
 
         auto cascadeData = computeCascades(
             ctx.request.camera,
@@ -173,6 +177,9 @@ namespace nitro::renderer
 
         auto depthOutput = addDepthPrepass(ctx, cull);
         addHiZBuildPass(ctx, depthOutput.depth, {.texture = hizTemporal.current, .mipCount = mipCount});
+
+        if (mode == PipelineSettings::DebugMode::HiZ)
+            return publish(ctx, addDebugViewPass(ctx, hizTemporal.previous, GBufferView::HiZ, float(ctx.request.pipelineSettings.hizMip), mipCount).output);
         if (mode == PipelineSettings::DebugMode::Depth)
             return publish(ctx, addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output);
 
@@ -194,5 +201,27 @@ namespace nitro::renderer
         if (isDataView(mode))
             return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
         publish(ctx, addTonemapPass(ctx, lightOutput.sceneColor).output);
+    }
+
+    void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)
+    {
+        const uint32_t slot = ctx.frame.rhiFrame;
+
+        if (m_cullStatsWritten[slot])
+        {
+            if (auto *readbackBuffer = ctx.resources.get(m_cullSateGeometryHandle, ctx.frame))
+            {
+                auto *mapped = readbackBuffer->map();
+
+                const auto *words = static_cast<const uint32_t *>(mapped);
+
+                CullStats s;
+                memcpy(&s, mapped, sizeof(CullStats));
+                stats.cull = s;
+                readbackBuffer->unmap();
+            }
+        }
+
+        m_cullStatsWritten.set(slot);
     }
 } // namespace nitro::renderer

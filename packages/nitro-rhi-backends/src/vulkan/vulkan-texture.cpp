@@ -29,6 +29,9 @@ namespace nitro::rhi::vulkan
             return VK_FORMAT_D32_SFLOAT_S8_UINT;
         case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
             return VK_FORMAT_B8G8R8A8_SRGB;
+        case TextureDesc::ImageFormat::Undefined:
+            assert(false && "Texture Format if required");
+            break;
         }
 
         return VK_FORMAT_R8G8B8A8_SRGB;
