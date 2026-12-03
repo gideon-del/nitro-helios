@@ -12,6 +12,7 @@
 #include "nitro-renderer/passes/bilateral-blur-pass.h"
 #include "nitro-renderer/passes/tile-light-cull-pass.h"
 #include "nitro-renderer/passes/hiz-build-pass.h"
+#include "nitro-renderer/passes/bloom-pass.h"
 #include <array>
 #include <bit>
 namespace nitro::renderer
@@ -200,7 +201,11 @@ namespace nitro::renderer
 
         if (isDataView(mode))
             return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
-        publish(ctx, addTonemapPass(ctx, lightOutput.sceneColor).output);
+
+        auto sceneColor = lightOutput.sceneColor;
+        if (ctx.request.postSettings.bloom.enabled)
+            sceneColor = addBloomPass(ctx, sceneColor);
+        publish(ctx, addTonemapPass(ctx, sceneColor).output);
     }
 
     void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)

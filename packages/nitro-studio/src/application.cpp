@@ -8,7 +8,7 @@
 namespace nitro::studio
 {
 
-    static constexpr bool kOcclusionTestScene = true;
+    static constexpr bool kOcclusionTestScene = false;
     static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
@@ -175,7 +175,32 @@ namespace nitro::studio
             bakeEnvironment(m_hdrFiles[m_selectedHdr]);
         }
         if (!kOcclusionTestScene)
+        {
             m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+
+            auto cube = geometry::MeshGenerator::createCube(1.0f);
+            auto cubeMaterial = std::make_unique<assets::Material>();
+            cubeMaterial->parameters.roughness = 0.5f;
+            cubeMaterial->parameters.metallic = 0.0f;
+            cubeMaterial->parameters.emissive = glm::vec4(1.0f, 0.6f, 0.2f, 30.0f);
+
+            assets::MaterialAssetHandle cubeAssetMaterial = m_assetManager->registerMaterial(std::move(cubeMaterial), "Cube Material");
+
+            auto cubeMesh = m_meshManager->addMesh(cube);
+            geometry::MeshTransformation transform;
+            auto center = m_sponzaAABB.center();
+            transform.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 4.0f, center.z));
+
+            m_scene.addMeshEntity(cubeMesh, m_materialManager->addMaterial(cubeAssetMaterial), transform, "Cube Mesh");
+
+            auto entityHandle = m_scene.addPointLightEntity(70.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+
+            if (auto *entity = m_entityStore->get(entityHandle))
+            {
+                entity->transformation.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 2.6f, center.z));
+                m_scene.updateEntity(entityHandle);
+            }
+        }
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -493,6 +518,13 @@ namespace nitro::studio
         ImGui::DragFloat("Ambient Occlusion Depth Bias", &m_pipelineSettings.ssao.depthBias, 0.005f, 0.0f, 2.0f);
         ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
         ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
+
+        ImGui::SeparatorText("Bloom");
+
+        ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
+        ImGui::DragFloat("Radius", &m_postSettings.bloom.radius, 0.005f, 0.0f, 20.0f);
+        ImGui::DragFloat("Strength", &m_postSettings.bloom.strength, 0.005f, 0.0f, 20.0f);
+
         ImGui::Separator();
         ImGui::Text("Frame Timers");
 

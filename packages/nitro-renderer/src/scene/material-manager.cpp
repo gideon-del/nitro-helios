@@ -80,6 +80,7 @@ namespace nitro::renderer
         gpuMaterial.parameters.albedo = material->parameters.albedo;
         gpuMaterial.parameters.metallic = material->parameters.metallic;
         gpuMaterial.parameters.roughness = material->parameters.roughness;
+        gpuMaterial.parameters.emissive = material->parameters.emissive;
 
         HandleValueType id = static_cast<HandleValueType>(m_materials.size());
 

@@ -9,6 +9,7 @@ namespace nitro::assets
     {
 
         glm::vec4 albedo = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+        glm::vec4 emissive{0.0f, 0.0f, 0.0f, 1.0f};
         float metallic = 0.0f;
         float roughness = 0.0f;
     };

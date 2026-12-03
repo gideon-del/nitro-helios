@@ -36,8 +36,8 @@ namespace nitro::renderer
 
     struct DirectionalLight
     {
-        glm::mat4 view;
-        glm::vec3 direction;
+        glm::mat4 view{1.0f};
+        glm::vec3 direction{0.0f, -1.0f, 0.0f};
         glm::vec3 color = glm::vec3(1.0f);
         float intensity = 1.0f;
     };
@@ -134,9 +134,10 @@ namespace nitro::renderer
     {
         struct Bloom
         {
-            float threshold = 0.4f;
-            float intensity = 0.5f;
-            bool enable = false;
+            bool enabled = false;
+            float strength = 0.04f;
+            float radius = 1.0f;
+            uint32_t levels = 6;
         } bloom;
 
         enum class ToneMapMode

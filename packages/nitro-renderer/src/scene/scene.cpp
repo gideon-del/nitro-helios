@@ -138,6 +138,8 @@ namespace nitro::renderer
             material.parameters.albedo = glm::vec4(pbr.baseColorFactor[0], pbr.baseColorFactor[1], pbr.baseColorFactor[2], pbr.baseColorFactor[3]);
             material.parameters.metallic = static_cast<float>(pbr.metallicFactor);
             material.parameters.roughness = static_cast<float>(pbr.roughnessFactor);
+            material.parameters.emissive = glm::vec4(gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2], gltfMaterial.emissiveFactor[3]);
+
             auto materialHandle = m_assetManager->registerMaterial(std::make_unique<assets::Material>(std::move(material)), "Material");
             materialIndices.push_back(materialManager->addMaterial(materialHandle));
         }

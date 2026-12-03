@@ -1,39 +1,7 @@
 #version 450
 #extension GL_EXT_nonuniform_qualifier : require
-#define INVALID_TEXTURE_INDEX 0xFFFFFFFFu
-#define INVALID_MATERIAL_INDEX 0xFFFFFFFFu
-
-
-   struct MeshInstance
-    {
-        uint meshId;
-        uint materialId;
-        mat4 modelTransform;
-        mat4 normalTransform;           
-    };
-  struct MaterialTextures
-    {
-        uint albedo ;
-        uint normalMap ;
-        uint metallicRoughness ;
-        uint occlusionMap ;
-        uint emissive ;
-      
-    };
-
-    struct MaterialParameters
-    {
-
-        vec4 albedo;
-        float metallic;
-        float roughness;
-    };
-
-  struct Material
-    {
-        MaterialTextures textures;
-        MaterialParameters parameters;
-    };
+#extension GL_GOOGLE_include_directive : require
+#include "scene-types.glsl"
 
 
 
@@ -119,10 +87,9 @@ gAlbedo = material.parameters.albedo * baseTex;
 gMaterial = vec4(ao, material.parameters.metallic * mr.b, material.parameters.roughness * mr.g, 1.0);
 
 
-    if(material.textures.emissive == INVALID_TEXTURE_INDEX){
-        gEmissive = vec4(vec3(0.0),1.0);
-    } else {
-       gEmissive = texture(sampler2D(allTextures[nonuniformEXT(material.textures.emissive)], defaultSampler), fragUV);       
-    }
+vec3 emissiveTex = material.textures.emissive == INVALID_TEXTURE_INDEX
+    ? vec3(1.0)
+    : texture(sampler2D(allTextures[nonuniformEXT(material.textures.emissive)], defaultSampler), fragUV).rgb;
+    gEmissive = vec4(material.parameters.emissive.rgb * material.parameters.emissive.a * emissiveTex, 1.0);
   
 }

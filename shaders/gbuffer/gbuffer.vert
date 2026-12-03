@@ -1,5 +1,6 @@
 #version 450
-
+#extension GL_GOOGLE_include_directive : require
+#include "scene-types.glsl"
 
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aColor;
@@ -11,15 +12,6 @@ layout(location = 0) out vec2 fragUV;
 layout(location = 1) out vec3 fragNormal;
 layout(location = 2) out vec4 fragTangent;
 layout(location = 3) flat out uint fragInstanceIndex;
-
-   struct MeshInstance
-    {
-        uint meshId;
-        uint materialId;
-         float pads[2];
-        mat4 modelTransform;
-        mat4 normalTransform;           
-    };
 
 
 layout(set=0, binding=2) uniform GeometryUBO {
