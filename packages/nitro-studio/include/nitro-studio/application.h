@@ -132,8 +132,6 @@ namespace nitro::studio
 
         bool m_pendingEnvironment = false;
 
-        renderer::AmbientOcclusionData m_ambientOcclusionData;
-
         rhi::RHITimer *m_rendererTimer = nullptr;
 
         LightSpawnSettings m_lightSpawnSettings;

@@ -32,61 +32,12 @@ namespace nitro::studio
         return window;
     }
 
-    static std::vector<glm::vec4> generateAmbientSamples(uint32_t count = 8)
-    {
-        std::vector<glm::vec4> samples;
-        samples.reserve(count);
-        std::uniform_real_distribution<float> randomFloats(0.0f, 1.0f);
-        std::default_random_engine generator;
-
-        for (uint32_t i = 0; i < count; i++)
-        {
-            float scale = float(i) / float(count);
-            scale = glm::mix(0.1, 1.0, scale * scale);
-
-            glm::vec3 sample{
-                randomFloats(generator) * 2.0f - 1.0f,
-                randomFloats(generator) * 2.0f - 1.0f,
-                randomFloats(generator)};
-
-            sample = glm::normalize(sample) * randomFloats(generator);
-            sample *= scale;
-
-            samples.push_back(glm::vec4(sample, 1.0));
-        }
-        return samples;
-    };
-
     static glm::vec3 hsvToRgb(float h, float s, float v)
     {
         glm::vec3 k = glm::vec3(0.0f, 4.0f, 2.0f);
         glm::vec3 p = glm::abs(glm::mod(h * 6.0f + k, 6.0f) - 3.0f);
         glm::vec3 rgb = glm::clamp(p - 1.0f, 0.0f, 1.0f);
         return v * glm::mix(glm::vec3(1.0f), rgb, s);
-    }
-
-    static rhi::RHITexture *generateSSAONoiseTexture(std::shared_ptr<rhi::RHIDevice> device)
-    {
-        std::vector<glm::vec4> noiseSamples;
-        std::uniform_real_distribution<float> randomFloats(0.0f, 1.0f);
-        std::default_random_engine generator;
-        for (int i = 0; i < 16; i++)
-        {
-            glm::vec4 noiseSample{
-                randomFloats(generator) * 2.0 - 1.0,
-                randomFloats(generator) * 2.0 - 1.0,
-                0.0f,
-                0.0f};
-            noiseSamples.push_back(noiseSample);
-        }
-
-        rhi::TextureDesc textureDesc;
-        textureDesc.size = {4, 4};
-        textureDesc.initialData = noiseSamples.data();
-        textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRG16F;
-        textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
-
-        return device->createTexture(textureDesc);
     }
 
     static void addOcclusionTestScene(renderer::Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
@@ -153,18 +104,6 @@ namespace nitro::studio
         m_scene.buildSceneInstanceId();
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
-
-        auto ambientSamples = generateAmbientSamples(16);
-
-        rhi::BufferDesc sampleBufferDesc;
-        sampleBufferDesc.initialData = ambientSamples.data();
-        sampleBufferDesc.size = sizeof(glm::vec4) * ambientSamples.size();
-        sampleBufferDesc.storage = rhi::BufferDesc::StorageMode::GPU;
-        sampleBufferDesc.usage = rhi::BufferDesc::Usage::Storage | rhi::BufferDesc::Usage::TransferDst;
-
-        m_ambientOcclusionData.sampleBuffer = m_device->create(sampleBufferDesc);
-        m_ambientOcclusionData.noiseTexture = generateSSAONoiseTexture(m_device)->getHandle();
-        m_ambientOcclusionData.sampleCount = static_cast<uint32_t>(ambientSamples.size());
 
         scanEnvironments();
 
@@ -274,7 +213,6 @@ namespace nitro::studio
             m_pendingEnvironment = false;
         }
         m_sceneData.environment = m_environment;
-        m_sceneData.ambientOcclusion = m_ambientOcclusionData;
     }
 
     void Application::handleCameraInput()
@@ -524,6 +462,9 @@ namespace nitro::studio
         ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
         ImGui::DragFloat("Radius", &m_postSettings.bloom.radius, 0.005f, 0.0f, 20.0f);
         ImGui::DragFloat("Strength", &m_postSettings.bloom.strength, 0.005f, 0.0f, 20.0f);
+        static constexpr uint32_t kMinLevels = 1, kMaxLevels = 10;
+        ImGui::SliderScalar("Levels", ImGuiDataType_U32, &m_postSettings.bloom.levels,
+                            &kMinLevels, &kMaxLevels);
 
         ImGui::Separator();
         ImGui::Text("Frame Timers");

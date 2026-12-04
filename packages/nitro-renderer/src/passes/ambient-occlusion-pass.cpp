@@ -81,8 +81,8 @@ namespace nitro::renderer
 
         auto pipeline = ctx.pipelines.get(pipelineDesc);
 
-        auto samplesHandle = ctx.scene.occlusionSamples;
-        auto noiseHandle = ctx.scene.occlusionNoise;
+        auto samplesHandle = ctx.scene.defaults.ssaoKernel;
+        auto noiseHandle = ctx.scene.defaults.ssaoNoise;
 
         auto depthHandle = gBuf.depth;
         auto normalHandle = gBuf.normal;
@@ -92,7 +92,7 @@ namespace nitro::renderer
             .invProj = glm::inverse(ctx.request.camera.proj),
             .proj = ctx.request.camera.proj,
             .halfSize = glm::vec2(float(ctx.view.size.width / 2), float(ctx.view.size.height / 2)),
-            .sampleCount = ctx.request.sceneData->ambientOcclusion.sampleCount,
+            .sampleCount = ctx.scene.defaults.ssaoKernelCount,
             .radius = ctx.request.pipelineSettings.ssao.radius,
             .bias = ctx.request.pipelineSettings.ssao.depthBias};
 
@@ -134,8 +134,8 @@ namespace nitro::renderer
                                       p.cmd.dispatch(groupSizeX, groupSizeY, 1); })
             .read(gBuf.depth, rhi::ResourceState::ShaderRead)
             .read(gBuf.normal, rhi::ResourceState::ShaderRead)
-            .read(ctx.scene.occlusionNoise, rhi::ResourceState::ShaderRead)
-            .read(ctx.scene.occlusionSamples, rhi::ResourceState::ShaderRead)
+            .read(ctx.scene.defaults.ssaoNoise, rhi::ResourceState::ShaderRead)
+            .read(ctx.scene.defaults.ssaoKernel, rhi::ResourceState::ShaderRead)
             .write(ambientHandle, rhi::ResourceState::ShaderWrite)
             .read(uboHandle, rhi::ResourceState::UniformBuffer)
             .read(noiseHandle, rhi::ResourceState::ShaderRead)

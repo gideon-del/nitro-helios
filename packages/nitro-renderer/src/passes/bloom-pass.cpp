@@ -226,56 +226,8 @@ namespace nitro::renderer
              .binding = 2},
         };
 
-        auto combineLayout = ctx.layouts.get(combineBindings);
-
-        rhi::ComputePipelineDesc combinePipelineDesc;
-        combinePipelineDesc.hasPushConstant = true;
-        combinePipelineDesc.pushConstantSize = sizeof(BloomCombinePushConstant);
-        combinePipelineDesc.layouts = {combineLayout};
-        combinePipelineDesc.shader = ctx.shaders.compute("bloom-combine");
-        combinePipelineDesc.threadGroupSizeX = 16;
-        combinePipelineDesc.threadGroupSizeY = 16;
-        combinePipelineDesc.threadGroupSizeZ = 1;
-
-        auto *combinePipeline = ctx.pipelines.get(combinePipelineDesc);
-
-        auto combineHandle = ctx.builder.createTexture("Bloom Combine", bloomDesc, frame::ResourceSize::textureViewRelative(), bloomOptions);
-
         auto finalBloomHandle = levels > 1 ? bloomUpSamples[0] : bloomDownSamples[0];
 
-        BloomCombinePushConstant combinePc{
-            .strength = ctx.request.postSettings.bloom.strength};
-
-        ctx.builder.addRenderPass("Bloom Combine ", [=](const frame::PassContext &p)
-                                  {
-                                          auto descriptorSet = p.cmd.allocateDescriptorSet(combineLayout);
-                                          rhi::TextureBinding binding;
-                                          binding.texture = p.resources.get(scene);
-                                          binding.sampler = sampler;
-
-                                          descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
-                                           binding.texture = p.resources.get(finalBloomHandle);
-                                          descriptorSet->writeTexture(binding, 1, rhi::ImageLayout::ShaderReadOnly);
-
-                                          auto combineTex = p.resources.get(combineHandle);
-                                          descriptorSet->writeStorageImage(combineTex, 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
-
-                                          descriptorSet->commit();
-
-                                        
-                                          p.cmd.bindComputePipeline(combinePipeline);
-                                          p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
-                                          p.cmd.setPushConstant(&combinePc, sizeof(BloomCombinePushConstant), 1, true);
-
-                                          auto size = combineTex->extent();
-                                          uint32_t groupX = (size.width + 15) / 16;
-                                          uint32_t groupY = (size.height + 15) / 16;
-
-                                          p.cmd.dispatch(groupX, groupY, 1); })
-            .read(scene, rhi::ResourceState::ShaderRead)
-            .read(finalBloomHandle, rhi::ResourceState::ShaderRead)
-            .write(combineHandle, rhi::ResourceState::ShaderWrite);
-
-        return combineHandle;
+        return finalBloomHandle;
     }
 } // namespace nitro::renderer

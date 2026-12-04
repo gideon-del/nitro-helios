@@ -8,6 +8,7 @@
 #include "nitro-frame/view/render-view.h"
 #include <span>
 #include "nitro-renderer/shader-locator.h"
+#include "nitro-renderer/renderer-defaults.h"
 namespace nitro::renderer
 {
 
@@ -42,12 +43,6 @@ namespace nitro::renderer
         float intensity = 1.0f;
     };
 
-    struct AmbientOcclusionData
-    {
-        rhi::RHIBufferHandle sampleBuffer;
-        uint32_t sampleCount = 1;
-        rhi::RHITextureHandle noiseTexture;
-    };
     struct SceneRenderData
     {
 
@@ -69,7 +64,6 @@ namespace nitro::renderer
         size_t lightCount = 0;
 
         EnvironmentData environment;
-        AmbientOcclusionData ambientOcclusion;
     };
 
     struct PipelineSettings
@@ -176,6 +170,17 @@ namespace nitro::renderer
         float time = 0.0f;
     };
 
+    struct SceneGraphDefaults
+    {
+        frame::LogicalTextureHandle black;
+        frame::LogicalTextureHandle white;
+        frame::LogicalTextureHandle flatNormal;
+        frame::LogicalTextureHandle hiZ;
+        frame::LogicalTextureHandle ssaoNoise;
+
+        frame::LogicalBufferHandle ssaoKernel;
+        uint32_t ssaoKernelCount = 16;
+    };
     struct SceneGraphResources
     {
         frame::LogicalBufferHandle vertices;
@@ -191,8 +196,7 @@ namespace nitro::renderer
         frame::LogicalTextureHandle prefilter;
         frame::LogicalTextureHandle brdfLUT;
 
-        frame::LogicalBufferHandle occlusionSamples;
-        frame::LogicalTextureHandle occlusionNoise;
+        SceneGraphDefaults defaults;
     };
 
     struct RenderContext

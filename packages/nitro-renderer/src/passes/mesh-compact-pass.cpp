@@ -109,18 +109,6 @@ namespace nitro::renderer
 
         auto uboHandle = ctx.builder.createBuffer("Cull UBO" + std::string(params.name), uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(CullParamsUBO)), uboOptions);
 
-        rhi::TextureDesc hizDesc;
-        hizDesc.format = rhi::TextureDesc::ImageFormat::ColorR32;
-        hizDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
-
-        frame::GPUResourceOptions hizOptions;
-        hizOptions.scope = frame::ResourceScope::View;
-        hizOptions.viewHandle = ctx.view.handle;
-        hizOptions.instanceType = frame::ResourceInstanceType::Single;
-        hizOptions.lifetime = frame::ResourceLifetimeType::Persistent;
-
-        auto hizHandle = ctx.builder.createTexture("HiZ Placeholder", hizDesc, frame::ResourceSize::textureAbsolute(1, 1), hizOptions);
-
         rhi::BufferDesc cullDesc;
         cullDesc.storage = rhi::BufferDesc::StorageMode::Shared;
         cullDesc.usage = rhi::BufferDesc::Usage::TransferDst | rhi::BufferDesc::Usage::Storage;
@@ -162,6 +150,8 @@ namespace nitro::renderer
         auto instanceIdsHandle = ctx.scene.sceneInstanceIds;
 
         auto sampler = ctx.samplers.nearestClamp;
+
+        auto hizHandle = ctx.scene.defaults.hiZ;
         ctx.builder.addRenderPass("Mesh Compact" + std::string(params.name), [=](const frame::PassContext &p)
                                   {
                                     auto* ubo = p.resources.get(uboHandle);

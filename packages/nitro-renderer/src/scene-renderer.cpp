@@ -3,7 +3,7 @@
 namespace nitro::renderer
 {
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const SceneRenderData *data)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const SceneRenderData *data)
     {
         SceneGraphResources r{};
         if (!data)
@@ -24,8 +24,13 @@ namespace nitro::renderer
         r.materials = imp("Scene/Materials", data->materialBuffer);
         r.lights = imp("Scene/Lights", data->lightBuffer);
 
-        r.occlusionNoise = impTexture("Scene/OcclusionNoise", data->ambientOcclusion.noiseTexture);
-        r.occlusionSamples = imp("Scene/OcclusionSampleBuffer", data->ambientOcclusion.sampleBuffer);
+        r.defaults.ssaoNoise = impTexture("Scene/OcclusionNoise", defaults.ssaoNoise);
+        r.defaults.ssaoKernel = imp("Scene/OcclusionSampleBuffer", defaults.ssaoKernel);
+        r.defaults.ssaoKernelCount = defaults.ssaoKernelCount;
+        r.defaults.black = impTexture("Scene/Default/Black", defaults.black);
+        r.defaults.white = impTexture("Scene/Default/White", defaults.white);
+        r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
+        r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
 
         if (data->environment.valid())
         {
@@ -96,7 +101,7 @@ namespace nitro::renderer
             .pipelines = m_pipelineCache,
             .layouts = m_layoutCache,
             .shaders = m_shaderLocator,
-            .scene = importScene(builder, request.sceneData),
+            .scene = importScene(builder, m_defaults,request.sceneData),
             .samplers = m_defaultSamplers
          };
 

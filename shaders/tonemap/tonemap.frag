@@ -4,9 +4,11 @@ layout(location=0) out vec4 outColor;
 layout(push_constant) uniform PushConstant {
  float exposure;
  uint mode;
+ float strength;
 } pc;
 
 layout(set=0,binding=0) uniform sampler2D hdrTexture;
+layout(set=0,binding=1) uniform sampler2D bloomTexture;
 
 
 vec3 reinhard(vec3 color) {
@@ -19,19 +21,23 @@ vec3 acesApprox(vec3 color) {
 }
 
  void main() {
-    vec3 hdrColor = texelFetch(hdrTexture, ivec2(gl_FragCoord.xy), 0).rgb;
-    hdrColor *= pc.exposure;
+    vec3 hdr = texture(hdrTexture, fragUV).rgb;
+    vec3 bloom = texture(bloomTexture, fragUV).rgb;
+  
+
+    vec3 c = mix(hdr, bloom, pc.strength);
+c *= pc.exposure;
     
     vec3 mapped;
     switch(pc.mode) {
         case 1:
-          mapped = reinhard(hdrColor);
+          mapped = reinhard(c);
           break;
         case 2:
-          mapped = acesApprox(hdrColor);
+          mapped = acesApprox(c);
           break;
         default:
-          mapped = clamp(hdrColor, 0.0, 1.0);  
+          mapped = clamp(c, 0.0, 1.0);  
         break;
     }
     outColor = vec4(mapped,1.0);

@@ -203,9 +203,8 @@ namespace nitro::renderer
             return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
 
         auto sceneColor = lightOutput.sceneColor;
-        if (ctx.request.postSettings.bloom.enabled)
-            sceneColor = addBloomPass(ctx, sceneColor);
-        publish(ctx, addTonemapPass(ctx, sceneColor).output);
+        auto bloomColor = ctx.request.postSettings.bloom.enabled ? addBloomPass(ctx, sceneColor) : ctx.scene.defaults.black;
+        publish(ctx, addTonemapPass(ctx, {sceneColor, bloomColor}).output);
     }
 
     void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)
