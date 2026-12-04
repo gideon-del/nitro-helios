@@ -17,3 +17,10 @@ float(i)/float(count)
 
 - Make sure to confirm if a cache works and if a gate is blocked (historyValid) check why it's blocked
 - Also make sure fields have defaults so as not to cause two fields to be non equal.
+
+## Bloom (Lessons)
+
+- Make use of Karis average to make sure all pixels are weighed well and not overshadowed by one bright pixels;
+- Use 13 taps with bilinear sampling to get a blended color set that you can use to perform the Karis average with.
+- To save frame time move the combine step into tonemap pass.
+- Make sure to have a default set of resources so a pass keeps one layout and pipeline when a feature is off.
