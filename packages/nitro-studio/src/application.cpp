@@ -351,6 +351,8 @@ namespace nitro::studio
         request.prevCamera = toCameraData(m_editorPrevCamera);
         request.pipelineSettings = m_pipelineSettings;
         request.postSettings = m_postSettings;
+        request.deltaTime = m_frameClock.dt;
+        request.time = m_frameClock.time;
         auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};
@@ -422,7 +424,9 @@ namespace nitro::studio
         ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
 
         ImGui::SeparatorText("Tonemap");
+        ImGui::BeginDisabled(m_postSettings.autoExposure.enabled);
         ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
+        ImGui::EndDisabled();
 
         static constexpr const char *kTonemapModes[] = {
             "Linear",
@@ -433,7 +437,27 @@ namespace nitro::studio
         int tonemapMode = static_cast<int>(m_postSettings.tonemap.mode);
         if (ImGui::Combo("Mode", &tonemapMode, kTonemapModes, IM_ARRAYSIZE(kTonemapModes)))
             m_postSettings.tonemap.mode = static_cast<renderer::PostSettings::ToneMapMode>(tonemapMode);
+        ImGui::PushID("Auto-Exposure");
+        ImGui::SeparatorText("Auto Exposure");
 
+        ImGui::Checkbox("Enabled", &m_postSettings.autoExposure.enabled);
+        if (m_postSettings.autoExposure.enabled)
+        {
+            auto &ae = m_postSettings.autoExposure;
+            ImGui::DragFloat("Compensation (EV)", &ae.compensationEV, 0.05f, -5.0f, 5.0f);
+            ImGui::DragFloat("Min Log", &ae.minLog, 0.1f, -16.0f, ae.maxLog - 0.5f);
+            ImGui::DragFloat("Max Log", &ae.maxLog, 0.1f, ae.minLog + 0.5f, 16.0f);
+            ImGui::DragFloat("Low %", &ae.lowPercent, 0.01f, 0.0f, ae.highPercent - 0.01f);
+            ImGui::DragFloat("High %", &ae.highPercent, 0.01f, ae.lowPercent + 0.01f, 1.0f);
+            ImGui::DragFloat("Min Exposure", &ae.minExposure, 0.001f, 0.001f, ae.maxExposure - 1.0f, "%.3f",
+                             ImGuiSliderFlags_Logarithmic);
+            ImGui::DragFloat("Max Exposure", &ae.maxExposure, 1.0f, ae.minExposure + 1.0f, 1000.0f, "%.3f",
+                             ImGuiSliderFlags_Logarithmic);
+            ImGui::DragFloat("Adapt to bright", &ae.adaptToBright, 0.05f, 0.1f, 10.0f);
+            ImGui::DragFloat("Adapt to dark", &ae.adaptToDark, 0.05f, 0.1f, 10.0f);
+        }
+        ImGui::PopID();
+        ImGui::Separator();
         if (ImGui::BeginCombo("HDR", m_hdrFiles[m_selectedHdr].stem().string().c_str()))
         {
             for (int i = 0; i < m_hdrFiles.size(); ++i)
@@ -457,6 +481,7 @@ namespace nitro::studio
         ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
         ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
 
+        ImGui::PushID("Bloom");
         ImGui::SeparatorText("Bloom");
 
         ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
@@ -465,6 +490,7 @@ namespace nitro::studio
         static constexpr uint32_t kMinLevels = 1, kMaxLevels = 10;
         ImGui::SliderScalar("Levels", ImGuiDataType_U32, &m_postSettings.bloom.levels,
                             &kMinLevels, &kMaxLevels);
+        ImGui::PopID();
 
         ImGui::Separator();
         ImGui::Text("Frame Timers");

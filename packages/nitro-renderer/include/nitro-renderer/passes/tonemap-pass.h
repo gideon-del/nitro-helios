@@ -12,6 +12,7 @@ namespace nitro::renderer
     {
         frame::LogicalTextureHandle sceneColor;
         frame::LogicalTextureHandle bloomTex;
+        frame::LogicalTextureHandle exposureTex;
     };
     TonemapOutputs addTonemapPass(RenderContext &ctx, const TonemapInput input);
 } // namespace nitro::renderer

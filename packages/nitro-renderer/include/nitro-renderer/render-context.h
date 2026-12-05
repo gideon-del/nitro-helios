@@ -144,8 +144,22 @@ namespace nitro::renderer
         {
             float exposure = 0.4;
             ToneMapMode mode = ToneMapMode::ACES;
-            bool autoExposure = false;
+
         } tonemap;
+
+        struct AutoExposure
+        {
+            bool enabled = false;
+            float minLog = -10.0f;
+            float maxLog = 6.0f;
+            float lowPercent = 0.5f;
+            float highPercent = 0.95f;
+            float minExposure = 0.03f;
+            float maxExposure = 30.0f;
+            float adaptToBright = 3.0f;
+            float adaptToDark = 1.0f;
+            float compensationEV = 0.0f;
+        } autoExposure;
 
         struct ColorGrading
         {
@@ -165,7 +179,6 @@ namespace nitro::renderer
         PostSettings postSettings;
 
         const SceneRenderData *sceneData = nullptr;
-
         float deltaTime = 0.0f;
         float time = 0.0f;
     };

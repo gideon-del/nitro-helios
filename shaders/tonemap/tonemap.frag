@@ -9,6 +9,7 @@ layout(push_constant) uniform PushConstant {
 
 layout(set=0,binding=0) uniform sampler2D hdrTexture;
 layout(set=0,binding=1) uniform sampler2D bloomTexture;
+layout(set=0,binding=2) uniform sampler2D exposureTex;
 
 
 vec3 reinhard(vec3 color) {
@@ -26,7 +27,9 @@ vec3 acesApprox(vec3 color) {
   
 
     vec3 c = mix(hdr, bloom, pc.strength);
-c *= pc.exposure;
+
+    
+c *= pc.exposure * texelFetch(exposureTex, ivec2(0), 0).r;
     
     vec3 mapped;
     switch(pc.mode) {

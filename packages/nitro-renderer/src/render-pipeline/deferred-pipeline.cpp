@@ -13,6 +13,7 @@
 #include "nitro-renderer/passes/tile-light-cull-pass.h"
 #include "nitro-renderer/passes/hiz-build-pass.h"
 #include "nitro-renderer/passes/bloom-pass.h"
+#include "nitro-renderer/passes/auto-exposure-pass.h"
 #include <array>
 #include <bit>
 namespace nitro::renderer
@@ -204,7 +205,8 @@ namespace nitro::renderer
 
         auto sceneColor = lightOutput.sceneColor;
         auto bloomColor = ctx.request.postSettings.bloom.enabled ? addBloomPass(ctx, sceneColor) : ctx.scene.defaults.black;
-        publish(ctx, addTonemapPass(ctx, {sceneColor, bloomColor}).output);
+        auto exposureTex = ctx.request.postSettings.autoExposure.enabled ? addAutoExposurePass(ctx, sceneColor) : ctx.scene.defaults.white;
+        publish(ctx, addTonemapPass(ctx, {sceneColor, bloomColor, exposureTex}).output);
     }
 
     void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)

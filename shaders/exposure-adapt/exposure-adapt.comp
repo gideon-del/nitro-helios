@@ -1,0 +1,64 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "color.glsl"
+#include "luminance-histogram.glsl"
+layout(local_size_x = 1) in;
+
+
+layout(set=0, binding=0) uniform sampler2D prevExposureTex;
+layout(std430,set=0, binding=1) buffer GlobalBin {
+    uint globalBins[];
+};
+layout(set=0, binding=2, r32f) uniform writeonly image2D dstTex; 
+layout(push_constant) uniform PushConstant {
+    float minLog;
+    float maxLog;
+    float lowPercent; 
+    float highPercent; 
+    float minExposure;
+    float maxExposure;
+    float adaptToBright;
+    float adaptToDark;
+    float dt;
+    uint historyValid;
+} pc;
+
+
+void main() {
+  uint total = 0u;
+  for(uint b =1u; b < kHistogramBins;++b) total += globalBins[b];
+
+ float lowCut = float(total) * pc.lowPercent;
+ float highCut = float(total) * pc.highPercent;
+  float running = 0.0, sumLog = 0.0, weight = 0.0;
+
+  for(uint b=1u; b < kHistogramBins;++b){
+    float count = float(globalBins[b]);
+
+    float inRange = clamp(running +count, lowCut, highCut) - clamp(running, lowCut, highCut);
+
+    sumLog += inRange * binToLog2(b,pc.minLog, pc.maxLog);
+    weight += inRange;
+
+    running += count;
+  }
+
+float prev = pc.historyValid != 0u ? texelFetch(prevExposureTex, ivec2(0), 0).r : 1.0;
+float result;
+if(weight < 1.0){
+    result = prev;
+}else {
+  float avgLum = exp2(sumLog / max(weight, 1.0));
+
+  float targetExposure = clamp(0.18 / max(avgLum, 0.001), pc.minExposure, pc.maxExposure);
+  
+  float prevExposure =  pc.historyValid != 0u ? prev: targetExposure;
+  float speed = targetExposure < prevExposure ? pc.adaptToBright : pc.adaptToDark;
+   float t = 1.0 - exp(-speed * pc.dt);
+   result =mix(prevExposure, targetExposure, t);
+}
+
+ imageStore(dstTex,ivec2(0,0), vec4(result));
+
+
+}

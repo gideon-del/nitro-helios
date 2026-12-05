@@ -53,6 +53,7 @@ namespace nitro::renderer
 
         auto sceneColorHandle = input.sceneColor;
         auto bloomColorHandle = input.bloomTex;
+        auto exposureHandle = input.exposureTex;
 
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::Sampler,
@@ -61,6 +62,9 @@ namespace nitro::renderer
             {.type = rhi::RHIDescriptorBinding::Type::Sampler,
              .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
              .binding = 1},
+            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             .binding = 2},
         };
 
         auto layout = ctx.layouts.get(bindings);
@@ -82,8 +86,10 @@ namespace nitro::renderer
 
         const bool raw = isDataView(ctx.request.pipelineSettings.debugMode);
         const auto &tm = ctx.request.postSettings.tonemap;
+        auto finalExposure = ctx.request.postSettings.autoExposure.enabled ? std::exp2(ctx.request.postSettings.autoExposure.compensationEV)
+                                                                           : tm.exposure;
         TonemapPC pc{
-            .exposure = raw ? 1.0f : tm.exposure,
+            .exposure = raw ? 1.0f : finalExposure,
             .mode = raw ? 0u : static_cast<uint32_t>(tm.mode),
             .strength = ctx.request.postSettings.bloom.enabled ? ctx.request.postSettings.bloom.strength : 0.0f};
 
@@ -99,6 +105,9 @@ namespace nitro::renderer
                                       descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
                                       binding.texture = p.resources.get(bloomColorHandle);
                                       descriptorSet->writeTexture(binding, 1, rhi::ImageLayout::ShaderReadOnly);
+                                     
+                                      binding.texture = p.resources.get(exposureHandle);
+                                      descriptorSet->writeTexture(binding, 2, rhi::ImageLayout::ShaderReadOnly);
                                       descriptorSet->commit();
 
                                       rhi::RenderingDesc renderPassDesc;
@@ -130,6 +139,7 @@ namespace nitro::renderer
                                   p.cmd.endRendering(); })
             .read(input.sceneColor, rhi::ResourceState::ShaderRead)
             .read(input.bloomTex, rhi::ResourceState::ShaderRead)
+            .read(input.exposureTex, rhi::ResourceState::ShaderRead)
             .write(tonemapHandle, rhi::ResourceState::RenderTarget);
 
         TonemapOutputs output{
