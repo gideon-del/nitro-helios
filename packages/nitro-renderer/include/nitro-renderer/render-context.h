@@ -163,10 +163,16 @@ namespace nitro::renderer
 
         struct ColorGrading
         {
+            bool enabled = false;
             glm::vec3 lift = glm::vec3(0.0f);
             glm::vec3 gain = glm::vec3(1.0f);
             glm::vec3 gamma = glm::vec3(1.0f);
-            bool enable = false;
+
+            float saturation = 1.0f;
+            float temperature = 0.0f;
+            float tint = 0.0f;
+            float contrast = 1.0f;
+
         } colorGrading;
     };
 

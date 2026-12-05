@@ -12,6 +12,18 @@ namespace
         float _pads;
     };
 
+    struct ColorGradeUBO
+    {
+        glm::vec4 lift{0.0f};
+        glm::vec4 gain{1.0f};
+        glm::vec4 gamma{1.0f};
+        float saturation = 1.0f;
+        float temperature = 0.0f;
+        float tint = 0.0f;
+        float contrast = 1.0f;
+    };
+    static_assert(sizeof(ColorGradeUBO) == 64);
+
     static bool isDataView(PipelineSettings::DebugMode m)
     {
         using M = PipelineSettings::DebugMode;
@@ -55,16 +67,32 @@ namespace nitro::renderer
         auto bloomColorHandle = input.bloomTex;
         auto exposureHandle = input.exposureTex;
 
-        std::vector<rhi::RHIDescriptorBinding> bindings{
-            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
-             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
-             .binding = 0},
-            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
-             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
-             .binding = 1},
-            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
-             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
-             .binding = 2},
+        rhi::BufferDesc colorGradeDesc;
+        colorGradeDesc.storage = rhi::BufferDesc::StorageMode::Shared;
+        colorGradeDesc.usage = rhi::BufferDesc::Usage::Uniform;
+
+        frame::GPUResourceOptions colorGradeOptions;
+        colorGradeOptions.scope = frame::ResourceScope::View;
+        colorGradeOptions.viewHandle = ctx.view.handle;
+        colorGradeOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+        colorGradeOptions.instanceType = frame::ResourceInstanceType::PerFrame;
+
+        auto colorGradeHandle = ctx.builder.createBuffer("Color Grade UBO", colorGradeDesc, frame::ResourceSize::bufferAbsolute(sizeof(ColorGradeUBO)), colorGradeOptions);
+
+        std::vector<rhi::RHIDescriptorBinding>
+            bindings{
+                {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+                 .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+                 .binding = 0},
+                {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+                 .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+                 .binding = 1},
+                {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+                 .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+                 .binding = 2},
+                {.type = rhi::RHIDescriptorBinding::Type::UniformBuffer,
+                 .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+                 .binding = 3},
         };
 
         auto layout = ctx.layouts.get(bindings);
@@ -94,9 +122,23 @@ namespace nitro::renderer
             .strength = ctx.request.postSettings.bloom.enabled ? ctx.request.postSettings.bloom.strength : 0.0f};
 
         auto sampler = ctx.samplers.linearClamp;
+        ColorGradeUBO uboData{};
 
+        if (ctx.request.postSettings.colorGrading.enabled && !raw)
+        {
+            auto &colorGrade = ctx.request.postSettings.colorGrading;
+            uboData.lift = glm::vec4(colorGrade.lift, 1.0f);
+            uboData.gain = glm::vec4(colorGrade.gain, 1.0f);
+            uboData.gamma = glm::vec4(colorGrade.gamma, 1.0f);
+            uboData.contrast = colorGrade.contrast;
+            uboData.saturation = colorGrade.saturation;
+            uboData.temperature = colorGrade.temperature;
+            uboData.tint = colorGrade.tint;
+        }
         ctx.builder.addRenderPass("Tonemap", [=](const frame::PassContext &p)
                                   {
+                                    auto* ubo = p.resources.get(colorGradeHandle);
+                                    ubo->upload(&uboData, sizeof(ColorGradeUBO));
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       rhi::TextureBinding binding;
@@ -108,6 +150,7 @@ namespace nitro::renderer
                                      
                                       binding.texture = p.resources.get(exposureHandle);
                                       descriptorSet->writeTexture(binding, 2, rhi::ImageLayout::ShaderReadOnly);
+                                      descriptorSet->writeBuffer(ubo, 3);
                                       descriptorSet->commit();
 
                                       rhi::RenderingDesc renderPassDesc;
@@ -140,6 +183,7 @@ namespace nitro::renderer
             .read(input.sceneColor, rhi::ResourceState::ShaderRead)
             .read(input.bloomTex, rhi::ResourceState::ShaderRead)
             .read(input.exposureTex, rhi::ResourceState::ShaderRead)
+            .read(colorGradeHandle, rhi::ResourceState::UniformBuffer)
             .write(tonemapHandle, rhi::ResourceState::RenderTarget);
 
         TonemapOutputs output{

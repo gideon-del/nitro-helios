@@ -492,6 +492,24 @@ namespace nitro::studio
                             &kMinLevels, &kMaxLevels);
         ImGui::PopID();
 
+        ImGui::PushID("Color Grading");
+        ImGui::SeparatorText("Color Grading");
+        auto &colorGrading = m_postSettings.colorGrading;
+        ImGui::Checkbox("Enabled", &colorGrading.enabled);
+
+        ImGui::BeginDisabled(!colorGrading.enabled);
+        ImGui::ColorEdit3("Lift", &colorGrading.lift.r);
+        const auto flags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+        ImGui::ColorEdit3("Gain", &colorGrading.gain.r, flags);
+        if (ImGui::ColorEdit3("Gamma", &colorGrading.gamma.r, flags))
+            colorGrading.gamma = glm::max(colorGrading.gamma, glm::vec3(0.1f));
+        ImGui::DragFloat("Temperature", &colorGrading.temperature, 0.05f, -1.0f, 1.0f);
+        ImGui::DragFloat("Tint", &colorGrading.tint, 0.05f, -1.0f, 1.0f);
+        ImGui::DragFloat("Saturation", &colorGrading.saturation, 0.05f, 0.0f, 2.0f);
+        ImGui::DragFloat("Contrast", &colorGrading.contrast, 0.05f, 0.5f, 2.0f);
+
+        ImGui::EndDisabled();
+        ImGui::PopID();
         ImGui::Separator();
         ImGui::Text("Frame Timers");
 
