@@ -156,6 +156,14 @@ namespace nitro::geometry
             calculateViewProj();
             calculateInvViewProj();
         };
+
+        void moveUp(float amount)
+        {
+            m_target.y += amount;
+            calculateView();
+            calculateInvViewProj();
+            calculateViewProj();
+        }
         float near() const
         {
             return m_near;
@@ -204,7 +212,9 @@ namespace nitro::geometry
         {
             return m_invViewProj;
         }
+
         bool flipY() const { return m_flipY; }
+        glm::vec3 target() const { return m_target; }
 
     private:
         float m_theta = glm::radians(45.0f);

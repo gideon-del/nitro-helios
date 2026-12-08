@@ -49,19 +49,10 @@ namespace
 }
 namespace nitro::renderer
 {
-    TonemapOutputs addTonemapPass(RenderContext &ctx, const TonemapInput input)
+    TonemapOutputs addTonemapPass(RenderContext &ctx, const TonemapInput input, const frame::LogicalTextureHandle outputTex)
     {
-        rhi::TextureDesc tonemapDesc;
-        tonemapDesc.format = rhi::TextureDesc::ImageFormat::ColorSRGB8;
-        tonemapDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
 
-        frame::GPUResourceOptions tonemapOptions;
-        tonemapOptions.scope = frame::ResourceScope::View;
-        tonemapOptions.viewHandle = ctx.view.handle;
-        tonemapOptions.lifetime = frame::ResourceLifetimeType::Persistent;
-        tonemapOptions.instanceType = frame::ResourceInstanceType::Single;
-
-        auto tonemapHandle = ctx.builder.createTexture("Tonemap", tonemapDesc, frame::ResourceSize::textureViewRelative(), tonemapOptions);
+        auto tonemapHandle = outputTex;
 
         auto sceneColorHandle = input.sceneColor;
         auto bloomColorHandle = input.bloomTex;

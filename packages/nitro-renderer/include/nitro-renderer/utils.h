@@ -1,5 +1,6 @@
 #pragma once
 #include <nitro-rhi/rhi.h>
+#include "nitro-frame/graph/render-graph.h"
 
 namespace nitro::renderer
 {

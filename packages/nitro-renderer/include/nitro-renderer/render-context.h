@@ -174,6 +174,14 @@ namespace nitro::renderer
             float contrast = 1.0f;
 
         } colorGrading;
+
+        struct FXAA
+        {
+            bool enabled = false;
+            float edgeThreshold = 0.166f;
+            float edgeThresholdMin = 0.0833f;
+            float subpixelQuality = 0.75f;
+        } fxaa;
     };
 
     struct RenderRequest

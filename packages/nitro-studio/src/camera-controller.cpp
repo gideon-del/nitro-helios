@@ -16,13 +16,11 @@ namespace nitro::studio
             camera.onMouseMove(input.mouseDelta.x, input.mouseDelta.y, orbitSensitivity);
         }
 
-        if (input.move.y != 0)
-        {
-            camera.moveForward(input.move.y * moveSpeed * dt);
-        }
+        if (input.move.z != 0)
+            camera.moveForward(input.move.z * moveSpeed * dt);
         if (input.move.x != 0)
-        {
             camera.moveRight(input.move.x * moveSpeed * dt);
-        }
+        if (input.move.y != 0)
+            camera.moveUp(input.move.y * moveSpeed * dt);
     }
 } // namespace nitro::studio

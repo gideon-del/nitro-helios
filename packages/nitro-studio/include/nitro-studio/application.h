@@ -136,5 +136,13 @@ namespace nitro::studio
 
         LightSpawnSettings m_lightSpawnSettings;
         geometry::AABB m_sponzaAABB;
+        renderer::GPUMeshHandle m_lanternMesh;
+        renderer::GPUMaterialHandle m_lanternMaterial;
+
+        // Presets
+
+        renderer::PostSettings::ColorGrading m_neutral;
+        renderer::PostSettings::ColorGrading m_warm;
+        renderer::PostSettings::ColorGrading m_cold;
     };
 } // namespace nitro::studio

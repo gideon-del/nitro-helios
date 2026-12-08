@@ -56,6 +56,24 @@ namespace nitro::studio
             }
     }
 
+    static void addLantern(renderer::Scene &scene, renderer::EntityStore &entityStore, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
+    {
+
+        geometry::MeshTransformation transform;
+        transform.setTranslation(position);
+        transform.setScale(glm::vec3(0.2f));
+
+        scene.addMeshEntity(mesh, material, transform, "Lantern Mesh");
+
+        auto entityHandle = scene.addPointLightEntity(8.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+
+        if (auto *entity = entityStore.get(entityHandle))
+        {
+            entity->transformation.setTranslation(position);
+            scene.updateEntity(entityHandle);
+        }
+    }
+
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
@@ -97,7 +115,7 @@ namespace nitro::studio
         }
         else
         {
-            addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
+            // addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
         }
         m_meshManager->buildMegaBuffers();
         m_materialManager->buildMegaMaterialBuffer();
@@ -117,29 +135,76 @@ namespace nitro::studio
         {
             m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
 
-            auto cube = geometry::MeshGenerator::createCube(1.0f);
-            auto cubeMaterial = std::make_unique<assets::Material>();
-            cubeMaterial->parameters.roughness = 0.5f;
-            cubeMaterial->parameters.metallic = 0.0f;
-            cubeMaterial->parameters.emissive = glm::vec4(1.0f, 0.6f, 0.2f, 30.0f);
+            auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
+            auto sphereMaterial = std::make_unique<assets::Material>();
+            sphereMaterial->parameters.roughness = 0.5f;
+            sphereMaterial->parameters.metallic = 0.0f;
+            sphereMaterial->parameters.albedo = glm::vec4(1.0f, 0.45f, 0.12f, 1.0f);
+            sphereMaterial->parameters.emissive = glm::vec4(1.0f, 0.35f, 0.05f, 2.0f);
 
-            assets::MaterialAssetHandle cubeAssetMaterial = m_assetManager->registerMaterial(std::move(cubeMaterial), "Cube Material");
+            assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
 
-            auto cubeMesh = m_meshManager->addMesh(cube);
-            geometry::MeshTransformation transform;
-            auto center = m_sponzaAABB.center();
-            transform.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 4.0f, center.z));
+            m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
+            m_lanternMesh = m_meshManager->addMesh(sphere);
 
-            m_scene.addMeshEntity(cubeMesh, m_materialManager->addMaterial(cubeAssetMaterial), transform, "Cube Mesh");
+            constexpr float kLanternY = 0.45f;
+            constexpr float kLeftZ = 0.35f;
+            constexpr float kStartX = -8.38f;
+            constexpr float kSpacing = 3.0f;
 
-            auto entityHandle = m_scene.addPointLightEntity(70.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+            const float endX = m_sponzaAABB.max.x - 1.0f; // stop just short of the far wall
+            for (float x = kStartX; x <= endX; x += kSpacing)
+                addLantern(m_scene, *m_entityStore, {x, kLanternY, kLeftZ}, m_lanternMesh, m_lanternMaterial);
 
-            if (auto *entity = m_entityStore->get(entityHandle))
-            {
-                entity->transformation.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 2.6f, center.z));
-                m_scene.updateEntity(entityHandle);
-            }
+            constexpr float kRightZ = -1.54f;
+            for (float x = kStartX + kSpacing * 0.5f; x <= endX; x += kSpacing)
+                addLantern(m_scene, *m_entityStore, {x, kLanternY, kRightZ}, m_lanternMesh, m_lanternMaterial);
+            // const glm::vec3 ext = m_sponzaAABB.max - m_sponzaAABB.min;
+            // const bool longX = ext.x > ext.z;
+            // for (int side : {-1, 1})
+            //     for (int i = 0; i < 6; ++i)
+            //     {
+            //         float t = glm::mix(0.15f, 0.85f, i / 5.0f);
+            //         float s = 0.5f + side * 0.32f;
+            //         glm::vec3 p = m_sponzaAABB.min + (longX
+            //                                               ? glm::vec3(t * ext.x, 0.0f, s * ext.z)
+            //                                               : glm::vec3(s * ext.x, 0.0f, t * ext.z));
+            //         p.y = m_sponzaAABB.min.y + 0.15f * ext.y; // a bit above the floor
+            //         addLantern(m_scene, *m_entityStore, p, sphereMesh, sphereGPUMaterial);
+            //     }
+            // geometry::MeshTransformation transform;
+            // auto center = m_sponzaAABB.center();
+            // transform.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 4.0f, center.z));
+
+            // m_scene.addMeshEntity(cubeMesh, m_materialManager->addMaterial(cubeAssetMaterial), transform, "Cube Mesh");
+
+            // auto entityHandle = m_scene.addPointLightEntity(70.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+
+            // if (auto *entity = m_entityStore->get(entityHandle))
+            // {
+            //     entity->transformation.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 2.6f, center.z));
+            //     m_scene.updateEntity(entityHandle);
+            // }
         }
+
+        m_warm = {
+            .lift = {0.02f, 0.01f, 0.0f},
+            .gain = {1.05f, 1.0f, 0.92f},
+            .gamma = {1.0f, 1.0f, 1.0f},
+            .saturation = 1.1,
+            .temperature = 0.3,
+            .tint = 0.05,
+            .contrast = 1.1};
+        m_cold = {
+            .lift = {0.0f, 0.01f, 0.03f},
+            .gain = {0.95f, 0.98f, 1.05f},
+            .gamma = {1.0f, 1.0f, 1.0f},
+            .saturation = 0.85,
+            .temperature = -0.35,
+            .tint = 0.0,
+            .contrast = 1.15};
+
+        m_warm.enabled = m_cold.enabled = m_neutral.enabled = true;
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -234,8 +299,9 @@ namespace nitro::studio
         input.scroll = m_viewportHovered ? io.MouseWheel : 0.0f;
         if (m_viewportFocused)
         {
-            input.move.y = ImGui::IsKeyDown(ImGuiKey_W) - ImGui::IsKeyDown(ImGuiKey_S);
+            input.move.z = ImGui::IsKeyDown(ImGuiKey_W) - ImGui::IsKeyDown(ImGuiKey_S);
             input.move.x = ImGui::IsKeyDown(ImGuiKey_D) - ImGui::IsKeyDown(ImGuiKey_A);
+            input.move.y = ImGui::IsKeyDown(ImGuiKey_E) - ImGui::IsKeyDown(ImGuiKey_Q);
         }
         m_cameraController.update(m_editorCamera, input, m_frameClock.dt);
     }
@@ -498,8 +564,8 @@ namespace nitro::studio
         ImGui::Checkbox("Enabled", &colorGrading.enabled);
 
         ImGui::BeginDisabled(!colorGrading.enabled);
-        ImGui::ColorEdit3("Lift", &colorGrading.lift.r);
         const auto flags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+        ImGui::ColorEdit3("Lift", &colorGrading.lift.r, flags);
         ImGui::ColorEdit3("Gain", &colorGrading.gain.r, flags);
         if (ImGui::ColorEdit3("Gamma", &colorGrading.gamma.r, flags))
             colorGrading.gamma = glm::max(colorGrading.gamma, glm::vec3(0.1f));
@@ -508,6 +574,26 @@ namespace nitro::studio
         ImGui::DragFloat("Saturation", &colorGrading.saturation, 0.05f, 0.0f, 2.0f);
         ImGui::DragFloat("Contrast", &colorGrading.contrast, 0.05f, 0.5f, 2.0f);
 
+        static const renderer::PostSettings::ColorGrading kPresets[] = {m_neutral, m_warm, m_cold};
+        static const char *kPresetNames[] = {"Neutral", "Warm", "Cold"};
+        for (int i = 0; i < 3; i++)
+        {
+            if (i)
+                ImGui::SameLine();
+            if (ImGui::Button(kPresetNames[i]))
+                m_postSettings.colorGrading = kPresets[i];
+        }
+        ImGui::EndDisabled();
+        ImGui::PopID();
+
+        ImGui::PushID("FXAA");
+        ImGui::SeparatorText("FXAA");
+        auto &fxaa = m_postSettings.fxaa;
+        ImGui::Checkbox("Enabled", &fxaa.enabled);
+        ImGui::BeginDisabled(!fxaa.enabled);
+        ImGui::DragFloat("Edge Threshold", &fxaa.edgeThreshold, 0.001f, 0.063f, 0.333f, "%.3f");
+        ImGui::DragFloat("Edge Threshold Min", &fxaa.edgeThresholdMin, 0.001f, 0.0f, 0.0833f, "%.4f");
+        ImGui::SliderFloat("Subpixel Quality", &fxaa.subpixelQuality, 0.0f, 1.0f, "%.2f"); // once step 7 exists
         ImGui::EndDisabled();
         ImGui::PopID();
         ImGui::Separator();
@@ -558,6 +644,15 @@ namespace nitro::studio
         if (ImGui::Button("Clear Light"))
         {
             m_scene.clearPointLights();
+        }
+
+        static float lanternHeight = 0.45f;
+        ImGui::DragFloat("Lantern height", &lanternHeight, 0.05f, 0.0f, 10.0f);
+        if (ImGui::Button("Place lantern at target"))
+        {
+            glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
+            std::printf("{%.2ff, %.2ff, %.2ff}\n", p.x, p.y, p.z);
+            addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
         }
 
         ImGui::End();

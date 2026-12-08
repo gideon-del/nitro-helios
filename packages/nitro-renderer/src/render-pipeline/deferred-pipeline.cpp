@@ -14,6 +14,8 @@
 #include "nitro-renderer/passes/hiz-build-pass.h"
 #include "nitro-renderer/passes/bloom-pass.h"
 #include "nitro-renderer/passes/auto-exposure-pass.h"
+#include "nitro-renderer/passes/fxaa-pass.h"
+
 #include <array>
 #include <bit>
 namespace nitro::renderer
@@ -132,6 +134,27 @@ namespace nitro::renderer
         }
     }
 
+    static frame::LogicalTextureHandle createPersistentOutputTexture(RenderContext &ctx, std::string_view name, const rhi::TextureDesc &desc)
+    {
+        frame::GPUResourceOptions options;
+        options.viewHandle = ctx.view.handle;
+        options.scope = frame::ResourceScope::View;
+        options.lifetime = frame::ResourceLifetimeType::Persistent;
+        options.instanceType = frame::ResourceInstanceType::Single;
+
+        return ctx.builder.createTexture(std::string(name), desc, frame::ResourceSize::textureViewRelative(), options);
+    }
+    static frame::LogicalTextureHandle createSingleTransientTexture(RenderContext &ctx, std::string_view name, const rhi::TextureDesc &desc)
+    {
+        frame::GPUResourceOptions options;
+        options.viewHandle = ctx.view.handle;
+        options.scope = frame::ResourceScope::View;
+        options.lifetime = frame::ResourceLifetimeType::Transient;
+        options.instanceType = frame::ResourceInstanceType::Single;
+
+        return ctx.builder.createTexture(std::string(name), desc, frame::ResourceSize::textureViewRelative(), options);
+    }
+
     void DeferredPipeline::declare(RenderContext &ctx)
     {
         rhi::TextureDesc hizDesc;
@@ -206,7 +229,24 @@ namespace nitro::renderer
         auto sceneColor = lightOutput.sceneColor;
         auto bloomColor = ctx.request.postSettings.bloom.enabled ? addBloomPass(ctx, sceneColor) : ctx.scene.defaults.black;
         auto exposureTex = ctx.request.postSettings.autoExposure.enabled ? addAutoExposurePass(ctx, sceneColor) : ctx.scene.defaults.white;
-        publish(ctx, addTonemapPass(ctx, {sceneColor, bloomColor, exposureTex}).output);
+
+        rhi::TextureDesc outputDesc;
+        outputDesc.format = rhi::TextureDesc::ImageFormat::ColorSRGB8;
+        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
+
+        auto outputTex = createPersistentOutputTexture(ctx, "Output Texture", outputDesc);
+
+        if (ctx.request.postSettings.fxaa.enabled)
+        {
+            auto ldr = createSingleTransientTexture(ctx, "Tonemap", outputDesc);
+            addTonemapPass(ctx, {sceneColor, bloomColor, exposureTex}, ldr);
+            addFXAAPass(ctx, ldr, outputTex);
+        }
+        else
+        {
+            addTonemapPass(ctx, {sceneColor, bloomColor, exposureTex}, outputTex);
+        }
+        publish(ctx, outputTex);
     }
 
     void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)
@@ -218,8 +258,6 @@ namespace nitro::renderer
             if (auto *readbackBuffer = ctx.resources.get(m_cullSateGeometryHandle, ctx.frame))
             {
                 auto *mapped = readbackBuffer->map();
-
-                const auto *words = static_cast<const uint32_t *>(mapped);
 
                 CullStats s;
                 memcpy(&s, mapped, sizeof(CullStats));
