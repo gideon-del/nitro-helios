@@ -80,12 +80,12 @@ namespace nitro::renderer
          p.cmd.bindPipeline(pipeline);
          p.cmd.bindDescriptorSet(descriptorSet,0);
         rhi::RHIViewport viewport;
-        viewport.width = p.view.size.width;
-        viewport.height =  p.view.size.height;
+        viewport.width = p.view().size.width;
+        viewport.height =  p.view().size.height;
 
         rhi::RHIScissor scissor;
-        scissor.width =  p.view.size.width;
-        scissor.height =  p.view.size.height;
+        scissor.width =  p.view().size.width;
+        scissor.height =  p.view().size.height;
 
         p.cmd.setViewPort(viewport);
         p.cmd.setScissor(scissor);

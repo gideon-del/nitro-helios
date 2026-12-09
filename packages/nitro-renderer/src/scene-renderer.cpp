@@ -84,11 +84,37 @@ namespace nitro::renderer
         m_viewSystem.destroyView(view);
     }
 
+    void SceneRenderer::prepareFrame(const frame::FrameInfo &frameInfo)
+    {
+        frame::RenderGraphBuilder graphBuilder{m_resourceManager};
+
+        assert(m_lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        if (m_sceneBuild)
+            m_sceneBuild(graphBuilder);
+
+        frame::ResourceFrameInfo resourceFrameInfo{
+            .rhiFrame = frameInfo.frameIndex,
+            .viewFrame = uint32_t(frameInfo.frameNumber),
+            .globalFrame = uint32_t(frameInfo.frameNumber),
+            .viewHandle = frame::RenderViewHandle{}};
+        frame::GraphExecuteInfo executeInfo{
+            .cmd = frameInfo.cmd,
+            .view = nullptr,
+            .frameInfo = resourceFrameInfo,
+            .timer = frameInfo.timer};
+        m_renderGraphExecutor.prepare(graphBuilder, m_resourceManager, executeInfo);
+        m_renderGraphExecutor.run(graphBuilder, executeInfo);
+
+        m_lastSceneFrameNumber = frameInfo.frameNumber;
+    }
     RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo)
     {
+
+        assert(m_lastSceneFrameNumber == frameInfo.frameNumber && "render() called before prepareFrame() this frame");
         auto it = m_viewPipelineLookup.find(view);
 
         assert(it != m_viewPipelineLookup.end() && "View not found");
+
         auto pipeline = it->second.get();
 
         RenderResult result;

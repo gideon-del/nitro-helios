@@ -1,6 +1,7 @@
 #pragma once
 #include "nitro-frame/resources/resource-manager.h"
 #include "nitro-frame/view/view-system.h"
+#include "nitro-frame/graph/render-graph-executor.h"
 #include "nitro-renderer/render-pipeline/render-pipeline.h"
 #include "nitro-renderer/render-context.h"
 #include "nitro-renderer/shader-locator.h"
@@ -15,6 +16,8 @@
 namespace nitro::renderer
 {
 
+    using SceneBuildFn = std::function<void(frame::RenderGraphBuilder &)>;
+
     class SceneRenderer
     {
     public:
@@ -27,6 +30,7 @@ namespace nitro::renderer
 
         void destroyView(frame::RenderViewHandle view);
 
+        void prepareFrame(const frame::FrameInfo &frameInfo);
         RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
 
         SceneRenderer(const SceneRenderer &) = delete;
@@ -41,6 +45,9 @@ namespace nitro::renderer
         frame::ViewSystem m_viewSystem;
 
         ShaderLocator m_shaderLocator;
+        frame::RenderGraphExecutor m_renderGraphExecutor;
+        uint64_t m_lastSceneFrameNumber = UINT64_MAX;
+        SceneBuildFn m_sceneBuild;
         std::unordered_map<frame::RenderViewHandle, std::unique_ptr<IRenderPipeline>, frame::RenderViewHandleHash> m_viewPipelineLookup;
     };
 } // namespace nitro::renderer

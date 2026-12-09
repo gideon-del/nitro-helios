@@ -30,7 +30,13 @@ namespace nitro::frame
     {
         rhi::RHICommandBuffer &cmd;
         const PassResources &resources;
-        const RenderView &view;
+        const RenderView *viewPtr = nullptr;
+
+        const RenderView &view() const
+        {
+            assert(viewPtr && "This pass does not have a view");
+            return *viewPtr;
+        }
     };
 
     using RenderPassExecute = std::function<void(PassContext &)>;
@@ -83,7 +89,7 @@ namespace nitro::frame
     struct GraphExecuteInfo
     {
         rhi::RHICommandBuffer &cmd;
-        const RenderView &view;
+        const RenderView *view = nullptr;
         ResourceFrameInfo frameInfo;
         rhi::RHITimer *timer = nullptr;
     };

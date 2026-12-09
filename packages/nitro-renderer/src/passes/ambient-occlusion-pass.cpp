@@ -128,8 +128,8 @@ namespace nitro::renderer
                                       p.cmd.bindComputePipeline(pipeline);
                                       p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
 
-                                      uint32_t groupSizeX = std::max(((p.view.size.width/2) + 15) / 16, 1u);
-                                      uint32_t groupSizeY = std::max(((p.view.size.height/2) + 15) / 16, 1u);
+                                      uint32_t groupSizeX = std::max(((p.view().size.width/2) + 15) / 16, 1u);
+                                      uint32_t groupSizeY = std::max(((p.view().size.height/2) + 15) / 16, 1u);
 
                                       p.cmd.dispatch(groupSizeX, groupSizeY, 1); })
             .read(gBuf.depth, rhi::ResourceState::ShaderRead)

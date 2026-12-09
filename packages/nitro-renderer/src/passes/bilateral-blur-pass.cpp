@@ -76,8 +76,8 @@ namespace nitro::renderer
                                       p.cmd.bindComputePipeline(pipeline);
                                       p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
                                       p.cmd.setPushConstant(&pc, sizeof(BilateralBlurPushConstant), 1, true);
-                                      uint32_t groupSizeX = std::max(((p.view.size.width / 2) + 15) / 16, 1u);
-                                      uint32_t groupSizeY = std::max(((p.view.size.height / 2) + 15) / 16, 1u);
+                                      uint32_t groupSizeX = std::max(((p.view().size.width / 2) + 15) / 16, 1u);
+                                      uint32_t groupSizeY = std::max(((p.view().size.height / 2) + 15) / 16, 1u);
 
                                       p.cmd.dispatch(groupSizeX, groupSizeY, 1); })
             .read(params.source, rhi::ResourceState::ShaderRead)

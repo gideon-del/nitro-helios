@@ -157,7 +157,7 @@ namespace nitro::renderer
                                     auto* ubo = p.resources.get(uboHandle);
                                     auto copiedPc = pc;
 
-                                    copiedPc.occlusionCullEnabled = pc.occlusionCullEnabled == 1 && p.view.historyValid && hiz ? 1 : 0;
+                                    copiedPc.occlusionCullEnabled = pc.occlusionCullEnabled == 1 && p.view().historyValid && hiz ? 1 : 0;
 
                                    
 

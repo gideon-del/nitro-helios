@@ -2,6 +2,7 @@
 #include "nitro-frame/resources/resource-manager.h"
 #include "nitro-frame/resources/resource-types.h"
 #include "nitro-frame/graph/render-graph.h"
+#include "nitro-frame/graph/render-graph-executor.h"
 #include "nitro-frame/view/render-view.h"
 #include "nitro-core/types/pool.h"
 #include <functional>
@@ -24,10 +25,7 @@ namespace nitro::frame
         struct ViewState
         {
             RenderView view;
-            size_t structureHash = 0;
-            bool compiled = false;
-
-            CompiledRenderGraph compiledGraph;
+            RenderGraphExecutor graphExecutor;
 
             uint64_t lastFrameNumber = UINT64_MAX;
             bool historyLost = true;

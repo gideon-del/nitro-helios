@@ -187,6 +187,7 @@ namespace nitro::frame
     {
         uint32_t rhiFrame = 0;
         uint32_t viewFrame = 0;
+        uint32_t globalFrame = 0;
         RenderViewHandle viewHandle = {};
     };
 

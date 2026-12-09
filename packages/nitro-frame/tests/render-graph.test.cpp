@@ -412,7 +412,7 @@ void runFrame(frame::RenderGraphBuilder &builder, frame::ResourceManager &rm, rh
 
     rm.build();
     rm.buildViewResources(buildInfo);
-    builder.execute(compiledGraph, {cmd, view, frameInfo});
+    builder.execute(compiledGraph, {cmd, &view, frameInfo});
 }
 TEST_CASE("Pass execute run in order")
 {
@@ -594,7 +594,10 @@ TEST_CASE("Discard over two frames")
     auto *logicalX = secondGraph.get(secondX);
     auto *logicalP = secondGraph.get(secondP);
 
-    CHECK(textureBarriers[0].from == rhi::ResourceState::Undefined);
+    // Retain state for access mode in the backend
+    CHECK(textureBarriers[0].from == rhi::ResourceState::ShaderWrite);
+    CHECK(textureBarriers[0].discard);
+
     CHECK(textureBarriers[0].texture == resourceManager.get(logicalX->physicalHandle, frameinfo));
 
     CHECK(textureBarriers[1].from == rhi::ResourceState::ShaderWrite);

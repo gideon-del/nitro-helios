@@ -419,6 +419,8 @@ namespace nitro::studio
         request.postSettings = m_postSettings;
         request.deltaTime = m_frameClock.dt;
         request.time = m_frameClock.time;
+
+        m_renderer.prepareFrame(frameInfo);
         auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};

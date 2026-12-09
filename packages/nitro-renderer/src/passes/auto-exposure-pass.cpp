@@ -167,7 +167,7 @@ namespace nitro::renderer
             descriptorSet->commit();
 
             auto pc = exposurePc;
-            pc.historyValid = p.view.historyValid ? 1u : 0u;
+            pc.historyValid = p.view().historyValid ? 1u : 0u;
         
             p.cmd.bindComputePipeline(exposureAdaptPipeline);
             p.cmd.bindComputeDescriptorSet(descriptorSet, 0);

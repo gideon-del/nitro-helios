@@ -57,8 +57,7 @@ namespace nitro::frame
         if (!viewState)
             return;
 
-        viewState->get()->structureHash = 0;
-        viewState->get()->compiled = false;
+        viewState->get()->graphExecutor.reset();
         viewState->get()->historyLost = true;
         viewState->get()->lastFrameNumber = UINT64_MAX;
         viewState->get()->view.historyValid = false;
@@ -91,36 +90,22 @@ namespace nitro::frame
 
         assert(outputInfo.options.lifetime == ResourceLifetimeType::Persistent && "Output must have a persistent lifetime");
 
-        auto hash = graphBuilder.structureHash();
-
-        if (hash != view->structureHash || !view->compiled)
-        {
-            view->compiledGraph = graphBuilder.compile();
-            view->compiled = true;
-        }
-
-        frame::ViewBuildInfo buildInfo{
-            .handle = viewHandle,
-            .extent = view->view.size,
-            .structureHash = hash,
-            .lifetimes = view->compiledGraph.lifetimes};
-
-        m_resourceManager.build();
-        if (m_resourceManager.buildViewResources(buildInfo))
-            view->view.historyValid = false;
-
-        view->structureHash = hash;
-
         ResourceFrameInfo frameInfo{
             .rhiFrame = info.frameIndex,
             .viewFrame = view->view.frameIdx,
             .viewHandle = viewHandle};
         GraphExecuteInfo executeInfo{
             .cmd = info.cmd,
-            .view = view->view,
+            .view = &view->view,
             .frameInfo = frameInfo,
             .timer = info.timer};
-        graphBuilder.execute(view->compiledGraph, executeInfo);
+
+        auto prep = view->graphExecutor.prepare(graphBuilder, m_resourceManager, executeInfo);
+
+        if (prep.viewResourcesRebuilt)
+            view->view.historyValid = false;
+
+        view->graphExecutor.run(graphBuilder, executeInfo);
 
         auto outputTexture = m_resourceManager.get(logical->physicalHandle, frameInfo);
         assert(outputTexture && "Texture not built");

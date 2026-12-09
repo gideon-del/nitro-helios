@@ -642,7 +642,7 @@ namespace nitro::frame
         std::vector<rhi::TextureBarrier> textureBarriers;
         std::vector<rhi::BufferBarrier> bufferBarriers;
 
-               for (auto &step : compiledGraph.steps)
+        for (auto &step : compiledGraph.steps)
         {
             assert(step.passIdx < (int)m_renderPasses.size() && "Out of range index");
             auto &pass = m_renderPasses[step.passIdx];
@@ -690,11 +690,11 @@ namespace nitro::frame
             PassContext context{
                 .cmd = info.cmd,
                 .resources = passResources,
-                .view = info.view,
+                .viewPtr = info.view,
             };
             if (info.timer)
             {
-                auto passName = std::format("{}-{}", pass.name(), std::to_string((int)info.frameInfo.viewHandle.index));
+                auto passName = info.view ? std::format("{}-{}", pass.name(), std::to_string((int)info.frameInfo.viewHandle.index)) : std::format("{}-scene", pass.name());
                 info.timer->begin(&info.cmd, passName);
                 execute(context);
                 info.timer->end(&info.cmd, passName);

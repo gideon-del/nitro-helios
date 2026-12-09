@@ -22,8 +22,12 @@ namespace nitro::frame
         case ResourceInstanceType::PerFrame:
             return info.rhiFrame;
         case ResourceInstanceType::Temporal:
-            return previous ? info.viewFrame + r.info.options.historyCount - 1
-                            : info.viewFrame;
+        {
+            uint32_t clock = r.info.options.scope == ResourceScope::View ? info.viewFrame
+                                                                         : info.globalFrame;
+            return previous ? clock + r.info.options.historyCount - 1
+                            : clock;
+        }
         case ResourceInstanceType::Single:
             return 0;
         }
@@ -63,9 +67,6 @@ namespace nitro::frame
 
         if (options.lifetime == ResourceLifetimeType::Transient)
             assert(options.instanceType == ResourceInstanceType::Single && "Transients can't keep history or per-frame copies");
-
-        if (options.instanceType == ResourceInstanceType::Temporal)
-            assert(options.scope == ResourceScope::View && "Temporal history follows a view's clock");
     };
 
     void ResourceManager::updateTextureDeclaration(

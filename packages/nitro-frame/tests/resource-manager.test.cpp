@@ -229,3 +229,67 @@ TEST_CASE("alias resource")
     CHECK(device.getCreateCount() == 8);
     CHECK(device.getLiveCount() == 0);
 }
+
+TEST_CASE("Global temporal follows the global clock")
+{
+    tests::CountingDevice device;
+    frame::ResourceManager rm{device};
+
+    rhi::BufferDesc desc;
+    frame::GPUResourceOptions options;
+    options.lifetime = frame::ResourceLifetimeType::Persistent;
+    options.scope = frame::ResourceScope::Global;
+    options.instanceType = frame::ResourceInstanceType::Temporal;
+    options.historyCount = 2;
+
+    auto h = rm.createBuffer("AliveList", desc, frame::ResourceSize::bufferAbsolute(50), options);
+    rm.build();
+
+    frame::ResourceFrameInfo scene{.rhiFrame = 0, .viewFrame = 0, .globalFrame = 5, .viewHandle = {}};
+    frame::ResourceFrameInfo view{.rhiFrame = 0, .viewFrame = 42, .globalFrame = 5, .viewHandle = {1, 1}};
+    frame::ResourceFrameInfo next = scene;
+    next.globalFrame = 6;
+
+    CHECK(rm.get(h, scene) != rm.get(h, next));
+    CHECK(rm.get(h, scene) == rm.previous(h, next));
+
+    CHECK(rm.get(h, scene) == rm.get(h, view));
+}
+TEST_CASE("A View temporal resource ignores globalFrame")
+{
+    tests::CountingDevice device;
+    frame::ResourceManager rm{device};
+
+    frame::RenderViewHandle viewHandle{1, 1};
+    rhi::BufferDesc desc;
+    frame::GPUResourceOptions options;
+    options.lifetime = frame::ResourceLifetimeType::Persistent;
+    options.scope = frame::ResourceScope::View;
+    options.instanceType = frame::ResourceInstanceType::Temporal;
+    options.historyCount = 2;
+    options.viewHandle = viewHandle;
+
+    auto h = rm.createBuffer("AliveList", desc, frame::ResourceSize::bufferAbsolute(50), options);
+    rm.build();
+
+    frame::ViewBuildInfo buildInfo{
+        .handle = viewHandle,
+        .extent = Extent2D{},
+        .structureHash = 0,
+        .lifetimes = frame::PhysicalTextureLifetime{}};
+
+    rm.buildViewResources(buildInfo);
+
+    frame::ResourceFrameInfo scene{.rhiFrame = 0, .viewFrame = 0, .globalFrame = 5, .viewHandle = {}};
+    frame::ResourceFrameInfo next = scene;
+    next.globalFrame = 6;
+
+    CHECK(rm.get(h, scene) == rm.get(h, next));
+    CHECK(rm.previous(h, scene) == rm.previous(h, next));
+
+    frame::ResourceFrameInfo nextView = scene;
+    nextView.viewFrame = 1;
+
+    CHECK(rm.get(h, scene) != rm.get(h, nextView));
+    CHECK(rm.get(h, scene) == rm.previous(h, nextView));
+}
