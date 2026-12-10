@@ -12,6 +12,7 @@
 #include "nitro-renderer/cache/gpu-resource-cache.h"
 #include "nitro-studio/camera-controller.h"
 #include "nitro-renderer/scene-renderer.h"
+#include "nitro-renderer/particles/particle-type.h"
 #include "nitro-studio/device-factory.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
@@ -144,5 +145,8 @@ namespace nitro::studio
         renderer::PostSettings::ColorGrading m_neutral;
         renderer::PostSettings::ColorGrading m_warm;
         renderer::PostSettings::ColorGrading m_cold;
+
+        bool m_resetParticlesRequested = false;
+        std::vector<renderer::ParticleEmitter> m_emitters;
     };
 } // namespace nitro::studio

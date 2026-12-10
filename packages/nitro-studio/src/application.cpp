@@ -5,6 +5,7 @@
 #include <string>
 #include <ranges>
 #include "nitro-renderer/utils.h"
+#include "nitro-renderer/scene-request.h"
 namespace nitro::studio
 {
 
@@ -420,7 +421,12 @@ namespace nitro::studio
         request.deltaTime = m_frameClock.dt;
         request.time = m_frameClock.time;
 
-        m_renderer.prepareFrame(frameInfo);
+        renderer::SceneRequest sceneRequest{
+            .emitters = m_emitters,
+            .deltaTime = m_frameClock.dt,
+            .resetParticles = std::exchange(m_resetParticlesRequested, false)};
+
+        m_renderer.prepareFrame(sceneRequest, frameInfo);
         auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};
@@ -599,6 +605,9 @@ namespace nitro::studio
         ImGui::EndDisabled();
         ImGui::PopID();
         ImGui::Separator();
+
+        if (ImGui::Button("Reset particles"))
+            m_resetParticlesRequested = true;
         ImGui::Text("Frame Timers");
 
         auto renderPassesTimes = m_rendererTimer->getAllResults();

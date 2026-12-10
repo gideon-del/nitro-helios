@@ -84,14 +84,23 @@ namespace nitro::renderer
         m_viewSystem.destroyView(view);
     }
 
-    void SceneRenderer::prepareFrame(const frame::FrameInfo &frameInfo)
+    void SceneRenderer::prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo)
     {
         frame::RenderGraphBuilder graphBuilder{m_resourceManager};
 
         assert(m_lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        SceneContext ctx{
+            .builder = graphBuilder,
+            .pipelines = m_pipelineCache,
+            .layouts = m_layoutCache,
+            .request = req,
+            .shaders = m_shaderLocator,
+            .samplers = m_defaultSamplers};
+        m_particleSystem.update(req.emitters, req.deltaTime, req.resetParticles);
         if (m_sceneBuild)
             m_sceneBuild(graphBuilder);
 
+        m_particleSystem.declare(ctx);
         frame::ResourceFrameInfo resourceFrameInfo{
             .rhiFrame = frameInfo.frameIndex,
             .viewFrame = uint32_t(frameInfo.frameNumber),
