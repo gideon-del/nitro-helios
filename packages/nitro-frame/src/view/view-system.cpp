@@ -93,6 +93,7 @@ namespace nitro::frame
         ResourceFrameInfo frameInfo{
             .rhiFrame = info.frameIndex,
             .viewFrame = view->view.frameIdx,
+            .globalFrame = uint32_t(info.frameNumber),
             .viewHandle = viewHandle};
         GraphExecuteInfo executeInfo{
             .cmd = info.cmd,

@@ -469,6 +469,37 @@ namespace nitro::studio
 
         ImGui::End();
 
+        ImGui::Begin("Emitter");
+        if (!m_emitters.empty())
+        {
+            auto &e = m_emitters[0];
+
+            if (ImGui::Button("Place at camera target"))
+                e.position = m_editorCamera.target();
+            ImGui::DragFloat3("Position", &e.position.x, 0.05f);
+            ImGui::DragFloat3("Direction", &e.direction.x, 0.01f, -1.f, 1.f);
+            ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
+
+            ImGui::SeparatorText("Emission");
+            ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+            ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
+            ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
+            ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
+            ImGui::DragFloatRange2("Lifetime", &e.minLifetime, &e.maxLifetime, 0.05f, 0.05f, 30.f);
+
+            ImGui::SeparatorText("Forces");
+            ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
+            ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
+            ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
+
+            ImGui::SeparatorText("Look");
+            const auto hdr = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+            ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
+            ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
+            ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
+            ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
+        }
+        ImGui::End();
         ImGui::Begin("Settings");
 
         static constexpr const char *kModes[] = {

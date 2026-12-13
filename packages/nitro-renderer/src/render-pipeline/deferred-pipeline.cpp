@@ -15,6 +15,7 @@
 #include "nitro-renderer/passes/bloom-pass.h"
 #include "nitro-renderer/passes/auto-exposure-pass.h"
 #include "nitro-renderer/passes/fxaa-pass.h"
+#include "nitro-renderer/passes/particle-billboard-pass.h"
 
 #include <array>
 #include <bit>
@@ -227,6 +228,9 @@ namespace nitro::renderer
             return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
 
         auto sceneColor = lightOutput.sceneColor;
+
+        addParticleBillboardPass(ctx, {.scene = sceneColor, .depth = gbuf.depth});
+
         auto bloomColor = ctx.request.postSettings.bloom.enabled ? addBloomPass(ctx, sceneColor) : ctx.scene.defaults.black;
         auto exposureTex = ctx.request.postSettings.autoExposure.enabled ? addAutoExposurePass(ctx, sceneColor) : ctx.scene.defaults.white;
 

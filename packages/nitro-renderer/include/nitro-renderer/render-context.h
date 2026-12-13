@@ -9,6 +9,7 @@
 #include <span>
 #include "nitro-renderer/shader-locator.h"
 #include "nitro-renderer/renderer-defaults.h"
+#include "nitro-renderer/particles/particle-resources.h"
 namespace nitro::renderer
 {
 
@@ -224,6 +225,7 @@ namespace nitro::renderer
         frame::LogicalTextureHandle brdfLUT;
 
         SceneGraphDefaults defaults;
+        ParticleResources particle;
     };
 
     struct RenderContext

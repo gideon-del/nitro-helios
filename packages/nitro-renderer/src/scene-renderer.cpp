@@ -3,7 +3,7 @@
 namespace nitro::renderer
 {
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const SceneRenderData *data)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData *data)
     {
         SceneGraphResources r{};
         if (!data)
@@ -39,6 +39,8 @@ namespace nitro::renderer
             r.prefilter = impTexture("Scene/Prefilter", data->environment.prefiltered);
             r.brdfLUT = impTexture("Scene/BRDFLUT", data->environment.brdfLut);
         }
+
+        r.particle = particleSystem.declareResources(b);
         return r;
     }
     SceneRenderer::~SceneRenderer()
@@ -140,7 +142,7 @@ namespace nitro::renderer
             .pipelines = m_pipelineCache,
             .layouts = m_layoutCache,
             .shaders = m_shaderLocator,
-            .scene = importScene(builder, m_defaults,request.sceneData),
+            .scene = importScene(builder, m_defaults,m_particleSystem,request.sceneData),
             .samplers = m_defaultSamplers
          };
 
