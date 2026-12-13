@@ -84,7 +84,7 @@ namespace nitro::renderer
         m_viewSystem.destroyView(view);
     }
 
-    void SceneRenderer::prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo)
+    SceneFrameResult SceneRenderer::prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo)
     {
         frame::RenderGraphBuilder graphBuilder{m_resourceManager};
 
@@ -113,8 +113,12 @@ namespace nitro::renderer
             .timer = frameInfo.timer};
         m_renderGraphExecutor.prepare(graphBuilder, m_resourceManager, executeInfo);
         m_renderGraphExecutor.run(graphBuilder, executeInfo);
+        SceneFrameResult result;
+        result.stats.particle = m_particleSystem.readback(m_resourceManager, resourceFrameInfo);
 
         m_lastSceneFrameNumber = frameInfo.frameNumber;
+
+        return result;
     }
     RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo)
     {

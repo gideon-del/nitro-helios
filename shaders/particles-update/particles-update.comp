@@ -1,0 +1,47 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "particle.glsl"
+
+
+layout(local_size_x =64) in;
+
+layout(set = 0, binding = 0, std430) readonly  buffer EmitterBuffer    { Emitter  emitters[];  };
+layout(set = 0, binding = 1, std430)           buffer ParticleBuffer   { Particle particles[]; };
+layout(set = 0, binding = 2, std430) readonly  buffer PrevAliveList    { uint prevAliveList[]; };
+layout(set = 0, binding = 3, std430) writeonly buffer CurrentAliveList { uint curAliveList[];  };
+layout(set = 0, binding = 4, std430)           buffer DeadListBuffer   { uint deadList[];      };
+layout(set = 0, binding = 5, std430)           buffer CounterBuffer    { ParticleCounters counters; };
+layout(push_constant) uniform PushConstant {
+float deltaTime;
+} pc;
+
+
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+
+    if(i >=  counters.aliveCountIn) return;
+
+    uint particleIdx = prevAliveList[i];
+    Particle p = particles[particleIdx];
+
+    p.age += pc.deltaTime;
+
+    if(p.age >= p.lifetime){
+        uint slot = atomicAdd(counters.deadCount, 1u);
+        deadList[slot] = particleIdx;
+        return;
+    }
+
+    Emitter emitter = emitters[p.emitterId];
+
+    p.velocity += (emitter.wind.xyz +  emitter.gravity.xyz) * pc.deltaTime;
+    p.velocity *= pow(clamp(emitter.velocityRetention, 1e-4f, 1.0f), pc.deltaTime);
+
+    p.position += p.velocity * pc.deltaTime;
+
+    particles[particleIdx] = p;
+    uint aliveSlot = atomicAdd(counters.aliveCountOut,1u);
+    curAliveList[aliveSlot] = particleIdx;
+}
+

@@ -32,7 +32,7 @@ namespace nitro::renderer
 
         void destroyView(frame::RenderViewHandle view);
 
-        void prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo);
+        SceneFrameResult prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo);
         RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
 
         SceneRenderer(const SceneRenderer &) = delete;

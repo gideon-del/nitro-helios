@@ -1,0 +1,22 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "particle.glsl"
+#include "draw-args.glsl"
+
+
+layout(local_size_x=1)in;
+layout(set = 0, binding = 0, std430)  readonly buffer CounterBuffer { ParticleCounters counters; };
+layout(set = 0, binding = 1, std430)   buffer DrawArgBuffer { DrawIndirectArgs drawArgs; };
+layout(set = 0, binding = 2, std430)   buffer CounterReadBackBuffer { ParticleStats stats; };
+
+void main() {
+    drawArgs.vertexCount = 6u;
+    drawArgs.instanceCount = counters.aliveCountOut;
+    drawArgs.firstVertex   = 0u;
+    drawArgs.firstInstance = 0u;
+
+
+    stats.alive = counters.aliveCountOut;
+    stats.dead = counters.deadCount;
+
+}

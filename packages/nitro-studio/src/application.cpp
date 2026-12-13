@@ -136,17 +136,17 @@ namespace nitro::studio
         {
             m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
-            // auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
-            // auto sphereMaterial = std::make_unique<assets::Material>();
-            // sphereMaterial->parameters.roughness = 0.5f;
-            // sphereMaterial->parameters.metallic = 0.0f;
-            // sphereMaterial->parameters.albedo = glm::vec4(1.0f, 0.45f, 0.12f, 1.0f);
-            // sphereMaterial->parameters.emissive = glm::vec4(1.0f, 0.35f, 0.05f, 2.0f);
+            auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
+            auto sphereMaterial = std::make_unique<assets::Material>();
+            sphereMaterial->parameters.roughness = 0.5f;
+            sphereMaterial->parameters.metallic = 0.0f;
+            sphereMaterial->parameters.albedo = glm::vec4(1.0f, 0.45f, 0.12f, 1.0f);
+            sphereMaterial->parameters.emissive = glm::vec4(1.0f, 0.35f, 0.05f, 2.0f);
 
-            // assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
+            assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
 
-            // m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
-            // m_lanternMesh = m_meshManager->addMesh(sphere);
+            m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
+            m_lanternMesh = m_meshManager->addMesh(sphere);
 
             // constexpr float kLanternY = 0.45f;
             // constexpr float kLeftZ = 0.35f;
@@ -206,6 +206,16 @@ namespace nitro::studio
             .contrast = 1.15};
 
         m_warm.enabled = m_cold.enabled = m_neutral.enabled = true;
+
+        renderer::ParticleEmitter test{};
+        test.type = renderer::EmitterType::Continuous;
+        test.spawnRate = 1000.0f;
+        test.minLifetime = 3.0f;
+        test.maxLifetime = 5.0f;
+        test.initialSpeed = 2.0f;
+        test.spreadDegrees = 30.0f;
+        test.position = m_sponzaAABB.isValid() ? m_sponzaAABB.center() : glm::vec3(0.0f);
+        m_emitters.push_back(test);
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -426,7 +436,7 @@ namespace nitro::studio
             .deltaTime = m_frameClock.dt,
             .resetParticles = std::exchange(m_resetParticlesRequested, false)};
 
-        m_renderer.prepareFrame(sceneRequest, frameInfo);
+        auto sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
         auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};
@@ -606,6 +616,16 @@ namespace nitro::studio
         ImGui::PopID();
         ImGui::Separator();
 
+        ImGui::SeparatorText("Particles");
+        if (sceneResult.stats.particle)
+        {
+            const auto &s = *sceneResult.stats.particle;
+            ImGui::Text("Alive: %u  Dead: %u  Sum: %u", s.alive, s.dead, s.alive + s.dead);
+            if (s.alive + s.dead != 65536u)
+                ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
+        }
+        if (!m_emitters.empty())
+            ImGui::DragFloat("Spawn rate", &m_emitters[0].spawnRate, 10.0f, 0.0f, 100000.0f);
         if (ImGui::Button("Reset particles"))
             m_resetParticlesRequested = true;
         ImGui::Text("Frame Timers");

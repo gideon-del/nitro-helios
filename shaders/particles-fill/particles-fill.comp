@@ -1,0 +1,16 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "particle.glsl"
+
+
+layout(local_size_x =1) in;
+
+layout(set=0, binding =0) buffer CounterBuffer {
+    ParticleCounters counters;
+};
+
+
+void main(){
+    counters.aliveCountIn = counters.aliveCountOut;
+    counters.aliveCountOut =0;
+}

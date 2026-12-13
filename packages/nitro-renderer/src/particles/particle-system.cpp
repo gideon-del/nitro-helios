@@ -1,6 +1,11 @@
 #include "nitro-renderer/particles/particle-system.h"
 #include "nitro-renderer/passes/particle-reset-pass.h"
+#include "nitro-renderer/passes/particle-fill-pass.h"
+#include "nitro-renderer/passes/particle-update-pass.h"
+#include "nitro-renderer/passes/particle-spawn-pass.h"
+#include "nitro-renderer/passes/particle-args-pass.h"
 #include "nitro-rhi/rhi-command-buffer.h"
+#include "nitro-renderer/stage-outputs.h"
 
 #include <cmath>
 #include <algorithm>
@@ -129,6 +134,16 @@ namespace nitro::renderer
         countersOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         resources.counters = b.createBuffer("Scene/ParticleCounters", countersDesc, frame::ResourceSize::bufferAbsolute(sizeof(ParticleCounters)), countersOptions);
+        rhi::BufferDesc counterReadbackDesc;
+        counterReadbackDesc.storage = rhi::BufferDesc::StorageMode::Shared;
+        counterReadbackDesc.usage = rhi::BufferDesc::Usage::Storage | rhi::BufferDesc::Usage::TransferDst;
+
+        frame::GPUResourceOptions counterReadbackOptions;
+        counterReadbackOptions.scope = frame::ResourceScope::Global;
+        counterReadbackOptions.instanceType = frame::ResourceInstanceType::PerFrame;
+        counterReadbackOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+
+        resources.counterReadback = b.createBuffer("Scene/ParticleCounterReadback", counterReadbackDesc, frame::ResourceSize::bufferAbsolute(sizeof(ParticleStats)), counterReadbackOptions);
 
         rhi::BufferDesc drawArgsDesc;
         drawArgsDesc.storage = rhi::BufferDesc::StorageMode::GPU;
@@ -159,11 +174,42 @@ namespace nitro::renderer
     {
         auto r = declareResources(ctx.builder);
 
+        m_statsReadbackHandle = ctx.builder.get(r.counterReadback)->physicalHandle;
         if (m_pendingReset)
         {
             addParticleResetPass(ctx, r, m_capacity);
             m_pendingReset = false;
             m_simStep = 0;
         }
+
+        addParticleFillPass(ctx, r);
+        addParticleUpdatePass(ctx, r, m_capacity, m_emitters, m_simDt);
+        addParticleSpawnPass(ctx, r, m_simStep);
+        addParticleArgsPass(ctx, r);
+
+        m_simStep++;
+    }
+
+    std::optional<ParticleStats> ParticleSystem::readback(const frame::ResourceManager &rm, const frame::ResourceFrameInfo &frameInfo)
+    {
+
+        std::optional<ParticleStats> stats{std::nullopt};
+        const uint32_t slot = frameInfo.rhiFrame;
+        if (m_readbackWritten[slot])
+        {
+            if (auto *readbackBuffer = rm.get(m_statsReadbackHandle, frameInfo))
+            {
+                ParticleStats bufferStat;
+                auto *mapped = readbackBuffer->map();
+
+                memcpy(&bufferStat, mapped, sizeof(ParticleStats));
+                stats = bufferStat;
+
+                readbackBuffer->unmap();
+            }
+        }
+
+        m_readbackWritten.set(slot);
+        return stats;
     }
 } // namespace nitro::renderer

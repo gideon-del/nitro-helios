@@ -1,6 +1,6 @@
 #ifndef PARTICLE_GLSL
 #define PARTICLE_GLSL
-
+#include "random.glsl"
 const uint PARTICLE_RENDER_BILLBOARD          = 0u;
 const uint PARTICLE_RENDER_VELOCITY_STRETCHED = 1u;
 
@@ -38,7 +38,7 @@ const uint PARTICLE_RENDER_VELOCITY_STRETCHED = 1u;
        vec3 velocity;
         float lifetime;
         uint emitterId;
-        float seed;
+        uint seed;
        float _pad0;
        float _pad1; 
 };
@@ -50,5 +50,13 @@ const uint PARTICLE_RENDER_VELOCITY_STRETCHED = 1u;
         uint deadCount;
         uint _pads;
     };
+
+  struct ParticleStats
+    {
+        uint alive;
+        uint dead;
+    };
+
+   
 
 #endif

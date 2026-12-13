@@ -1,10 +1,6 @@
 #ifndef BRDF_GLSL
 #define BRDF_GLSL
-
-const float PI = 3.14159265358979323846;
-const float TWO_PI = 6.28318530717958647692;
-const float HALF_PI = 1.57079632679489661923;
-
+#include "random.glsl"
 float distributionGGX(vec3 N, vec3 H, float roughness) {
 float a = roughness * roughness;
 float a2 = a*a;

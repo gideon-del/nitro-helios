@@ -31,7 +31,7 @@ namespace nitro::renderer
         glm::vec3 velocity;
         float lifetime;
         uint32_t emitterId;
-        float seed;
+        uint32_t seed;
         float _pad[2];
     };
     static_assert(sizeof(Particle) == 48);
@@ -52,6 +52,7 @@ namespace nitro::renderer
         frame::LogicalBufferHandle deadList;
         frame::TemporalLogicalBuffer aliveList;
         frame::LogicalBufferHandle counters;
+        frame::LogicalBufferHandle counterReadback;
         frame::LogicalBufferHandle emitters;
         frame::LogicalBufferHandle drawArgs;
     };

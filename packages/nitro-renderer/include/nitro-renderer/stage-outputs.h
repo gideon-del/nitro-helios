@@ -34,4 +34,21 @@ namespace nitro::renderer
         ViewStats stats;
     };
 
+    struct ParticleStats
+    {
+        uint32_t alive = 0;
+        uint32_t dead = 0;
+    };
+
+    static_assert(sizeof(ParticleStats) == 8);
+
+    struct SceneFrameStat
+    {
+        std::optional<ParticleStats> particle;
+    };
+    struct SceneFrameResult
+    {
+        SceneFrameStat stats;
+    };
+
 }
