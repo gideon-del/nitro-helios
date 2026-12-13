@@ -10,7 +10,7 @@ namespace nitro::renderer
 
     using json = nlohmann::json;
 
-    glm::vec2 read_vec2(const tinygltf::Accessor accessor, const tinygltf::Model &model, int i)
+    glm::vec2 read_vec2(const tinygltf::Accessor &accessor, const tinygltf::Model &model, int i)
     {
         const tinygltf::BufferView &bufferView = model.bufferViews[accessor.bufferView];
         const tinygltf::Buffer &buffer = model.buffers[bufferView.buffer];
@@ -86,6 +86,22 @@ namespace nitro::renderer
 
         return assetManager->import(baseDir / image.uri);
     };
+
+    static int specularTextureIndex(const tinygltf::Material &m)
+    {
+        auto it = m.extensions.find("KHR_materials_specular");
+        if (it == m.extensions.end())
+            return -1;
+
+        const tinygltf::Value &ext = it->second;
+
+        if (!ext.Has("specularTexture"))
+        {
+            return -1;
+        }
+
+        return ext.Get("specularTexture").Get("index").GetNumberAsInt();
+    }
     geometry::AABB Scene::loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device)
     {
         tinygltf::TinyGLTF loader;
@@ -101,11 +117,13 @@ namespace nitro::renderer
         if (!success)
             throw std::runtime_error("Failed to load tiny gltf file at " + filePath);
 
-        tinygltf::Scene defaultScene = model.scenes[model.defaultScene];
+        const auto &defaultScene = model.scenes[model.defaultScene];
         std::vector<GPUMaterialHandle> materialIndices;
 
         geometry::AABB bounds;
         auto t0 = std::chrono::high_resolution_clock::now();
+
+        std::cout << "Material Started Parsing" << std::endl;
         for (auto &gltfMaterial : model.materials)
         {
             assets::Material material;
@@ -135,14 +153,31 @@ namespace nitro::renderer
             }
 
             auto &pbr = gltfMaterial.pbrMetallicRoughness;
-            material.parameters.albedo = glm::vec4(pbr.baseColorFactor[0], pbr.baseColorFactor[1], pbr.baseColorFactor[2], pbr.baseColorFactor[3]);
+
             material.parameters.metallic = static_cast<float>(pbr.metallicFactor);
             material.parameters.roughness = static_cast<float>(pbr.roughnessFactor);
-            material.parameters.emissive = glm::vec4(gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2], gltfMaterial.emissiveFactor[3]);
+            if (pbr.metallicRoughnessTexture.index < 0)
+            {
+
+                int specIdx = specularTextureIndex(gltfMaterial);
+                if (specIdx >= 0)
+                {
+                    std::cout << "Loaded Specular" << std::endl;
+                    material.textures.metallicRoughness = loadGltfTexture(device, model, model.textures[specIdx],
+                                                                          rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                    material.parameters.metallic = 1.0f;
+                    material.parameters.roughness = 1.0f;
+                }
+            }
+            material.parameters.albedo = glm::vec4(pbr.baseColorFactor[0], pbr.baseColorFactor[1], pbr.baseColorFactor[2], pbr.baseColorFactor[3]);
+
+            material.parameters.emissive = glm::vec4(gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2], 1.0f);
 
             auto materialHandle = m_assetManager->registerMaterial(std::make_unique<assets::Material>(std::move(material)), "Material");
             materialIndices.push_back(materialManager->addMaterial(materialHandle));
         }
+
+        std::cout << "Material Done Parsing" << std::endl;
         auto t1 = std::chrono::high_resolution_clock::now();
         auto ms = [](auto a, auto b)
         {
@@ -164,7 +199,7 @@ namespace nitro::renderer
 
             if (node.mesh >= 0)
             {
-                tinygltf::Mesh nodeMesh = model.meshes[node.mesh];
+                const auto &nodeMesh = model.meshes[node.mesh];
                 int primitiveIdx = 0;
                 for (auto &primitive : nodeMesh.primitives)
                 {
@@ -243,7 +278,7 @@ namespace nitro::renderer
                             default:
                                 throw std::runtime_error("Unsupported index component type");
                             }
-                            indices.push_back(index);
+                            indices[i] = index;
                         }
                     }
 

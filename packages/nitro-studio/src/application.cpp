@@ -134,32 +134,32 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
-            auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
-            auto sphereMaterial = std::make_unique<assets::Material>();
-            sphereMaterial->parameters.roughness = 0.5f;
-            sphereMaterial->parameters.metallic = 0.0f;
-            sphereMaterial->parameters.albedo = glm::vec4(1.0f, 0.45f, 0.12f, 1.0f);
-            sphereMaterial->parameters.emissive = glm::vec4(1.0f, 0.35f, 0.05f, 2.0f);
+            // auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
+            // auto sphereMaterial = std::make_unique<assets::Material>();
+            // sphereMaterial->parameters.roughness = 0.5f;
+            // sphereMaterial->parameters.metallic = 0.0f;
+            // sphereMaterial->parameters.albedo = glm::vec4(1.0f, 0.45f, 0.12f, 1.0f);
+            // sphereMaterial->parameters.emissive = glm::vec4(1.0f, 0.35f, 0.05f, 2.0f);
 
-            assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
+            // assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
 
-            m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
-            m_lanternMesh = m_meshManager->addMesh(sphere);
+            // m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
+            // m_lanternMesh = m_meshManager->addMesh(sphere);
 
-            constexpr float kLanternY = 0.45f;
-            constexpr float kLeftZ = 0.35f;
-            constexpr float kStartX = -8.38f;
-            constexpr float kSpacing = 3.0f;
+            // constexpr float kLanternY = 0.45f;
+            // constexpr float kLeftZ = 0.35f;
+            // constexpr float kStartX = -8.38f;
+            // constexpr float kSpacing = 3.0f;
 
-            const float endX = m_sponzaAABB.max.x - 1.0f; // stop just short of the far wall
-            for (float x = kStartX; x <= endX; x += kSpacing)
-                addLantern(m_scene, *m_entityStore, {x, kLanternY, kLeftZ}, m_lanternMesh, m_lanternMaterial);
+            // const float endX = m_sponzaAABB.max.x - 1.0f; // stop just short of the far wall
+            // for (float x = kStartX; x <= endX; x += kSpacing)
+            //     addLantern(m_scene, *m_entityStore, {x, kLanternY, kLeftZ}, m_lanternMesh, m_lanternMaterial);
 
-            constexpr float kRightZ = -1.54f;
-            for (float x = kStartX + kSpacing * 0.5f; x <= endX; x += kSpacing)
-                addLantern(m_scene, *m_entityStore, {x, kLanternY, kRightZ}, m_lanternMesh, m_lanternMaterial);
+            // constexpr float kRightZ = -1.54f;
+            // for (float x = kStartX + kSpacing * 0.5f; x <= endX; x += kSpacing)
+            //     addLantern(m_scene, *m_entityStore, {x, kLanternY, kRightZ}, m_lanternMesh, m_lanternMaterial);
             // const glm::vec3 ext = m_sponzaAABB.max - m_sponzaAABB.min;
             // const bool longX = ext.x > ext.z;
             // for (int side : {-1, 1})
