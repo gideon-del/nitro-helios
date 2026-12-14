@@ -6,6 +6,7 @@
 #include <ranges>
 #include "nitro-renderer/utils.h"
 #include "nitro-renderer/scene-request.h"
+#include "nitro-studio/particle-presets.h"
 namespace nitro::studio
 {
 
@@ -433,7 +434,7 @@ namespace nitro::studio
 
         renderer::SceneRequest sceneRequest{
             .emitters = m_emitters,
-            .deltaTime = m_frameClock.dt,
+            .deltaTime = m_frameClock.dt * m_timeScale,
             .resetParticles = std::exchange(m_resetParticlesRequested, false)};
 
         auto sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
@@ -451,7 +452,6 @@ namespace nitro::studio
 
         ImGui::DockSpaceOverViewport();
         ImGui::Begin("Viewport");
-        // ImGui::Text("dt: %.3f ms", m_frameClock.dt * 1000.0f);
 
         ImVec2 size = ImGui::GetContentRegionAvail();
 
@@ -470,10 +470,35 @@ namespace nitro::studio
         ImGui::End();
 
         ImGui::Begin("Emitter");
+        ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
+        ImGui::SeparatorText("Particles");
+        if (sceneResult.stats.particle)
+        {
+            const auto &s = *sceneResult.stats.particle;
+            ImGui::Text("Alive: %u  Dead: %u  Sum: %u", s.alive, s.dead, s.alive + s.dead);
+            if (s.alive + s.dead != 65536u)
+                ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
+        }
+
+        if (ImGui::Button("Reset particles"))
+            m_resetParticlesRequested = true;
         if (!m_emitters.empty())
         {
             auto &e = m_emitters[0];
-
+            static const auto kPresets = emitterPresets();
+            if (ImGui::BeginCombo("Preset", "Apply preset…"))
+            {
+                for (const auto &preset : kPresets)
+                    if (ImGui::Selectable(preset.name))
+                    {
+                        auto keepPos = e.position;
+                        auto keepTrigger = e.burstTrigger;
+                        e = preset.emitter;
+                        e.position = keepPos;
+                        e.burstTrigger = keepTrigger;
+                    }
+                ImGui::EndCombo();
+            }
             if (ImGui::Button("Place at camera target"))
                 e.position = m_editorCamera.target();
             ImGui::DragFloat3("Position", &e.position.x, 0.05f);
@@ -481,7 +506,24 @@ namespace nitro::studio
             ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
 
             ImGui::SeparatorText("Emission");
-            ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+
+            int type = int(e.type);
+            if (ImGui::Combo("Type", &type, "Continuous\0Burst\0"))
+                e.type = renderer::EmitterType(type);
+
+            if (e.type == renderer::EmitterType::Burst)
+            {
+                int count = int(e.burstCount);
+                if (ImGui::DragInt("Burst count", &count, 1, 0, 65536))
+                    e.burstCount = uint32_t(count);
+                if (ImGui::Button("Fire"))
+                    e.burstTrigger++;
+            }
+            else
+            {
+                ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+            }
+
             ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
             ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
             ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
@@ -649,18 +691,6 @@ namespace nitro::studio
         ImGui::PopID();
         ImGui::Separator();
 
-        ImGui::SeparatorText("Particles");
-        if (sceneResult.stats.particle)
-        {
-            const auto &s = *sceneResult.stats.particle;
-            ImGui::Text("Alive: %u  Dead: %u  Sum: %u", s.alive, s.dead, s.alive + s.dead);
-            if (s.alive + s.dead != 65536u)
-                ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
-        }
-        if (!m_emitters.empty())
-            ImGui::DragFloat("Spawn rate", &m_emitters[0].spawnRate, 10.0f, 0.0f, 100000.0f);
-        if (ImGui::Button("Reset particles"))
-            m_resetParticlesRequested = true;
         ImGui::Text("Frame Timers");
 
         auto renderPassesTimes = m_rendererTimer->getAllResults();

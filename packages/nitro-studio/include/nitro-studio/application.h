@@ -148,5 +148,6 @@ namespace nitro::studio
 
         bool m_resetParticlesRequested = false;
         std::vector<renderer::ParticleEmitter> m_emitters;
+        float m_timeScale = 1.0f;
     };
 } // namespace nitro::studio
