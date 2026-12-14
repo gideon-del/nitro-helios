@@ -491,6 +491,8 @@ namespace nitro::studio
             ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
             ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
             ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
+            ImGui::DragFloat("Sway Amplitude", &e.swayAmplitude, 0.005f, 0.f, 2.f);
+            ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
 
             ImGui::SeparatorText("Look");
             const auto hdr = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;

@@ -34,8 +34,12 @@ Emitter emitter = emitters[p.emitterId];
 float t  = p.age / p.lifetime;
 float size = mix(emitter.startSize, emitter.endSize, t);
 vec4 color = mix(emitter.startColor, emitter.endColor, t);
+float phase = rand01(p.seed, 7u);
+float dirAng = rand01(p.seed, 8u);
+vec3  swayDir = vec3(cos(dirAng), 0.0, sin(dirAng));
+vec3 sway = swayDir * emitter.swayAmplitude * sin(TWO_PI* emitter.swayFrequency * p.age + phase);
 
-vec4 viewPos = cam.view * vec4(p.position, 1.0);
+vec4 viewPos = cam.view * vec4(p.position + sway, 1.0);
 
 viewPos.xy += corner * size;
 

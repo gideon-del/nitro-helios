@@ -141,7 +141,7 @@ namespace nitro::renderer
           m_swapchain(swapchain),
           m_isMetal(isMetal)
     {
-        rhi::RHITexture *hdrTexture = loadHDRImage(m_device, "./assets/environments/flamingo_pan_2k.hdr");
+        rhi::RHITexture *hdrTexture = loadHDRImage(m_device, "./assets/environments/kloofendal_48d_partly_cloudy_2k.hdr");
         m_cubemapTexture = createCubeMap(m_device, hdrTexture, 512, shaderDir, isMetal);
         m_irradianceTexture = generateIrradianceMap(m_device, m_cubemapTexture, 64, shaderDir, isMetal);
         m_prefilterMap = generatePrefliteredMap(m_device, m_cubemapTexture, 512, shaderDir, isMetal);
