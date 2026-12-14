@@ -477,8 +477,8 @@ namespace nitro::studio
         if (sceneResult.stats.particle)
         {
             const auto &s = *sceneResult.stats.particle;
-            ImGui::Text("Alive: %u  Dead: %u  Sum: %u", s.alive, s.dead, s.alive + s.dead);
-            if (s.alive + s.dead != 65536u)
+            ImGui::Text("Alive: %u  Dead: %u  Sum: %u / %u", s.alive, s.dead, s.alive + s.dead, s.capacity);
+            if (s.alive + s.dead != s.capacity)
                 ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
         }
 
@@ -560,9 +560,14 @@ namespace nitro::studio
             ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
 
             ImGui::SeparatorText("Look");
-            const auto hdr = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+            const auto hdr = ImGuiColorEditFlags_Float;
             ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
             ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
+            ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
+            if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
+            {
+                ImGui::DragFloat("Stretch Factor", &e.stretchFactor, 0.05f, 0.f, 20.f);
+            }
             ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
             ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
         }

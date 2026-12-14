@@ -18,5 +18,6 @@ void main() {
 
     stats.alive = counters.aliveCountOut;
     stats.dead = counters.deadCount;
+    stats.capacity =counters.aliveCountOut + counters.deadCount;
 
 }

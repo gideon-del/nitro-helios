@@ -17,8 +17,8 @@ namespace nitro::renderer
         return EmitterGPU{
             .position = glm::vec4(e.position, 1.0f),
             .direction = glm::vec4(glm::length(e.direction) > 1e-6f ? glm::normalize(e.direction) : glm::vec3(0, 1, 0), 0.0f),
-            .startColor = e.startColor,
-            .endColor = e.endColor,
+            .startColor = glm::vec4(glm::vec3(e.startColor) * e.intensity, e.startColor.a),
+            .endColor = glm::vec4(glm::vec3(e.endColor) * e.intensity, e.endColor.a),
             .gravity = glm::vec4(e.gravity, 0.0f),
             .wind = glm::vec4(e.wind, 0.0f),
             .spawnAreaExtent = glm::vec4(e.spawnAreaExtent, 0.0f),
@@ -29,11 +29,12 @@ namespace nitro::renderer
             .cosSpread = std::cos(glm::radians(e.spreadDegrees)),
             .minLifetime = e.minLifetime,
             .maxLifetime = e.maxLifetime,
-            .velocityRetention = e.velocityRetention,
+            .velocityRetention = std::clamp(e.velocityRetention, 1e-4f, 1.0f),
             .swayAmplitude = e.swayAmplitude,
             .swayFrequency = e.swayFrequency,
             .spawnCount = 0,
-            .renderMode = static_cast<uint32_t>(e.renderMode)};
+            .renderMode = static_cast<uint32_t>(e.renderMode),
+            .stretchFactor = e.stretchFactor};
     }
 
     void ParticleSystem::update(std::span<const ParticleEmitter> emitters, float dt, bool reset)
@@ -183,11 +184,17 @@ namespace nitro::renderer
         }
 
         addParticleFillPass(ctx, r);
-        addParticleUpdatePass(ctx, r, m_capacity, m_emitters, m_simDt);
-        addParticleSpawnPass(ctx, r, m_simStep);
+        if (m_simDt > 0.0f)
+        {
+            addParticleUpdatePass(ctx, r, m_capacity, m_emitters, m_simDt);
+            addParticleSpawnPass(ctx, r, m_simStep);
+        }
         addParticleArgsPass(ctx, r);
 
-        m_simStep++;
+        if (m_simDt > 0.0f)
+        {
+            m_simStep++;
+        }
     }
 
     std::optional<ParticleStats> ParticleSystem::readback(const frame::ResourceManager &rm, const frame::ResourceFrameInfo &frameInfo)

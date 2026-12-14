@@ -14,9 +14,11 @@ namespace nitro::renderer
         float swayAmplitude = 0, swayFrequency = 0.0;
         uint32_t spawnCount = 0;
         uint32_t renderMode = 0;
+        float stretchFactor = 0.02f;
+        float _pads[3];
     };
 
-    static_assert(sizeof(EmitterGPU) == 160);
+    static_assert(sizeof(EmitterGPU) == 176);
 
     struct EmitterRuntime
     {

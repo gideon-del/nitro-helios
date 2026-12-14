@@ -38,9 +38,10 @@ namespace nitro::renderer
     {
         uint32_t alive = 0;
         uint32_t dead = 0;
+        uint32_t capacity = 0;
     };
 
-    static_assert(sizeof(ParticleStats) == 8);
+    static_assert(sizeof(ParticleStats) == 12);
 
     struct SceneFrameStat
     {

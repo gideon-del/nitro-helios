@@ -28,6 +28,7 @@ const uint PARTICLE_RENDER_VELOCITY_STRETCHED = 1u;
     float swayFrequency;
     uint  spawnCount;
     uint  renderMode;
+    float  stretchFactor;
 };
 
 
@@ -55,6 +56,7 @@ const uint PARTICLE_RENDER_VELOCITY_STRETCHED = 1u;
     {
         uint alive;
         uint dead;
+        uint capacity;
     };
 
    

@@ -30,6 +30,9 @@ namespace nitro::renderer
         uint32_t burstCount = 0;
         uint32_t burstTrigger = 1;
         ParticleRenderMode renderMode = ParticleRenderMode::Billboard;
+
+        float intensity = 4.0f;
+        float stretchFactor = 0.02f;
     };
 
 } // namespace nitro::renderer

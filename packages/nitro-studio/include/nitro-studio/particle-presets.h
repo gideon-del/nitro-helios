@@ -43,16 +43,20 @@ namespace nitro::studio
         sparks.maxLifetime = 1.5f;
         sparks.gravity = {0, -9.8f, 0};
         sparks.velocityRetention = 0.975f;
-        sparks.startColor = {4, 1.5f, 0.3f, 0.3f};
-        sparks.endColor = {1, 0.2f, 0, 0};
+        sparks.intensity = 4.0f;
+        sparks.startColor = {1.0f, 0.375f, 0.075f, 0.3f};
+        sparks.endColor = {0.25f, 0.05f, 0.0f, 0.0f};
         sparks.startSize = 0.03f;
         sparks.endSize = 0.01f;
+        sparks.renderMode = ParticleRenderMode::VelocityStretched;
+        sparks.stretchFactor = 0.05f;
         p.push_back({"Sparks", sparks});
 
         ParticleEmitter burst = sparks;
         burst.type = EmitterType::Burst;
         burst.burstCount = 300;
         burst.spreadDegrees = 60;
+        burst.renderMode = ParticleRenderMode::Billboard;
         p.push_back({"Spark burst", burst});
 
         ParticleEmitter embers{};
@@ -66,11 +70,32 @@ namespace nitro::studio
         embers.velocityRetention = 0.6f;
         embers.swayAmplitude = 0.05f;
         embers.swayFrequency = 0.8f;
-        embers.startColor = {3, 1.2f, 0.2f, 0.6f};
-        embers.endColor = {0.8f, 0.1f, 0, 0};
+        embers.intensity = 3.0f;
+        embers.startColor = {1.0f, 0.4f, 0.067f, 0.6f};
+        embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
         embers.startSize = 0.015f;
         embers.endSize = 0.005f;
         p.push_back({"Embers", embers});
+
+        ParticleEmitter rain{};
+        rain.direction = {0, -1, 0};
+        rain.spawnAreaExtent = {15, 0, 15};
+        rain.spawnRate = 8000;
+        rain.initialSpeed = 7.0f;
+        rain.speedVariance = 1.0f;
+        rain.spreadDegrees = 3;
+        rain.minLifetime = 1.2f;
+        rain.maxLifetime = 1.6f;
+        rain.gravity = {0, -9.8f, 0};
+        rain.wind = {1.0f, 0, 0};
+        rain.velocityRetention = 0.25f;
+        rain.intensity = 0.4f;
+        rain.startColor = {0.7f, 0.8f, 0.9f, 0.3f};
+        rain.endColor = {0.7f, 0.8f, 0.9f, 0.3f};
+        rain.startSize = rain.endSize = 0.006f;
+        rain.renderMode = ParticleRenderMode::VelocityStretched;
+        rain.stretchFactor = 0.05f;
+        p.push_back({"Rain", rain});
 
         return p;
     }
