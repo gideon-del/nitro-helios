@@ -81,6 +81,8 @@ namespace nitro::studio
         void bakeEnvironment(const std::filesystem::path &path);
 
         void spawnLight();
+        void addEmitter(const renderer::ParticleEmitter &emitter, std::string name);
+        void removeEmitter(int index);
 
     private:
         GlfwContext m_glfw;
@@ -148,6 +150,9 @@ namespace nitro::studio
 
         bool m_resetParticlesRequested = false;
         std::vector<renderer::ParticleEmitter> m_emitters;
+        std::vector<std::string> m_emitterNames;
+
+        int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
     };
 } // namespace nitro::studio

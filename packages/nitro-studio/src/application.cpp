@@ -207,16 +207,6 @@ namespace nitro::studio
             .contrast = 1.15};
 
         m_warm.enabled = m_cold.enabled = m_neutral.enabled = true;
-
-        renderer::ParticleEmitter test{};
-        test.type = renderer::EmitterType::Continuous;
-        test.spawnRate = 1000.0f;
-        test.minLifetime = 3.0f;
-        test.maxLifetime = 5.0f;
-        test.initialSpeed = 2.0f;
-        test.spreadDegrees = 30.0f;
-        test.position = m_sponzaAABB.isValid() ? m_sponzaAABB.center() : glm::vec3(0.0f);
-        m_emitters.push_back(test);
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -408,7 +398,19 @@ namespace nitro::studio
         m_swapchain->resize(extent.width, extent.height);
         m_swapchainExtent = extent;
     }
+    void Application::addEmitter(const renderer::ParticleEmitter &e, std::string name)
+    {
 
+        m_emitters.push_back(e);
+        m_emitterNames.push_back(std::move(name));
+        m_selectedEmitter = int(m_emitters.size()) - 1;
+    }
+    void Application::removeEmitter(int i)
+    {
+        m_emitters.erase(m_emitters.begin() + i);
+        m_emitterNames.erase(m_emitterNames.begin() + i);
+        m_selectedEmitter = std::min(m_selectedEmitter, int(m_emitters.size()) - 1);
+    }
     void Application::renderFrame()
     {
 
@@ -482,23 +484,44 @@ namespace nitro::studio
 
         if (ImGui::Button("Reset particles"))
             m_resetParticlesRequested = true;
-        if (!m_emitters.empty())
+
+        for (int i = 0; i < int(m_emitters.size()); i++)
         {
-            auto &e = m_emitters[0];
-            static const auto kPresets = emitterPresets();
-            if (ImGui::BeginCombo("Preset", "Apply preset…"))
-            {
-                for (const auto &preset : kPresets)
-                    if (ImGui::Selectable(preset.name))
-                    {
-                        auto keepPos = e.position;
-                        auto keepTrigger = e.burstTrigger;
-                        e = preset.emitter;
-                        e.position = keepPos;
-                        e.burstTrigger = keepTrigger;
-                    }
-                ImGui::EndCombo();
-            }
+            ImGui::PushID(i);
+            char label[128];
+            std::snprintf(label, sizeof(label), "%d · %s", i, m_emitterNames[i].c_str());
+            if (ImGui::Selectable(label, m_selectedEmitter == i))
+                m_selectedEmitter = i;
+            ImGui::PopID();
+        }
+        if (m_selectedEmitter >= 0)
+        {
+            if (ImGui::Button("Duplicate"))
+                addEmitter(m_emitters[m_selectedEmitter], m_emitterNames[m_selectedEmitter] + " copy");
+            ImGui::SameLine();
+            if (ImGui::Button("Remove"))
+                removeEmitter(m_selectedEmitter);
+        }
+        static const auto kEmitterPresets = emitterPresets();
+        if (ImGui::BeginCombo("Preset", "Apply preset..."))
+        {
+            for (const auto &preset : kEmitterPresets)
+                if (ImGui::Selectable(preset.name))
+                {
+                    auto e = preset.emitter;
+                    e.position = m_editorCamera.target();
+                    addEmitter(e, preset.name);
+                }
+            ImGui::EndCombo();
+        }
+        if (!m_emitters.empty() && m_selectedEmitter >= 0)
+        {
+            auto &e = m_emitters[m_selectedEmitter];
+
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "%s", m_emitterNames[m_selectedEmitter].c_str());
+            if (ImGui::InputText("Name", buf, sizeof(buf)))
+                m_emitterNames[m_selectedEmitter] = buf;
             if (ImGui::Button("Place at camera target"))
                 e.position = m_editorCamera.target();
             ImGui::DragFloat3("Position", &e.position.x, 0.05f);
