@@ -4,7 +4,7 @@
 
 layout(location = 0) out vec2 fragUV;
 layout(location = 1) out vec4 fragColor;
-
+layout(location = 2) flat out uint fragMode;
 
 layout(set=0, binding=0) uniform Camera {
  mat4 view;
@@ -68,5 +68,7 @@ gl_Position = cam.proj * viewPos;
 
 fragUV = (corner * 0.5 + 0.5);
 fragColor = color;
+
+fragMode = emitter.renderMode;
 
 }

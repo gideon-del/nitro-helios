@@ -1,6 +1,6 @@
 #pragma once
 #include "nitro-renderer/particles/particle-type.h"
-
+#include <vector>
 namespace nitro::studio
 {
 
@@ -97,6 +97,43 @@ namespace nitro::studio
         rain.stretchFactor = 0.05f;
         p.push_back({"Rain", rain});
 
+        ParticleEmitter fireflies{};
+        fireflies.spawnAreaExtent = {2.0f, 0.5f, 2.0f};
+        fireflies.spawnRate = 10;
+        fireflies.initialSpeed = 0.1f;
+        fireflies.spreadDegrees = 180;
+        fireflies.minLifetime = 4;
+        fireflies.maxLifetime = 6;
+        fireflies.gravity = {0, 0, 0};
+        fireflies.velocityRetention = 0.3f;
+        fireflies.swayAmplitude = 0.3f;
+        fireflies.swayFrequency = 0.3f;
+        fireflies.intensity = 5.0f;
+        fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
+        fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
+        fireflies.startSize = fireflies.endSize = 0.02f;
+        p.push_back({"Fireflies", fireflies});
+
+        ParticleEmitter firework{};
+        firework.type = EmitterType::Burst;
+        firework.burstCount = 600;
+        firework.direction = {0, 1, 0};
+        firework.spreadDegrees = 180;
+        firework.initialSpeed = 6.0f;
+        firework.speedVariance = 1.0f;
+        firework.minLifetime = 1.5f;
+        firework.maxLifetime = 2.5f;
+        firework.gravity = {0, -9.8f, 0};
+        firework.velocityRetention = 0.7f;
+        firework.intensity = 6.0f;
+        firework.startColor = {1.0f, 0.7f, 0.3f, 1.0f};
+        firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
+        firework.startSize = 0.012f;
+        firework.endSize = 0.004f;
+        firework.renderMode = ParticleRenderMode::VelocityStretched;
+        firework.stretchFactor = 0.08f;
+        firework.intensity = 3.0f;
+        p.push_back({"Firework", firework});
         return p;
     }
 } // namespace nitro::studio

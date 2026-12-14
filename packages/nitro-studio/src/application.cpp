@@ -564,10 +564,11 @@ namespace nitro::studio
             ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
             ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
             ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
+            int renderMode = int(e.renderMode);
+            if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
+                e.renderMode = renderer::ParticleRenderMode(renderMode);
             if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
-            {
-                ImGui::DragFloat("Stretch Factor", &e.stretchFactor, 0.05f, 0.f, 20.f);
-            }
+                ImGui::DragFloat("Stretch factor", &e.stretchFactor, 0.002f, 0.f, 1.f);
             ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
             ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
         }
