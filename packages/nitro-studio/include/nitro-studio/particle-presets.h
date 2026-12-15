@@ -125,7 +125,6 @@ namespace nitro::studio
         firework.maxLifetime = 2.5f;
         firework.gravity = {0, -9.8f, 0};
         firework.velocityRetention = 0.7f;
-        firework.intensity = 6.0f;
         firework.startColor = {1.0f, 0.7f, 0.3f, 1.0f};
         firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
         firework.startSize = 0.012f;

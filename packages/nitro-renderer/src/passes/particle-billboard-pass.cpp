@@ -6,9 +6,10 @@ namespace
     {
         glm::mat4 view;
         glm::mat4 proj;
+        glm::vec4 params;
     };
 
-    static_assert(sizeof(CameraUBO) == 128);
+    static_assert(sizeof(CameraUBO) == 144);
 } // namespace
 
 namespace nitro::renderer
@@ -35,11 +36,12 @@ namespace nitro::renderer
 
         CameraUBO uboData{
             .view = ctx.request.camera.view,
-            .proj = ctx.request.camera.proj};
+            .proj = ctx.request.camera.proj,
+            .params = {ctx.request.camera.nearPlane, ctx.request.camera.farPlane, 0.0f, 0.0f}};
 
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::UniformBuffer,
-             .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Both,
              .binding = 0},
             {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
              .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
@@ -50,6 +52,9 @@ namespace nitro::renderer
             {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
              .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
              .binding = 3},
+            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             .binding = 4},
 
         };
 
@@ -74,7 +79,7 @@ namespace nitro::renderer
         pipelineDesc.hasPushConstant = false;
 
         auto pipeline = ctx.pipelines.get(pipelineDesc);
-
+        auto sampler = ctx.samplers.nearestClamp;
         ctx.builder.addRenderPass("Particle Billboard", [=](const frame::PassContext &p)
                                   {
                                       auto *ubo = p.resources.get(uboHandle);
@@ -84,7 +89,13 @@ namespace nitro::renderer
                                       descriptorSet->writeBuffer(p.resources.get(aliveListHandle), 1);
                                       descriptorSet->writeBuffer(p.resources.get(emitterHandle), 2);
                                       descriptorSet->writeBuffer(p.resources.get(particleHandle), 3);
+auto* depthTex = p.resources.get(input.depth);
 
+rhi::TextureBinding binding;
+binding.texture = depthTex;
+binding.sampler = sampler;
+
+descriptorSet->writeTexture(binding,4,rhi::ImageLayout::DepthReadOnly);
                                       descriptorSet->commit();
 
                                       rhi::RenderingDesc renderPassDesc{};
@@ -93,7 +104,7 @@ namespace nitro::renderer
                                             .load = rhi::LoadOp::Load,
                                             .store = rhi::StoreOp::Store}}};
 
-                                      renderPassDesc.depth.texture = p.resources.get(input.depth);
+                                      renderPassDesc.depth.texture = depthTex;
                                       renderPassDesc.depth.readOnly = true;
                                       renderPassDesc.depth.depthLoad = rhi::LoadOp::Load;
                                       renderPassDesc.depth.depthStore = rhi::StoreOp::None;

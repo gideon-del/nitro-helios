@@ -33,6 +33,7 @@ namespace nitro::renderer
 
         float intensity = 4.0f;
         float stretchFactor = 0.02f;
+        float softDistance = 0.0f;
     };
 
 } // namespace nitro::renderer

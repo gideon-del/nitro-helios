@@ -5,10 +5,12 @@
 layout(location = 0) out vec2 fragUV;
 layout(location = 1) out vec4 fragColor;
 layout(location = 2) flat out uint fragMode;
+layout(location = 3) flat out float fragSoftDistance;
 
 layout(set=0, binding=0) uniform Camera {
  mat4 view;
  mat4 proj;
+ vec4 params;
 } cam;
 
 layout(set =0, binding=1,std430)readonly buffer AliveListBuffer {
@@ -70,5 +72,5 @@ fragUV = (corner * 0.5 + 0.5);
 fragColor = color;
 
 fragMode = emitter.renderMode;
-
+fragSoftDistance = emitter.softDistance;
 }

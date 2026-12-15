@@ -11,6 +11,19 @@ namespace nitro::studio
 {
 
     static constexpr bool kOcclusionTestScene = false;
+    static constexpr glm::vec3 kLanterns[] = {
+        {12.319f, 7.069f, 13.729f},
+        {-2.831f, 7.132f, 16.071f},
+        {-3.433f, 7.232f, 7.273f},
+        {-15.420f, 6.882f, 3.364f},
+        {-7.011f, 7.282f, -6.661f},
+        {5.896f, 7.232f, -33.801f},
+        {34.584f, 7.227f, 30.144f},
+        {56.134f, 7.180f, 29.362f},
+        {78.798f, 7.030f, 54.976f},
+        {62.191f, 7.011f, 54.294f},
+    };
+    static const auto kEmitterPresets = emitterPresets();
     static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
@@ -73,6 +86,16 @@ namespace nitro::studio
         {
             entity->transformation.setTranslation(position);
             scene.updateEntity(entityHandle);
+        }
+    }
+
+    static void addLanternLight(renderer::Scene &scene, renderer::EntityStore &store, glm::vec3 position)
+    {
+        auto handle = scene.addPointLightEntity(18.0f, 300.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+        if (auto *e = store.get(handle))
+        {
+            e->transformation.setTranslation(position);
+            scene.updateEntity(handle);
         }
     }
 
@@ -149,44 +172,92 @@ namespace nitro::studio
             m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
             m_lanternMesh = m_meshManager->addMesh(sphere);
 
-            // constexpr float kLanternY = 0.45f;
-            // constexpr float kLeftZ = 0.35f;
-            // constexpr float kStartX = -8.38f;
-            // constexpr float kSpacing = 3.0f;
+            renderer::ParticleEmitter embers{};
+            embers.spawnRate = 25;
+            embers.initialSpeed = 0.2f;
+            embers.spreadDegrees = 20;
+            embers.spawnAreaExtent = {0.1f, 0, 0.1f};
+            embers.minLifetime = 2;
+            embers.maxLifetime = 4;
+            embers.gravity = {0, 0.3f, 0};
+            embers.velocityRetention = 0.6f;
+            embers.swayAmplitude = 0.05f;
+            embers.swayFrequency = 0.8f;
+            embers.intensity = 10.0f;
+            embers.startColor = {1.0f, 0.4f, 0.067f, 1.0f};
+            embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
+            embers.startSize = 0.015f;
+            embers.endSize = 0.02f;
+            for (int i = 0; i < 10; i++)
+            {
+                addLanternLight(m_scene, *m_entityStore.get(), kLanterns[i]);
 
-            // const float endX = m_sponzaAABB.max.x - 1.0f; // stop just short of the far wall
-            // for (float x = kStartX; x <= endX; x += kSpacing)
-            //     addLantern(m_scene, *m_entityStore, {x, kLanternY, kLeftZ}, m_lanternMesh, m_lanternMaterial);
+                if (i > 6)
+                {
+                    embers.position = kLanterns[i] + glm::vec3(0, 0.3f, 0);
+                    addEmitter(embers, "Embers");
+                }
+            }
 
-            // constexpr float kRightZ = -1.54f;
-            // for (float x = kStartX + kSpacing * 0.5f; x <= endX; x += kSpacing)
-            //     addLantern(m_scene, *m_entityStore, {x, kLanternY, kRightZ}, m_lanternMesh, m_lanternMaterial);
-            // const glm::vec3 ext = m_sponzaAABB.max - m_sponzaAABB.min;
-            // const bool longX = ext.x > ext.z;
-            // for (int side : {-1, 1})
-            //     for (int i = 0; i < 6; ++i)
-            //     {
-            //         float t = glm::mix(0.15f, 0.85f, i / 5.0f);
-            //         float s = 0.5f + side * 0.32f;
-            //         glm::vec3 p = m_sponzaAABB.min + (longX
-            //                                               ? glm::vec3(t * ext.x, 0.0f, s * ext.z)
-            //                                               : glm::vec3(s * ext.x, 0.0f, t * ext.z));
-            //         p.y = m_sponzaAABB.min.y + 0.15f * ext.y; // a bit above the floor
-            //         addLantern(m_scene, *m_entityStore, p, sphereMesh, sphereGPUMaterial);
-            //     }
-            // geometry::MeshTransformation transform;
-            // auto center = m_sponzaAABB.center();
-            // transform.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 4.0f, center.z));
+            renderer::ParticleEmitter fireflies{};
+            fireflies.spawnAreaExtent = {5.65, 0.5, 5.65};
+            fireflies.spawnRate = 10;
+            fireflies.initialSpeed = 0.1f;
+            fireflies.spreadDegrees = 180;
+            fireflies.minLifetime = 4;
+            fireflies.maxLifetime = 6;
+            fireflies.gravity = {0, 0, 0};
+            fireflies.velocityRetention = 0.3f;
+            fireflies.swayAmplitude = 0.3f;
+            fireflies.swayFrequency = 0.3f;
+            fireflies.intensity = 5.0f;
+            fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
+            fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
+            fireflies.startSize = fireflies.endSize = 0.02f;
 
-            // m_scene.addMeshEntity(cubeMesh, m_materialManager->addMaterial(cubeAssetMaterial), transform, "Cube Mesh");
+            fireflies.position = {71.784f, 2.0f, 39.615f};
 
-            // auto entityHandle = m_scene.addPointLightEntity(70.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+            addEmitter(fireflies, "FireFlies");
 
-            // if (auto *entity = m_entityStore->get(entityHandle))
-            // {
-            //     entity->transformation.setTranslation(glm::vec3(center.x, m_sponzaAABB.min.y + 2.6f, center.z));
-            //     m_scene.updateEntity(entityHandle);
-            // }
+            renderer::ParticleEmitter firework{};
+            firework.type = renderer::EmitterType::Burst;
+            firework.burstCount = 600;
+            firework.direction = {0, 1, 0};
+            firework.spreadDegrees = 180;
+            firework.initialSpeed = 6.0f;
+            firework.speedVariance = 1.0f;
+            firework.minLifetime = 1.5f;
+            firework.maxLifetime = 2.5f;
+            firework.gravity = {0, -9.8f, 0};
+            firework.velocityRetention = 0.7f;
+
+            firework.startSize = 0.012f;
+            firework.endSize = 0.004f;
+            firework.renderMode = renderer::ParticleRenderMode::VelocityStretched;
+            firework.stretchFactor = 0.08f;
+            firework.intensity = 3.0f;
+            firework.softDistance = 0.0f;
+
+            firework.position = {71.8f, 25.0f, 39.6f};
+
+            firework.startColor = {1.f, 0.5f, 0.1f, 1.0f};
+            firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
+
+            addEmitter(firework, "Firework");
+
+            firework.position = {68.3f, 27.0f, 42.1f};
+
+            firework.startColor = {1.f, 0.15f, 0.1f, 1.0f};
+            firework.endColor = {0.3f, 0.0f, 0.0f, 0.0f};
+
+            addEmitter(firework, "Firework");
+
+            firework.position = {75.3f, 26.0f, 37.1f};
+
+            firework.startColor = {0.3f, 1.f, 0.2f, 1.0f};
+            firework.endColor = {0.0f, 0.2f, 0.0f, 0.0f};
+
+            addEmitter(firework, "Firework");
         }
 
         m_warm = {
@@ -502,7 +573,7 @@ namespace nitro::studio
             if (ImGui::Button("Remove"))
                 removeEmitter(m_selectedEmitter);
         }
-        static const auto kEmitterPresets = emitterPresets();
+
         if (ImGui::BeginCombo("Preset", "Apply preset..."))
         {
             for (const auto &preset : kEmitterPresets)
@@ -514,6 +585,11 @@ namespace nitro::studio
                 }
             ImGui::EndCombo();
         }
+        if (!m_emitters.empty())
+            if (ImGui::Button("Fire all bursts"))
+                for (auto &e : m_emitters)
+                    if (e.type == renderer::EmitterType::Burst)
+                        e.burstTrigger++;
         if (!m_emitters.empty() && m_selectedEmitter >= 0)
         {
             auto &e = m_emitters[m_selectedEmitter];
@@ -564,6 +640,7 @@ namespace nitro::studio
             ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
             ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
             ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
+            ImGui::DragFloat("Soft distance", &e.softDistance, 0.005f, 0.f, 2.f);
             int renderMode = int(e.renderMode);
             if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
                 e.renderMode = renderer::ParticleRenderMode(renderMode);
@@ -603,7 +680,7 @@ namespace nitro::studio
 
         ImGui::DragFloat("Depth Range", &m_pipelineSettings.depthRange, 0.05f, 10.0f, 1000.0f);
         ImGui::DragInt("Hiz Mip", &m_pipelineSettings.hizMip, 1, 1, 20);
-
+        ImGui::DragFloat("Emission Scale", &m_pipelineSettings.emissiveScale, 0.05f, 0.04f, 20.0f);
         ImGui::SeparatorText("Sun");
         if (ImGui::DragFloat3("Direction", &m_sun.direction.x, 0.01f, -1.0f, 1.0f))
             if (glm::length(m_sun.direction) > 1e-4f)

@@ -15,7 +15,8 @@ namespace nitro::renderer
         uint32_t spawnCount = 0;
         uint32_t renderMode = 0;
         float stretchFactor = 0.02f;
-        float _pads[3];
+        float softDistance = 0.0f;
+        float _pads[2];
     };
 
     static_assert(sizeof(EmitterGPU) == 176);

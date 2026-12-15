@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "tile-light.glsl"
+#include "depth-utils.glsl"
 layout(local_size_x=16, local_size_y=16, local_size_z=1) in;
 
 
@@ -50,9 +51,7 @@ struct TileFrustum {
 };
 
 
-float linearizeDepth(float depthNDC, float near, float far) {
-return (near * far) / (far - depthNDC * (far - near));
-}
+
 
 
 bool lightOverlapTest(PointLight light, float tileNear, float tileFar, mat4 cameraView) {

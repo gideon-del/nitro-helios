@@ -36,6 +36,7 @@ namespace nitro::rhi
         TransferSrc,
         TransferDst,
         Present,
-        General
+        General,
+        DepthReadOnly
     };
 } // namespace nitro::rhi

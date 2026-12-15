@@ -34,7 +34,8 @@ namespace nitro::renderer
             .swayFrequency = e.swayFrequency,
             .spawnCount = 0,
             .renderMode = static_cast<uint32_t>(e.renderMode),
-            .stretchFactor = e.stretchFactor};
+            .stretchFactor = e.stretchFactor,
+            .softDistance = e.softDistance};
     }
 
     void ParticleSystem::update(std::span<const ParticleEmitter> emitters, float dt, bool reset)

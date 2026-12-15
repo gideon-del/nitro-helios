@@ -17,7 +17,8 @@ namespace
         uint32_t hasEnvironment;
         float aoDepthSigma;
         uint32_t numTilesX;
-        float _pads[2];
+        float emissiveScale;
+        float _pads;
     };
     static_assert(sizeof(LightingFrame) == 176);
 
@@ -210,7 +211,8 @@ namespace nitro::renderer
             .envIntensity = ctx.request.sceneData->environment.intensity,
             .hasEnvironment = ctx.request.sceneData->environment.valid() ? 1u : 0u,
             .aoDepthSigma = ctx.request.pipelineSettings.ssao.depthSigma,
-            .numTilesX = tileLight.numTilesX};
+            .numTilesX = tileLight.numTilesX,
+            .emissiveScale = ctx.request.pipelineSettings.emissiveScale};
         auto sampler = ctx.samplers.linearClamp;
         auto shadowSampler = ctx.samplers.shadow;
         auto nearestSampler = ctx.samplers.nearestClamp;

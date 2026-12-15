@@ -30,6 +30,7 @@ layout(set = 0, binding = 0) uniform LightingFrame {
     bool hasEnvironment;
     float aoDepthSigma;  
     uint numTilesX;
+    float emissiveScale;
 } frame;
 
 
@@ -264,7 +265,7 @@ ao *= ssao;
 
 vec3 ambient  = (diffuseIBL + specularIBL) * ao * frame.envIntensity;
 
-vec3 color = direct + ambient + texelFetch(gEmissive, p, 0).rgb;
+vec3 color = direct + ambient + (texelFetch(gEmissive, p, 0).rgb * frame.emissiveScale);
 
 
 
