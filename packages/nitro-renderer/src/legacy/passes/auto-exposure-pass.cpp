@@ -64,7 +64,7 @@ namespace nitro::renderer
                 bufferDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                 bufferDesc.size = 16;
 
-                readbackBuffer.buffer = m_device->createBuffer(bufferDesc);
+                readbackBuffer.buffer = m_device->resolve(m_device->create(bufferDesc));
                 return readbackBuffer;
             });
         m_allocateMips();
@@ -86,7 +86,7 @@ namespace nitro::renderer
         AutoExposureMips firstMip;
         firstMip.width = texWidth;
         firstMip.height = texHeight;
-        firstMip.mip = m_device->createTexture(textureDesc);
+        firstMip.mip = m_device->resolve(m_device->create(textureDesc));
         firstMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
 
         m_autoExposureMips.push_back(firstMip);
@@ -101,7 +101,7 @@ namespace nitro::renderer
             AutoExposureMips autoExposureMip;
             autoExposureMip.width = texWidth;
             autoExposureMip.height = texHeight;
-            autoExposureMip.mip = m_device->createTexture(textureDesc);
+            autoExposureMip.mip = m_device->resolve(m_device->create(textureDesc));
             autoExposureMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
             rhi::TextureBinding textureBinding;
 
@@ -136,7 +136,7 @@ namespace nitro::renderer
 
         for (auto &exposureMip : m_autoExposureMips)
         {
-            m_device->destroyTexture(exposureMip.mip);
+            m_device->destroy(exposureMip.mip->getHandle());
             m_device->destroyDescriptorSet(exposureMip.descriptorSet);
         }
     }
@@ -150,7 +150,7 @@ namespace nitro::renderer
 
         for (auto &readbackBuffer : m_readbackBuffers)
         {
-            m_device->destroyBuffer(readbackBuffer.buffer);
+            m_device->destroy(readbackBuffer.buffer->getHandle());
         }
     };
 

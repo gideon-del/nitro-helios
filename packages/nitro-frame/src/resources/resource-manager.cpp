@@ -744,7 +744,8 @@ namespace nitro::frame
     {
         auto &viewHeaps = m_viewToHeaps[view];
 
-        auto heapHandle = m_device.create(command.requirement.size, command.requirement.memoryTypeBits);
+        rhi::HeapDesc desc{command.requirement.size, command.requirement.memoryTypeBits};
+        auto heapHandle = m_device.create(desc);
 
         viewHeaps[command.id] = {
             .handle = heapHandle,

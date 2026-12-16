@@ -46,7 +46,7 @@ namespace nitro::rhi::vulkan
 
         RHISwapchain *createSwapchain(RHISurface *surface) override;
 
-        RHIDescriptorLayout *createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
+        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
         void destroyDescriptorLayout(RHIDescriptorLayout *layout) override;
 
         RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) override;
@@ -61,15 +61,9 @@ namespace nitro::rhi::vulkan
         RHIBuffer *resolve(const RHIBufferHandle &handle) override;
         void destroy(const RHIBufferHandle &handle) override;
 
-        RHIBuffer *createBuffer(const BufferDesc &desc) override;
-        void destroyBuffer(RHIBuffer *buffer) override;
-
         RHITextureHandle create(const TextureDesc &desc) override;
         RHITexture *resolve(const RHITextureHandle &handle) override;
         void destroy(const RHITextureHandle &handle) override;
-
-        RHITexture *createTexture(const TextureDesc &desc) override;
-        void destroyTexture(RHITexture *texture) override;
 
         RHIPipeline *createPipeline(const PipelineDesc &desc) override;
         void destroyPipeline(RHIPipeline *pipeline) override;
@@ -79,9 +73,9 @@ namespace nitro::rhi::vulkan
         uint32_t getCurrentFrameIndex() const override;
 
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
-        void destroy(RHISamplerHandle &handle) override;
+        void destroy(const RHISamplerHandle &handle) override;
 
-        void *getImGuiTextureRef(RHITexture *texture) override;
+        void *getImGuiTextureRef(const RHITextureHandle handle) override;
         MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) override;
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         const VulkanSampler &get(RHISamplerHandle handle) { return m_samplers.get(handle.id); }
@@ -98,14 +92,10 @@ namespace nitro::rhi::vulkan
         void endCommandBuffer(RHICommandBuffer *cmd) override;
         void waitIdle() override;
 
-        RHIHeapHandle create(size_t sizeBytes, uint32_t memoryTypeBits) override;
+        RHIHeapHandle create(const HeapDesc &desc) override;
         RHIHeap *resolve(const RHIHeapHandle &handle) override;
         void destroy(const RHIHeapHandle &handle) override;
 
-        RHIHeap *createHeap(size_t sizeBytes, uint32_t memoryTypeBits) override;
-        void destroyHeap(RHIHeap *heap) override;
-
-        RHITexture *createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset) override;
         RHITextureHandle createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset) override;
 
         VkFormat getSurfaceFormat() const;
@@ -138,15 +128,6 @@ namespace nitro::rhi::vulkan
         DefaultSamplers m_defaultSamplers;
         std::unordered_map<RHITextureHandle, VkDescriptorSet, RHITextureHandleHash> m_imguiTextureCache;
         bool m_mutableComparisonSamplers = false;
-
-        // ResourcePool<std::unique_ptr<VulkanTexture>, RHITextureTag> m_texturePool;
-        // ResourcePool<std::unique_ptr<VulkanBuffer>, RHIBufferTag> m_bufferPool;
-        // ResourcePool<std::unique_ptr<VulkanHeap>, RHIHeapTag> m_heapPool;
-
-        // DeferredDeletionQueue<std::unique_ptr<VulkanTexture>> m_textureGraveyard;
-        // DeferredDeletionQueue<std::unique_ptr<VulkanBuffer>> m_bufferGraveyard;
-
-        // DeferredDeletionQueue<std::unique_ptr<VulkanHeap>> m_heapGraveyard;
 
         ResourceStore<VulkanTexture, RHITextureTag> m_textures;
         ResourceStore<VulkanBuffer, RHIBufferTag> m_buffers;

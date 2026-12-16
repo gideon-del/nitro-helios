@@ -62,7 +62,7 @@ namespace nitro::renderer
             for (auto &resource : m_sceneInstanceIdBuffers)
             {
                 if (resource.instanceIdBuffer)
-                    m_device->destroyBuffer(resource.instanceIdBuffer);
+                    m_device->destroy(resource.instanceIdBuffer->getHandle());
             }
         }
 

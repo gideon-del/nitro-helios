@@ -27,7 +27,7 @@ namespace nitro::renderer
     {
         for (auto &resource : m_resources)
         {
-            m_device->destroyBuffer(resource.materialBuffer);
+            m_device->destroy(resource.materialBuffer->getHandle());
             m_device->destroyDescriptorSet(resource.textureSet);
         }
         m_device->destroyDescriptorLayout(m_textureLayout);
@@ -130,7 +130,7 @@ namespace nitro::renderer
         if (!resource.materialBuffer || needed > resource.capacity)
         {
             if (resource.materialBuffer)
-                m_device->destroyBuffer(resource.materialBuffer);
+                m_device->destroy(resource.materialBuffer->getHandle());
             if (needed > resource.capacity)
                 resource.capacity = std::max((needed * 2), size_t(1024));
             rhi::BufferDesc desc;
@@ -139,7 +139,7 @@ namespace nitro::renderer
             desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
             desc.usage = rhi::BufferDesc::Usage::Storage;
 
-            resource.materialBuffer = m_device->createBuffer(desc);
+            resource.materialBuffer = m_device->resolve(m_device->create(desc));
         }
         std::vector<GPUMaterialDesc> descriptors;
         descriptors.reserve(m_materials.size());

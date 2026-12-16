@@ -54,11 +54,11 @@ namespace nitro::tests
         ~CountingDevice() override {}
         RHISwapchain *createSwapchain(RHISurface *surface) override { return nullptr; }
 
-        RHIDescriptorLayout *createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override
+        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override
         {
             ++m_layoutCreates;
             auto layout = std::make_unique<FakeDescriptorLayout>();
-            layout->bindings = bindings;
+            layout->bindings = {bindings.begin(), bindings.end()};
             m_layouts.push_back(std::move(layout));
             return m_layouts.back().get();
         }
@@ -123,33 +123,6 @@ namespace nitro::tests
 
             m_buffers.free(handle);
         }
-        RHIBuffer *createBuffer(const BufferDesc &desc) override
-        {
-            return resolve(create(desc));
-        };
-        void destroyBuffer(RHIBuffer *buffer) override
-        {
-            if (!buffer)
-                return;
-            destroy(buffer->getHandle());
-        };
-
-        RHITexture *createTexture(const TextureDesc &desc) override
-        {
-
-            return resolve(create(desc));
-        }
-        void destroyTexture(RHITexture *texture) override
-        {
-            if (!texture)
-            {
-                return;
-            }
-
-            auto handle = texture->getHandle();
-
-            destroy(handle);
-        }
 
         RHIBufferHandle create(const BufferDesc &desc) override
         {
@@ -202,7 +175,7 @@ namespace nitro::tests
         }
         RHISamplerHandle create(const RHISamplerDesc &desc) override { return {}; }
 
-        void destroy(RHISamplerHandle &handle) override {};
+        void destroy(const RHISamplerHandle &handle) override {};
         const DefaultSamplers &defaultSamplers() const override { return m_samplers; }
 
         void destroyTimer(RHITimer *timer) override {}
@@ -212,7 +185,7 @@ namespace nitro::tests
         RHICommandBuffer *beginFrame() override { return nullptr; }
         RHICommandBuffer *createCommandBuffer() override { return nullptr; }
 
-        void *getImGuiTextureRef(RHITexture *texture) override
+        void *getImGuiTextureRef(const RHITextureHandle handle) override
         {
             return nullptr;
         }
@@ -227,7 +200,7 @@ namespace nitro::tests
         void endImGuiFrame() override {};
         void drawImGui(RHICommandBuffer *cmd) override {};
 
-        RHIHeapHandle create(size_t sizeBytes, uint32_t memoryTypeBits) override
+        RHIHeapHandle create(const HeapDesc &desc) override
         {
             ++m_heapCreates;
             ++m_heapLive;
@@ -239,14 +212,6 @@ namespace nitro::tests
         {
             m_heapLive--;
         }
-
-        RHIHeap *createHeap(size_t sizeBytes, uint32_t memoryTypeBits) override { return nullptr; }
-        void destroyHeap(RHIHeap *heap) override
-        {
-            m_heapLive--;
-        }
-
-        RHITexture *createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset) override { return resolve(create(desc)); }
 
         RHITextureHandle createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset) override
         {

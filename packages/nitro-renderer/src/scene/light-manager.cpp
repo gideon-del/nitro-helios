@@ -18,7 +18,7 @@ namespace nitro::renderer
                 desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
                 desc.usage = rhi::BufferDesc::Usage::Storage;
 
-                resource.lightBuffer = m_device->createBuffer(desc);
+                resource.lightBuffer = m_device->resolve(m_device->create(desc));
 
                 return resource;
             });
@@ -30,7 +30,7 @@ namespace nitro::renderer
         for (auto &resource : m_frameResources)
         {
             if (resource.lightBuffer)
-                m_device->destroyBuffer(resource.lightBuffer);
+                m_device->destroy(resource.lightBuffer->getHandle());
         }
     }
 
@@ -59,13 +59,6 @@ namespace nitro::renderer
 
     void LightManager::markPointLightDirty(const PointLightHandle &handle)
     {
-        // auto pointLight = getPointLight(handle);
-        // if (!pointLight)
-        //     return;
-
-        // if (pointLight->dirtyMask == 0)
-        //     m_dirtyPointLights.push_back(handle);
-        // pointLight->dirtyMask = (1 << kMaxFramesInFlight) - 1;
 
         markLightBufferDirty();
     }
@@ -104,7 +97,7 @@ namespace nitro::renderer
 
         if (neededSize > resource.capacity)
         {
-            m_device->destroyBuffer(resource.lightBuffer);
+            m_device->destroy(resource.lightBuffer->getHandle());
             resource.capacity = std::max(neededSize * 2, size_t(1024));
 
             rhi::BufferDesc desc;
@@ -112,7 +105,7 @@ namespace nitro::renderer
             desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
             desc.usage = rhi::BufferDesc::Usage::Storage;
 
-            resource.lightBuffer = m_device->createBuffer(desc);
+            resource.lightBuffer = m_device->resolve(m_device->create(desc));
         };
 
         std::vector<PointLightDesc> lightDescriptors;

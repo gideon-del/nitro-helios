@@ -4,6 +4,7 @@
 #include "nitro-core/types/pool.h"
 #include "nitro-rhi/rhi-deffered-deletion-queue.h"
 #include "nitro-rhi/rhi-constants.h"
+#include "nitro-rhi/resource-store.h"
 namespace nitro::rhi::metal
 {
 
@@ -20,7 +21,7 @@ namespace nitro::rhi::metal
         ~MetalDevice() override;
         RHISwapchain *createSwapchain(RHISurface *surface) override;
 
-        RHIDescriptorLayout *createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
+        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
         void destroyDescriptorLayout(RHIDescriptorLayout *layout) override;
 
         RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) override;
@@ -38,21 +39,15 @@ namespace nitro::rhi::metal
         RHIBuffer *resolve(const RHIBufferHandle &handle) override;
         void destroy(const RHIBufferHandle &handle) override;
 
-        RHIBuffer *createBuffer(const BufferDesc &desc) override;
-        void destroyBuffer(RHIBuffer *buffer) override;
-
         RHITextureHandle create(const TextureDesc &desc) override;
         RHITexture *resolve(const RHITextureHandle &handle) override;
         void destroy(const RHITextureHandle &handle) override;
-
-        RHITexture *createTexture(const TextureDesc &desc) override;
-        void destroyTexture(RHITexture *texture) override;
 
         RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) override;
         void destroyComputePipeline(RHIComputePipeline *pipeline) override;
 
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
-        void destroy(RHISamplerHandle &handle) override;
+        void destroy(const RHISamplerHandle &handle) override;
 
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         RHICommandBuffer *beginFrame() override;
@@ -63,21 +58,17 @@ namespace nitro::rhi::metal
         void drawImGui(RHICommandBuffer *cmd) override;
         RHICommandBuffer *createCommandBuffer() override;
         void endCommandBuffer(RHICommandBuffer *cmd) override;
-        void *getImGuiTextureRef(RHITexture *texture) override;
+        void *getImGuiTextureRef(const RHITextureHandle handle) override;
         void waitIdle() override;
         MTL::Device *device;
         MTL::CommandQueue *commandQueue;
 
         MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) override;
 
-        RHIHeapHandle create(size_t sizeBytes, uint32_t memoryTypeBits) override;
+        RHIHeapHandle create(const HeapDesc &desc) override;
         RHIHeap *resolve(const RHIHeapHandle &handle) override;
         void destroy(const RHIHeapHandle &handle) override;
 
-        RHIHeap *createHeap(size_t sizeBytes, uint32_t memoryTypeBits) override;
-        void destroyHeap(RHIHeap *heap) override;
-
-        RHITexture *createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset) override;
         RHITextureHandle createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset) override;
 
     private:
@@ -111,12 +102,8 @@ namespace nitro::rhi::metal
         MetalCommandBuffer *m_currentCommandBuffer = nullptr;
         DefaultSamplers m_defaultSamplers;
 
-        ResourcePool<std::unique_ptr<MetalTexture>, RHITextureTag> m_texturePool;
-        ResourcePool<std::unique_ptr<MetalBuffer>, RHIBufferTag> m_bufferPool;
-        ResourcePool<std::unique_ptr<MetalHeap>, RHIHeapTag> m_heapPool;
-
-        DeferredDeletionQueue<std::unique_ptr<MetalTexture>> m_textureGraveyard;
-        DeferredDeletionQueue<std::unique_ptr<MetalBuffer>> m_bufferGraveyard;
-        DeferredDeletionQueue<std::unique_ptr<MetalHeap>> m_heapGraveyard;
+        ResourceStore<MetalTexture, RHITextureTag> m_textures;
+        ResourceStore<MetalBuffer, RHIBufferTag> m_buffers;
+        ResourceStore<MetalHeap, RHIHeapTag> m_heaps;
     };
 } // namespace nitro::rhi::metal

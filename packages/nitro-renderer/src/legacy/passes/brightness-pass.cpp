@@ -48,7 +48,7 @@ namespace nitro::renderer
         textureDesc.size = {m_width, m_height};
         textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        m_brightnessTexture = m_device->createTexture(textureDesc);
+        m_brightnessTexture = m_device->resolve(m_device->create(textureDesc));
 
         rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
 
@@ -62,7 +62,7 @@ namespace nitro::renderer
 
     BrightnessPass::~BrightnessPass()
     {
-        m_device->destroyTexture(m_brightnessTexture);
+        m_device->destroy(m_brightnessTexture->getHandle());
         m_device->destroyComputePipeline(m_computePipeline);
         for (auto &resource : m_resources)
         {
@@ -77,7 +77,7 @@ namespace nitro::renderer
         m_width = width;
         m_height = height;
 
-        m_device->destroyTexture(m_brightnessTexture);
+        m_device->destroy(m_brightnessTexture->getHandle());
 
         for (auto &resource : m_resources)
         {
@@ -90,7 +90,7 @@ namespace nitro::renderer
         textureDesc.size = {m_width, m_height};
         textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        m_brightnessTexture = m_device->createTexture(textureDesc);
+        m_brightnessTexture = m_device->resolve(m_device->create(textureDesc));
 
         rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
 

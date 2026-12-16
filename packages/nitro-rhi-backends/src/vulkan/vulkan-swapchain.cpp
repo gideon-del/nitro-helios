@@ -125,7 +125,7 @@ namespace nitro::rhi::vulkan
         depthDesc.format = TextureDesc::ImageFormat::Depth32Float;
         depthDesc.size = {.width = extent.width, .height = extent.height};
         depthDesc.usage = TextureDesc::Usage::DepthStencil;
-        depthTexture = static_cast<VulkanTexture *>(m_device->createTexture(depthDesc));
+        depthTexture = static_cast<VulkanTexture *>(m_device->resolve(m_device->create(depthDesc)));
         framebuffers.resize(images.size());
 
         for (int i = 0; i < backBuffers.size(); i++)
@@ -189,7 +189,7 @@ namespace nitro::rhi::vulkan
 
         if (depthTexture)
         {
-            m_device->destroyTexture(depthTexture);
+            m_device->destroy(depthTexture->getHandle());
             depthTexture = nullptr;
         }
     }

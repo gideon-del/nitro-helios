@@ -355,7 +355,7 @@ namespace nitro::renderer
                 if (!m_allocatedTextures.count(textureIds[0]))
                 {
                     auto textureDesc = makeTextureDesc(tid);
-                    m_allocatedTextures[tid] = device->createTexture(textureDesc);
+                    m_allocatedTextures[tid] = device->resolve(device->create(textureDesc));
                     rhi::TextureBarrier textureBarrier;
                     textureBarrier.texture = m_allocatedTextures[tid];
                     textureBarrier.to = rhi::ResourceState::ShaderRead;
@@ -387,17 +387,17 @@ namespace nitro::renderer
             auto &block = m_memoryBlocks[blockId];
             if (block.heap)
             {
-                device->destroyHeap(block.heap);
+                device->destroy(block.heap->getHandle());
             }
-
-            block.heap = device->createHeap(alignedBlockSize, combinedMemoryTypeBits);
+            rhi::HeapDesc heapDesc{alignedBlockSize, combinedMemoryTypeBits};
+            block.heap = device->resolve(device->create(heapDesc));
 
             for (auto &tid : textureIds)
             {
                 if (!m_allocatedTextures.count(tid))
                 {
                     auto textureDesc = makeTextureDesc(tid, true);
-                    m_allocatedTextures[tid] = device->createTextureFromHeap(block.heap, textureDesc, 0);
+                    m_allocatedTextures[tid] = device->resolve(device->createTextureFromHeap(block.heap->getHandle(), textureDesc, 0));
                     rhi::TextureBarrier textureBarrier;
                     textureBarrier.texture = m_allocatedTextures[tid];
                     textureBarrier.to = rhi::ResourceState::ShaderRead;
@@ -437,10 +437,10 @@ namespace nitro::renderer
 
             if (m_allocatedTextures.count(tid))
             {
-                device->destroyTexture(m_allocatedTextures[tid]);
+                device->destroy(m_allocatedTextures[tid]->getHandle());
             }
 
-            m_allocatedTextures[tid] = device->createTexture(textureDesc);
+            m_allocatedTextures[tid] = device->resolve(device->create(textureDesc));
 
             rhi::TextureBarrier textureBarrier;
             textureBarrier.texture = m_allocatedTextures[tid];
@@ -471,7 +471,7 @@ namespace nitro::renderer
             for (uint32_t i = 0; i < slotCount; i++)
             {
                 if (!allocation.slots[i])
-                    allocation.slots[i] = device->createBuffer(bufferDesc);
+                    allocation.slots[i] = device->resolve(device->create(bufferDesc));
             }
         };
     }
@@ -497,9 +497,9 @@ namespace nitro::renderer
             {
                 if (allocation.slots[i])
                 {
-                    device->destroyBuffer(allocation.slots[i]);
+                    device->destroy(allocation.slots[i]->getHandle());
                 }
-                allocation.slots[i] = device->createBuffer(bufferDesc);
+                allocation.slots[i] = device->resolve(device->create(bufferDesc));
             }
         };
     }
@@ -507,7 +507,7 @@ namespace nitro::renderer
     {
         for (auto [_, texture] : m_allocatedTextures)
         {
-            device->destroyTexture(texture);
+            device->destroy(texture->getHandle());
         }
 
         m_allocatedTextures.clear();
@@ -516,7 +516,7 @@ namespace nitro::renderer
         {
             if (block.heap)
             {
-                device->destroyHeap(block.heap);
+                device->destroy(block.heap->getHandle());
                 block.heap = nullptr;
             }
         }
@@ -531,7 +531,7 @@ namespace nitro::renderer
                 if (buffer)
                 {
 
-                    device->destroyBuffer(buffer);
+                    device->destroy(buffer->getHandle());
                 }
             }
         }

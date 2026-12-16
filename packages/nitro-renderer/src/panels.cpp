@@ -616,7 +616,7 @@ namespace nitro::renderer
 
                 if (tex)
                 {
-                    if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex),
+                    if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex->getHandle()),
                                            ImVec2(64, 64)))
                     {
                         uploadToSlot(texIndex, assetSlot, format);

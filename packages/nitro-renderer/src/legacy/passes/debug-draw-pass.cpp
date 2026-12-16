@@ -55,7 +55,7 @@ namespace nitro::renderer
                                bufferDesc.size = sizeof(DebugVertex) * DebugDrawPass::MAX_LINES * 2;
                                bufferDesc.usage = rhi::BufferDesc::Usage::Storage;
                                bufferDesc.storage = rhi::BufferDesc::StorageMode::Shared;
-                               resource.vertexStorageBuffer = m_device->createBuffer(bufferDesc);
+                               resource.vertexStorageBuffer = m_device->resolve(m_device->create(bufferDesc));
 
                                std::vector<DebugVertex> zeros(DebugDrawPass::MAX_LINES * 2, DebugVertex{});
                                resource.vertexStorageBuffer->upload(zeros.data(), sizeof(DebugVertex) * zeros.size());
@@ -72,7 +72,7 @@ namespace nitro::renderer
     {
         for (auto &resource : m_resources)
         {
-            m_device->destroyBuffer(resource.vertexStorageBuffer);
+            m_device->destroy(resource.vertexStorageBuffer->getHandle());
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
 

@@ -48,7 +48,7 @@ namespace nitro::renderer
         textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
         textureDesc.initialData = raw;
 
-        rhi::RHITexture *texture = device->createTexture(textureDesc);
+        rhi::RHITexture *texture = device->resolve(device->create(textureDesc));
 
         stbi_image_free(raw);
 
@@ -63,7 +63,7 @@ namespace nitro::renderer
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
         cubemapTextureDesc.mipmaps = floor(log2(size)) + 1;
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
@@ -153,7 +153,7 @@ namespace nitro::renderer
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
@@ -248,7 +248,7 @@ namespace nitro::renderer
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
         cubemapTextureDesc.mipmaps = mipmapCount;
 
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
@@ -351,7 +351,7 @@ namespace nitro::renderer
         brdfLutTextureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         brdfLutTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        rhi::RHITexture *brdfLutTexture = device->createTexture(brdfLutTextureDesc);
+        rhi::RHITexture *brdfLutTexture = device->resolve(device->create(brdfLutTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2}};
@@ -433,7 +433,7 @@ namespace nitro::renderer
         textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA32;
         textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
 
-        return device->createTexture(textureDesc);
+        return device->resolve(device->create(textureDesc));
     }
 
 } // namespace nitro::renderer

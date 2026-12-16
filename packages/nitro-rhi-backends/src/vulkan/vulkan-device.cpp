@@ -645,23 +645,9 @@ namespace nitro::rhi::vulkan
         return m_buffers.get(handle);
     }
 
-    RHIBuffer *VulkanDevice::createBuffer(const BufferDesc &desc)
-    {
-        return resolve(create(desc));
-    }
-
     void VulkanDevice::destroy(const RHIBufferHandle &handle)
     {
         m_buffers.retire(handle, m_frameNumber);
-    }
-    void VulkanDevice::destroyBuffer(RHIBuffer *buffer)
-    {
-        if (!buffer)
-        {
-            return;
-        }
-
-        destroy(buffer->getHandle());
     }
 
     RHITextureHandle VulkanDevice::create(const TextureDesc &desc)
@@ -697,22 +683,7 @@ namespace nitro::rhi::vulkan
         m_textures.retire(handle, m_frameNumber);
     }
 
-    RHITexture *VulkanDevice::createTexture(const TextureDesc &desc)
-    {
-
-        return resolve(create(desc));
-    }
-    void VulkanDevice::destroyTexture(RHITexture *texture)
-    {
-        if (!texture)
-        {
-            return;
-        }
-        auto handle = texture->getHandle();
-        destroy(handle);
-    }
-
-    RHIDescriptorLayout *VulkanDevice::createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings, std::source_location loc)
+    RHIDescriptorLayout *VulkanDevice::createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc)
     {
         auto rhiLayout = new VulkanDescriptorLayout(this, bindings);
         m_liveDescriptorLayouts[rhiLayout] = loc;
@@ -922,14 +893,13 @@ namespace nitro::rhi::vulkan
         return handle;
     };
 
-    void VulkanDevice::destroy(RHISamplerHandle &handle)
+    void VulkanDevice::destroy(const RHISamplerHandle &handle)
     {
         if (!handle.isValid())
             return;
         auto &vulkanSampler = m_samplers.get(handle.id);
         vkDestroySampler(device, vulkanSampler.sampler, nullptr);
         m_samplers.free(handle.id);
-        handle.id = 0;
     }
     uint32_t VulkanDevice::getCurrentFrameIndex() const
     {
@@ -958,9 +928,8 @@ namespace nitro::rhi::vulkan
             return;
         ImGui_ImplVulkan_RenderDrawData(draw_data, vulkanCmd->cmd);
     }
-    void *VulkanDevice::getImGuiTextureRef(RHITexture *texture)
+    void *VulkanDevice::getImGuiTextureRef(RHITextureHandle handle)
     {
-        auto handle = texture->getHandle();
         auto vkTex = m_textures.get(handle);
         if (!vkTex)
         {
@@ -995,12 +964,12 @@ namespace nitro::rhi::vulkan
             (uint32_t)requirements.memoryTypeBits};
     };
 
-    RHIHeapHandle VulkanDevice::create(size_t sizeBytes, uint32_t memoryTypeBits)
+    RHIHeapHandle VulkanDevice::create(const HeapDesc &desc)
     {
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = sizeBytes;
-        allocInfo.memoryTypeIndex = findVulkanMemoryType(physicalDevice, memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        allocInfo.allocationSize = desc.sizeBytes;
+        allocInfo.memoryTypeIndex = findVulkanMemoryType(physicalDevice, desc.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         auto handle = m_heaps.add(std::make_unique<VulkanHeap>(this));
         auto heap = m_heaps.get(handle);
@@ -1016,10 +985,6 @@ namespace nitro::rhi::vulkan
         return m_heaps.get(handle);
     }
 
-    RHIHeap *VulkanDevice::createHeap(size_t sizeBytes, uint32_t memoryTypeBits)
-    {
-        return resolve(create(sizeBytes, memoryTypeBits));
-    }
     RHITextureHandle VulkanDevice::createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset)
     {
         auto vkHeap = m_heaps.get(heapHandle);
@@ -1036,26 +1001,10 @@ namespace nitro::rhi::vulkan
         assignHandle(*texture, handle);
         return handle;
     }
-    RHITexture *VulkanDevice::createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset)
-    {
-
-        if (!heap)
-            return nullptr;
-        return resolve(createTextureFromHeap(heap->getHandle(), desc, offset));
-    }
 
     void VulkanDevice::destroy(const RHIHeapHandle &handle)
     {
         m_heaps.retire(handle, m_frameNumber);
-    }
-
-    void VulkanDevice::destroyHeap(RHIHeap *heap)
-    {
-
-        if (!heap)
-            return;
-        auto handle = heap->getHandle();
-        destroy(handle);
     }
 
     void VulkanDevice::collectGarbage()

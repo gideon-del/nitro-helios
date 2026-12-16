@@ -65,9 +65,9 @@ namespace nitro::rhi::vulkan
     }
     VulkanDescriptorLayout::VulkanDescriptorLayout(
         VulkanDevice *device,
-        const std::vector<RHIDescriptorBinding> bindings)
+        std::span<const RHIDescriptorBinding> bindings)
         : m_device(device),
-          m_bindings(bindings)
+          m_bindings(bindings.begin(), bindings.end())
     {
         ++kDescriptorLayoutCount;
         std::vector<VkDescriptorSetLayoutBinding> descriptorBindings(bindings.size());

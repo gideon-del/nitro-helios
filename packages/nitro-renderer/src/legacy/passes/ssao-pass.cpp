@@ -88,7 +88,7 @@ namespace nitro::renderer
         textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        m_ssaoTexture = m_device->createTexture(textureDesc);
+        m_ssaoTexture = m_device->resolve(m_device->create(textureDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -101,7 +101,7 @@ namespace nitro::renderer
                 bufferDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                 bufferDesc.usage = rhi::BufferDesc::Usage::Storage;
 
-                resource.randomSampleBuffer = m_device->createBuffer(bufferDesc);
+                resource.randomSampleBuffer = m_device->resolve(m_device->create(bufferDesc));
 
                 resource.descriptorSet = m_device->createDescriptorSet(m_ssaoDescriptorLayout);
 
@@ -126,7 +126,7 @@ namespace nitro::renderer
         for (auto &resource : m_resources)
         {
             m_device->destroyDescriptorSet(resource.descriptorSet);
-            m_device->destroyBuffer(resource.randomSampleBuffer);
+            m_device->destroy(resource.randomSampleBuffer->getHandle());
         }
 
         m_device->destroyComputePipeline(m_blurComputePipeline);
@@ -135,8 +135,8 @@ namespace nitro::renderer
         m_device->destroyDescriptorLayout(m_blurDescriptorLayout);
         m_device->destroyDescriptorLayout(m_ssaoDescriptorLayout);
 
-        m_device->destroyTexture(m_ssaoTexture);
-        m_device->destroyTexture(m_noiseTexture);
+        m_device->destroy(m_ssaoTexture->getHandle());
+        m_device->destroy(m_noiseTexture->getHandle());
     }
 
     void SSAOPass::bindResources(const RGResources &resources, const SSAOPassTextureIDs &textures)
@@ -174,14 +174,14 @@ namespace nitro::renderer
         m_width = width;
         m_height = height;
 
-        m_device->destroyTexture(m_ssaoTexture);
+        m_device->destroy(m_ssaoTexture->getHandle());
 
         rhi::TextureDesc textureDesc;
         textureDesc.size = {m_width, m_height};
         textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        m_ssaoTexture = m_device->createTexture(textureDesc);
+        m_ssaoTexture = m_device->resolve(m_device->create(textureDesc));
 
         // rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
         // rhi::TextureBarrier textureBarrier;

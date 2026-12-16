@@ -56,19 +56,19 @@ namespace nitro::renderer
         {
             if (resource.instanceBuffer)
             {
-                m_device->destroyBuffer(resource.instanceBuffer);
+                m_device->destroy(resource.instanceBuffer->getHandle());
             }
             if (resource.descriptorBuffer)
             {
-                m_device->destroyBuffer(resource.descriptorBuffer);
+                m_device->destroy(resource.descriptorBuffer->getHandle());
             }
             if (resource.vertexBuffer)
             {
-                m_device->destroyBuffer(resource.vertexBuffer);
+                m_device->destroy(resource.vertexBuffer->getHandle());
             }
             if (resource.indexBuffer)
             {
-                m_device->destroyBuffer(resource.indexBuffer);
+                m_device->destroy(resource.indexBuffer->getHandle());
             }
         }
     }
@@ -169,13 +169,13 @@ namespace nitro::renderer
         }
 
         if (resource.vertexBuffer)
-            m_device->destroyBuffer(resource.vertexBuffer);
+            m_device->destroy(resource.vertexBuffer->getHandle());
         rhi::BufferDesc desc;
         desc.initialData = vertices.data();
         desc.size = sizeof(geometry::Vertex) * cursor;
         desc.storage = rhi::BufferDesc::StorageMode::GPU;
         desc.usage = rhi::BufferDesc::Usage::Vertex;
-        resource.vertexBuffer = m_device->createBuffer(desc);
+        resource.vertexBuffer = m_device->resolve(m_device->create(desc));
     }
 
     void MeshManager::buildMegaIndexBuffer(uint32_t frameIdx)
@@ -184,7 +184,7 @@ namespace nitro::renderer
         if (m_gpuMeshes.size() == 0)
             return;
         if (resource.indexBuffer)
-            m_device->destroyBuffer(resource.indexBuffer);
+            m_device->destroy(resource.indexBuffer->getHandle());
 
         uint32_t cursor = 0;
 
@@ -213,7 +213,7 @@ namespace nitro::renderer
         indexDesc.storage = rhi::BufferDesc::StorageMode::GPU;
         indexDesc.usage = rhi::BufferDesc::Usage::Index;
 
-        resource.indexBuffer = m_device->createBuffer(indexDesc);
+        resource.indexBuffer = m_device->resolve(m_device->create(indexDesc));
     }
 
     void MeshManager::buildMegaBuffers()
@@ -340,7 +340,7 @@ namespace nitro::renderer
         {
             m_device->waitIdle();
             if (resource.instanceBuffer)
-                m_device->destroyBuffer(resource.instanceBuffer);
+                m_device->destroy(resource.instanceBuffer->getHandle());
 
             if (needed > resource.instanceCapacity)
                 resource.instanceCapacity = std::max(needed * 2, size_t(1024));
@@ -349,7 +349,7 @@ namespace nitro::renderer
             desc.size = sizeof(MeshInstanceDesc) * resource.instanceCapacity;
             desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
             desc.usage = rhi::BufferDesc::Usage::Storage;
-            resource.instanceBuffer = m_device->createBuffer(desc);
+            resource.instanceBuffer = m_device->resolve(m_device->create(desc));
         }
 
         std::vector<MeshInstanceDesc> descs(resource.instanceCapacity);
@@ -368,7 +368,7 @@ namespace nitro::renderer
         {
             m_device->waitIdle();
             if (resource.descriptorBuffer)
-                m_device->destroyBuffer(resource.descriptorBuffer);
+                m_device->destroy(resource.descriptorBuffer->getHandle());
 
             if (needed > resource.meshCapacity)
                 resource.meshCapacity = std::max(needed * 2, size_t(1024));
@@ -377,7 +377,7 @@ namespace nitro::renderer
             desc.size = sizeof(MeshDescriptor) * resource.meshCapacity;
             desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
             desc.usage = rhi::BufferDesc::Usage::Storage;
-            resource.descriptorBuffer = m_device->createBuffer(desc);
+            resource.descriptorBuffer = m_device->resolve(m_device->create(desc));
         }
 
         std::vector<MeshDescriptor> descriptors;

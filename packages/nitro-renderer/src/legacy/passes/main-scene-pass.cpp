@@ -128,7 +128,7 @@ namespace nitro::renderer
 
         settings.viewportInputState.focused = viewportFocused;
         settings.viewportInputState.hovered = viewportHovered;
-        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(inputTexture), size);
+        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(inputTexture->getHandle()), size);
 
         ImVec2 vpMin = ImGui::GetItemRectMin();
         ImVec2 vpSize = ImGui::GetItemRectSize();

@@ -4,6 +4,13 @@
 namespace nitro::rhi
 {
 
+    struct HeapDesc
+    {
+        size_t sizeBytes = 1;
+        uint32_t memoryTypeBits = 0;
+
+        bool operator==(const HeapDesc &o) const = default;
+    };
     struct RHIHeapTag
     {
     };

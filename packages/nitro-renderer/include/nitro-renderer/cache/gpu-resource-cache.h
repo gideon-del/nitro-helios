@@ -64,7 +64,7 @@ namespace nitro::renderer
             desc.size = {static_cast<uint32_t>(cpuTexture->width), static_cast<uint32_t>(cpuTexture->height)};
             desc.usage = rhi::TextureDesc::Usage::ShaderRead;
 
-            auto gpuTexture = m_device->createTexture(desc);
+            auto gpuTexture = m_device->resolve(m_device->create(desc));
 
             m_textures[key] = gpuTexture;
             std::vector<uint8_t>().swap(cpuTexture->pixels);
@@ -76,7 +76,7 @@ namespace nitro::renderer
             {
                 if (texture)
                 {
-                    m_device->destroyTexture(texture);
+                    m_device->destroy(texture->getHandle());
                 }
             }
 

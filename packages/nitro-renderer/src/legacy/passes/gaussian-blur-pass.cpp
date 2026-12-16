@@ -64,8 +64,8 @@ namespace nitro::renderer
             textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
             GaussianBlurMip downSampleMip;
-            downSampleMip.texture = m_device->createTexture(textureDesc);
-            downSampleMip.horizontalScratch = m_device->createTexture(textureDesc);
+            downSampleMip.texture = m_device->resolve(m_device->create(textureDesc));
+            downSampleMip.horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             downSampleMip.width = textureWidth;
             downSampleMip.height = textureHeight;
             downSampleMip.horizontalDescriptorSet = m_device->createDescriptorSet(m_downSampleDescriptorLayout);
@@ -73,8 +73,8 @@ namespace nitro::renderer
             m_downSampleBlurMips[i] = downSampleMip;
 
             GaussianBlurMip upSampleMip;
-            upSampleMip.texture = m_device->createTexture(textureDesc);
-            upSampleMip.horizontalScratch = m_device->createTexture(textureDesc);
+            upSampleMip.texture = m_device->resolve(m_device->create(textureDesc));
+            upSampleMip.horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             upSampleMip.width = textureWidth;
             upSampleMip.height = textureHeight;
             upSampleMip.horizontalDescriptorSet = m_device->createDescriptorSet(m_upSampleDescriptorLayout);
@@ -140,10 +140,10 @@ namespace nitro::renderer
 
         for (uint32_t i = 0; i < GaussianBlurPass::GAUSSIAN_MIP_COUNT; i++)
         {
-            m_device->destroyTexture(m_downSampleBlurMips[i].texture);
-            m_device->destroyTexture(m_downSampleBlurMips[i].horizontalScratch);
-            m_device->destroyTexture(m_upSampleBlurMips[i].texture);
-            m_device->destroyTexture(m_upSampleBlurMips[i].horizontalScratch);
+            m_device->destroy(m_downSampleBlurMips[i].texture->getHandle());
+            m_device->destroy(m_downSampleBlurMips[i].horizontalScratch->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].texture->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].horizontalScratch->getHandle());
             m_device->destroyDescriptorSet(m_downSampleBlurMips[i].horizontalDescriptorSet);
             m_device->destroyDescriptorSet(m_downSampleBlurMips[i].verticalDescriptorSet);
             m_device->destroyDescriptorSet(m_upSampleBlurMips[i].horizontalDescriptorSet);
@@ -161,10 +161,10 @@ namespace nitro::renderer
 
         for (uint32_t i = 0; i < GaussianBlurPass::GAUSSIAN_MIP_COUNT; i++)
         {
-            m_device->destroyTexture(m_downSampleBlurMips[i].texture);
-            m_device->destroyTexture(m_downSampleBlurMips[i].horizontalScratch);
-            m_device->destroyTexture(m_upSampleBlurMips[i].texture);
-            m_device->destroyTexture(m_upSampleBlurMips[i].horizontalScratch);
+            m_device->destroy(m_downSampleBlurMips[i].texture->getHandle());
+            m_device->destroy(m_downSampleBlurMips[i].horizontalScratch->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].texture->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].horizontalScratch->getHandle());
         }
         for (uint32_t i = 0; i < GaussianBlurPass::GAUSSIAN_MIP_COUNT; i++)
         {
@@ -175,14 +175,14 @@ namespace nitro::renderer
             textureDesc.size = {textureWidth, textureHeight};
             textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-            m_downSampleBlurMips[i].texture = m_device->createTexture(textureDesc);
-            m_downSampleBlurMips[i].horizontalScratch = m_device->createTexture(textureDesc);
+            m_downSampleBlurMips[i].texture = m_device->resolve(m_device->create(textureDesc));
+            m_downSampleBlurMips[i].horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             m_downSampleBlurMips[i].width = textureWidth;
             m_downSampleBlurMips[i].height = textureHeight;
 
             GaussianBlurMip upSampleMip;
-            m_upSampleBlurMips[i].texture = m_device->createTexture(textureDesc);
-            m_upSampleBlurMips[i].horizontalScratch = m_device->createTexture(textureDesc);
+            m_upSampleBlurMips[i].texture = m_device->resolve(m_device->create(textureDesc));
+            m_upSampleBlurMips[i].horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             m_upSampleBlurMips[i].width = textureWidth;
             m_upSampleBlurMips[i].height = textureHeight;
         }

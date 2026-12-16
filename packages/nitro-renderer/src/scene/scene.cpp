@@ -486,7 +486,7 @@ namespace nitro::renderer
         {
             m_device->waitIdle();
             if (resource.instanceIdBuffer)
-                m_device->destroyBuffer(resource.instanceIdBuffer);
+                m_device->destroy(resource.instanceIdBuffer->getHandle());
 
             if (needed > resource.capacity)
             {
@@ -498,7 +498,7 @@ namespace nitro::renderer
             desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
             desc.usage = rhi::BufferDesc::Usage::Storage;
             desc.initialData = nullptr;
-            resource.instanceIdBuffer = m_device->createBuffer(desc);
+            resource.instanceIdBuffer = m_device->resolve(m_device->create(desc));
         }
 
         if (needed > 0)

@@ -50,7 +50,7 @@ namespace nitro::renderer
                                uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                                uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
 
-                               resource.uniformBuffer = m_device->createBuffer(uboDesc);
+                               resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
                                resource.mainDescriptorSet = m_device->createDescriptorSet(m_mainDescriptorLayout);
 
                                resource.mainDescriptorSet->writeBuffer(resource.uniformBuffer, 2);
@@ -74,7 +74,7 @@ namespace nitro::renderer
     {
         for (auto &frameResource : m_resources)
         {
-            m_device->destroyBuffer(frameResource.uniformBuffer);
+            m_device->destroy(frameResource.uniformBuffer->getHandle());
         }
         m_device->destroyPipeline(m_pipeline);
     }

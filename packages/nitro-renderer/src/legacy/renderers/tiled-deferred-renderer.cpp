@@ -147,7 +147,7 @@ namespace nitro::renderer
         m_prefilterMap = generatePrefliteredMap(m_device, m_cubemapTexture, 512, shaderDir, isMetal);
         m_brdfLUT = generateBrdfLUT(m_device, 512, shaderDir, isMetal);
 
-        m_device->destroyTexture(hdrTexture);
+        m_device->destroy(hdrTexture->getHandle());
 
         m_skyboxPass = std::make_shared<SkyboxPass>(m_device, m_swapchain->getWidth(), m_swapchain->getHeight(), shaderDir, isMetal);
         m_depthPrepass = std::make_shared<DepthPrepass>(m_device, m_swapchain->getWidth(), m_swapchain->getHeight(), shaderDir, isMetal);
@@ -220,10 +220,10 @@ namespace nitro::renderer
     {
         m_renderGraph.deleteBuffers(m_device);
         m_renderGraph.deleteTextures(m_device);
-        m_device->destroyTexture(m_cubemapTexture);
-        m_device->destroyTexture(m_irradianceTexture);
-        m_device->destroyTexture(m_prefilterMap);
-        m_device->destroyTexture(m_brdfLUT);
+        m_device->destroy(m_cubemapTexture->getHandle());
+        m_device->destroy(m_irradianceTexture->getHandle());
+        m_device->destroy(m_prefilterMap->getHandle());
+        m_device->destroy(m_brdfLUT->getHandle());
     };
 
     void TiledDeferredRenderer::buildRenderGraph()

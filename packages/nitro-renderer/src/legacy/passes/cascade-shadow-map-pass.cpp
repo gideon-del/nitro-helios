@@ -59,7 +59,7 @@ namespace nitro::renderer
                 uboDesc.size = sizeof(LightView);
                 uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                 uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
-                resource.uniformBuffer = m_device->createBuffer(uboDesc);
+                resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
                 resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
 
                 return resource;
@@ -70,7 +70,7 @@ namespace nitro::renderer
     {
         for (auto &frameResource : m_resources)
         {
-            m_device->destroyBuffer(frameResource.uniformBuffer);
+            m_device->destroy(frameResource.uniformBuffer->getHandle());
             m_device->destroyDescriptorSet(frameResource.descriptorSet);
         }
         m_device->destroyDescriptorLayout(m_descriptorLayout);

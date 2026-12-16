@@ -15,8 +15,8 @@ namespace nitro::renderer
         void draw(rhi::RHICommandBuffer *cmd);
 
     private:
-        rhi::RHIBuffer *m_vertexBuffer;
-        rhi::RHIBuffer *m_indexBuffer;
+        rhi::RHIBufferHandle m_vertexBuffer;
+        rhi::RHIBufferHandle m_indexBuffer;
         uint32_t m_indexCount;
         uint32_t m_vertexCount;
         std::shared_ptr<rhi::RHIDevice> m_device;

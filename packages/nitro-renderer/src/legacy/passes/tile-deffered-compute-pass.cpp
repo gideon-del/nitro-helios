@@ -72,7 +72,7 @@ namespace nitro::renderer
                                uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                                uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
                                uboDesc.size = sizeof(TiledCameraUBO);
-                               resource.cameraUniformBuffer = m_device->createBuffer(uboDesc);
+                               resource.cameraUniformBuffer = m_device->resolve(m_device->create(uboDesc));
 
                                resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
 
@@ -87,7 +87,7 @@ namespace nitro::renderer
         {
 
             m_device->destroyDescriptorSet(resource.descriptorSet);
-            m_device->destroyBuffer(resource.cameraUniformBuffer);
+            m_device->destroy(resource.cameraUniformBuffer->getHandle());
         }
 
         m_device->destroyComputePipeline(m_computePipeline);

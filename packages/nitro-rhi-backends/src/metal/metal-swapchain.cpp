@@ -22,7 +22,7 @@ namespace nitro::rhi::metal
         depthTextureDesc.size = {width, height};
         depthTextureDesc.usage = TextureDesc::Usage::DepthStencil | TextureDesc::Usage::RenderTarget;
         depthTextureDesc.format = TextureDesc::ImageFormat::Depth32Float;
-        depthTexture = reinterpret_cast<MetalTexture *>(m_device->createTexture(depthTextureDesc));
+        depthTexture = reinterpret_cast<MetalTexture *>(m_device->resolve(m_device->create(depthTextureDesc)));
 
         // glfwGetWindowContentScale(
         //     window,
@@ -37,13 +37,13 @@ namespace nitro::rhi::metal
         width = newWidth;
         height = newHeight;
 
-        m_device->destroyTexture(depthTexture);
+        m_device->destroy(depthTexture->getHandle());
 
         TextureDesc depthTextureDesc;
         depthTextureDesc.size = {width, height};
         depthTextureDesc.usage = TextureDesc::Usage::DepthStencil | TextureDesc::Usage::RenderTarget;
         depthTextureDesc.format = TextureDesc::ImageFormat::Depth32Float;
-        depthTexture = static_cast<MetalTexture *>(m_device->createTexture(depthTextureDesc));
+        depthTexture = static_cast<MetalTexture *>(m_device->resolve(m_device->create(depthTextureDesc)));
         layer->setDrawableSize(
             CGSizeMake(width, height));
         notifyResizeCallbacks(width, height);
@@ -54,7 +54,7 @@ namespace nitro::rhi::metal
         if (currentDrawable)
             currentDrawable->release();
         if (depthTexture)
-            m_device->destroyTexture(depthTexture);
+            m_device->destroy(depthTexture->getHandle());
         if (layer)
             layer->release();
     }

@@ -59,14 +59,11 @@ namespace nitro::rhi::metal
     {
         waitIdle();
 
-        m_texturePool.clear();
-        m_textureGraveyard.collectAll();
+        m_textures.clear();
 
-        m_bufferPool.clear();
-        m_bufferGraveyard.collectAll();
+        m_buffers.clear();
 
-        m_heapPool.clear();
-        m_heapGraveyard.collectAll();
+        m_heaps.clear();
 
         ImNodes::DestroyContext();
         ImGui_ImplMetal_Shutdown();
@@ -82,8 +79,8 @@ namespace nitro::rhi::metal
     RHIBufferHandle MetalDevice::create(const BufferDesc &desc)
     {
         assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
-        auto handle = m_bufferPool.emplace(std::make_unique<MetalBuffer>(this, desc));
-        auto buffer = m_bufferPool.get(handle)->get();
+        auto handle = m_buffers.add(std::make_unique<MetalBuffer>(this, desc));
+        auto buffer = m_buffers.get(handle);
 
         assignHandle(*buffer, handle);
 
@@ -91,25 +88,14 @@ namespace nitro::rhi::metal
     }
     RHIBuffer *MetalDevice::resolve(const RHIBufferHandle &handle)
     {
-        auto buffer = m_bufferPool.get(handle);
-
-        if (!buffer)
-        {
-            return nullptr;
-        }
-
-        return buffer->get();
-    }
-    RHIBuffer *MetalDevice::createBuffer(const BufferDesc &desc)
-    {
-        return resolve(create(desc));
+        return m_buffers.get(handle);
     }
 
     RHITextureHandle MetalDevice::create(const TextureDesc &desc)
     {
         assert(desc.size.width > 0 && desc.size.height > 0);
-        auto handle = m_texturePool.emplace(std::make_unique<MetalTexture>(this, desc));
-        auto texture = m_texturePool.get(handle)->get();
+        auto handle = m_textures.add(std::make_unique<MetalTexture>(this, desc));
+        auto texture = m_textures.get(handle);
 
         assignHandle(*texture, handle);
 
@@ -118,20 +104,10 @@ namespace nitro::rhi::metal
 
     RHITexture *MetalDevice::resolve(const RHITextureHandle &handle)
     {
-        auto texture = m_texturePool.get(handle);
-
-        if (!texture)
-        {
-            return nullptr;
-        }
-
-        return texture->get();
+        return m_textures.get(handle);
     }
-    RHITexture *MetalDevice::createTexture(const TextureDesc &desc)
-    {
-        return resolve(create(desc));
-    }
-    RHIDescriptorLayout *MetalDevice::createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings, std::source_location loc)
+
+    RHIDescriptorLayout *MetalDevice::createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc)
     {
         return new MetalDescriptorLayout(this, bindings);
     }
@@ -182,42 +158,14 @@ namespace nitro::rhi::metal
     }
     void MetalDevice::destroy(const RHIBufferHandle &handle)
     {
-        auto buffer = m_bufferPool.get(handle);
-        if (!buffer)
-            return;
-        m_bufferGraveyard.push(std::move(*buffer), retireAt());
-
-        m_bufferPool.free(handle);
-    }
-    void MetalDevice::destroyBuffer(RHIBuffer *buffer)
-    {
-        if (!buffer)
-            return;
-        destroy(buffer->getHandle());
+        m_buffers.retire(handle, retireAt());
     }
 
     void MetalDevice::destroy(const RHITextureHandle &handle)
     {
-        auto texture = m_texturePool.get(handle);
-
-        if (!texture)
-        {
-            return;
-        }
-
-        m_textureGraveyard.push(std::move(*texture), retireAt());
-        m_texturePool.free(handle);
+        m_textures.retire(handle, retireAt());
     }
 
-    void MetalDevice::destroyTexture(RHITexture *texture)
-    {
-        if (!texture)
-        {
-            return;
-        }
-
-        destroy(texture->getHandle());
-    }
     void MetalDevice::destroyPipeline(RHIPipeline *pipeline)
     {
         delete pipeline;
@@ -254,9 +202,9 @@ namespace nitro::rhi::metal
 
         auto completed = getFrameCompleted();
 
-        m_textureGraveyard.collect(completed);
-        m_bufferGraveyard.collect(completed);
-        m_heapGraveyard.collect(completed);
+        m_textures.collect(completed);
+        m_buffers.collect(completed);
+        m_heaps.collect(completed);
     }
     RHICommandBuffer *MetalDevice::createCommandBuffer()
     {
@@ -269,7 +217,7 @@ namespace nitro::rhi::metal
     {
         return RHISamplerHandle{};
     };
-    void MetalDevice::destroy(RHISamplerHandle &handle)
+    void MetalDevice::destroy(const RHISamplerHandle &handle)
     {
     }
     void MetalDevice::endFrame(RHICommandBuffer *cmd)
@@ -324,9 +272,11 @@ namespace nitro::rhi::metal
         ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), metalCmd->commandBuffer, metalCmd->encoder);
     }
 
-    void *MetalDevice::getImGuiTextureRef(RHITexture *texture)
+    void *MetalDevice::getImGuiTextureRef(RHITextureHandle handle)
     {
-        auto *mtlTex = static_cast<MetalTexture *>(texture);
+        auto *mtlTex = m_textures.get(handle);
+
+        assert(mtlTex && "Stale or Invalid Texture Handle");
         return (void *)mtlTex->texture;
     }
 
@@ -345,14 +295,14 @@ namespace nitro::rhi::metal
             alignment, 0};
     }
 
-    RHIHeapHandle MetalDevice::create(size_t sizeBytes, uint32_t memoryTypeBits)
+    RHIHeapHandle MetalDevice::create(const HeapDesc &desc)
     {
         MTL::HeapDescriptor *heapDesc = MTL::HeapDescriptor::alloc()->init();
-        heapDesc->setSize(sizeBytes);
+        heapDesc->setSize(desc.sizeBytes);
         heapDesc->setStorageMode(MTL::StorageModePrivate);
 
-        auto handle = m_heapPool.emplace(std::make_unique<MetalHeap>());
-        auto heap = m_heapPool.get(handle)->get();
+        auto handle = m_heaps.add(std::make_unique<MetalHeap>());
+        auto heap = m_heaps.get(handle);
 
         assignHandle(*heap, handle);
         heap->heap = device->newHeap(heapDesc);
@@ -361,48 +311,23 @@ namespace nitro::rhi::metal
     }
     RHIHeap *MetalDevice::resolve(const RHIHeapHandle &handle)
     {
-        auto heap = m_heapPool.get(handle);
-        if (!heap)
-        {
-            return nullptr;
-        }
-
-        return heap->get();
-    }
-
-    RHIHeap *MetalDevice::createHeap(size_t sizeBytes, uint32_t memoryTypeBits)
-    {
-        return resolve(create(sizeBytes, memoryTypeBits));
+        return m_heaps.get(handle);
     }
 
     void MetalDevice::destroy(const RHIHeapHandle &handle)
     {
-        auto heapResource = m_heapPool.get(handle);
-
-        if (!heapResource)
-            return;
-        m_heapGraveyard.push(std::move(*heapResource), retireAt());
-        m_heapPool.free(handle);
-    }
-    void MetalDevice::destroyHeap(RHIHeap *heap)
-    {
-        if (!heap)
-            return;
-        auto handle = heap->getHandle();
-        destroy(handle);
+        m_heaps.retire(handle, retireAt());
     }
 
     RHITextureHandle MetalDevice::createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset)
     {
-        auto heap = m_heapPool.get(heapHandle);
-        assert(heap && "Heap not found");
-
-        auto mtlHeap = heap->get();
+        auto mtlHeap = m_heaps.get(heapHandle);
+        assert(mtlHeap && "Heap not found");
 
         MTL::TextureDescriptor *textureDesc = makeMTLTextureDescriptor(desc); // your shared desc-building function
         MTL::Texture *texture = mtlHeap->heap->newTexture(textureDesc, offset);
-        auto handle = m_texturePool.emplace(std::make_unique<MetalTexture>(this, texture, desc));
-        auto mtlTexture = m_texturePool.get(handle)->get();
+        auto handle = m_textures.add(std::make_unique<MetalTexture>(this, texture, desc));
+        auto mtlTexture = m_textures.get(handle);
 
         assignHandle(*mtlTexture, handle);
         textureDesc->release();
@@ -410,12 +335,4 @@ namespace nitro::rhi::metal
         return handle;
     }
 
-    RHITexture *MetalDevice::createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset)
-    {
-        if (!heap)
-        {
-            return nullptr;
-        }
-        return resolve(createTextureFromHeap(heap->getHandle(), desc, offset));
-    }
 } // namespace nitro::rhi::metal

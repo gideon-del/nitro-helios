@@ -529,7 +529,7 @@ namespace nitro::studio
 
         ImVec2 size = ImGui::GetContentRegionAvail();
 
-        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(m_device->resolve(renderResult.output)), size);
+        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
         m_viewportHovered = ImGui::IsItemHovered();
         m_viewportFocused = ImGui::IsWindowFocused();
 

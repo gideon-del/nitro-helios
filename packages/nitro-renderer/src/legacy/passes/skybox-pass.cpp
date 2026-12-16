@@ -46,7 +46,7 @@ namespace nitro::renderer
         textureDesc.size = {m_width, m_height};
         textureDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
 
-        m_skyboxTexture = m_device->createTexture(textureDesc);
+        m_skyboxTexture = m_device->resolve(m_device->create(textureDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -59,7 +59,7 @@ namespace nitro::renderer
                 uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
                 uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
 
-                resource.uniformBuffer = m_device->createBuffer(uboDesc);
+                resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
 
                 resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
 
@@ -101,14 +101,14 @@ namespace nitro::renderer
     {
         for (auto &resource : m_resources)
         {
-            m_device->destroyBuffer(resource.uniformBuffer);
+            m_device->destroy(resource.uniformBuffer->getHandle());
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
 
         m_device->destroyRenderPass(m_renderPass);
         m_device->destroyPipeline(m_pipeline);
         m_device->destroyDescriptorLayout(m_descriptorLayout);
-        m_device->destroyTexture(m_skyboxTexture);
+        m_device->destroy(m_skyboxTexture->getHandle());
     }
 
     void SkyboxPass::resize(uint32_t width, uint32_t height)
