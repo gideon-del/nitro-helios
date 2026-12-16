@@ -12,6 +12,7 @@
 #include "vulkan-sampler.h"
 #include "vulkan-sampler-cache.h"
 #include <source_location>
+#include "nitro-rhi/resource-store.h"
 
 struct VmaAllocator_T;
 typedef VmaAllocator_T *VmaAllocator;
@@ -138,13 +139,18 @@ namespace nitro::rhi::vulkan
         std::unordered_map<RHITextureHandle, VkDescriptorSet, RHITextureHandleHash> m_imguiTextureCache;
         bool m_mutableComparisonSamplers = false;
 
-        ResourcePool<std::unique_ptr<VulkanTexture>, RHITextureTag> m_texturePool;
-        ResourcePool<std::unique_ptr<VulkanBuffer>, RHIBufferTag> m_bufferPool;
-        ResourcePool<std::unique_ptr<VulkanHeap>, RHIHeapTag> m_heapPool;
+        // ResourcePool<std::unique_ptr<VulkanTexture>, RHITextureTag> m_texturePool;
+        // ResourcePool<std::unique_ptr<VulkanBuffer>, RHIBufferTag> m_bufferPool;
+        // ResourcePool<std::unique_ptr<VulkanHeap>, RHIHeapTag> m_heapPool;
 
-        DeferredDeletionQueue<std::unique_ptr<VulkanTexture>> m_textureGraveyard;
-        DeferredDeletionQueue<std::unique_ptr<VulkanBuffer>> m_bufferGraveyard;
-        DeferredDeletionQueue<std::unique_ptr<VulkanHeap>> m_heapGraveyard;
+        // DeferredDeletionQueue<std::unique_ptr<VulkanTexture>> m_textureGraveyard;
+        // DeferredDeletionQueue<std::unique_ptr<VulkanBuffer>> m_bufferGraveyard;
+
+        // DeferredDeletionQueue<std::unique_ptr<VulkanHeap>> m_heapGraveyard;
+
+        ResourceStore<VulkanTexture, RHITextureTag> m_textures;
+        ResourceStore<VulkanBuffer, RHIBufferTag> m_buffers;
+        ResourceStore<VulkanHeap, RHIHeapTag> m_heaps;
 
         std::unordered_map<RHIDescriptorSet *, std::source_location> m_liveSets;
         std::unordered_map<RHIDescriptorLayout *, std::source_location> m_liveDescriptorLayouts;

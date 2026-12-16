@@ -145,14 +145,18 @@ namespace nitro
         size_t size() const { return m_slots.size() - m_free.size(); }
         void clear()
         {
-            for (auto &s : m_slots)
+            m_free.clear();
+            for (uint32_t i = 0; i < m_slots.size(); ++i)
+            {
+                auto &s = m_slots[i];
                 if (s.alive)
                 {
                     std::launder(reinterpret_cast<T *>(&s.storage))->~T();
                     s.alive = false;
                 }
-            m_slots.clear();
-            m_free.clear();
+                ++s.generation;
+                m_free.push_back(i);
+            }
         }
 
     private:

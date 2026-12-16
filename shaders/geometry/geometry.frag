@@ -1,39 +1,10 @@
 #version 450
 #extension GL_EXT_nonuniform_qualifier : require
-#define INVALID_TEXTURE_INDEX 0xFFFFFFFFu
-#define INVALID_MATERIAL_INDEX 0xFFFFFFFFu
+#extension GL_GOOGLE_include_directive : require
+#include "scene-types.glsl"
 
 
-   struct MeshInstance
-    {
-        uint meshId;
-        uint materialId;
-        mat4 modelTransform;
-        mat4 normalTransform;           
-    };
-  struct MaterialTextures
-    {
-        uint albedo ;
-        uint normalMap ;
-        uint metallicRoughness ;
-        uint occlusionMap ;
-        uint emissive ;
-      
-    };
 
-    struct MaterialParameters
-    {
-
-        vec4 albedo;
-        float metallic;
-        float roughness;
-    };
-
-  struct Material
-    {
-        MaterialTextures textures;
-        MaterialParameters parameters;
-    };
 
 
 

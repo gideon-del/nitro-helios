@@ -171,6 +171,7 @@ namespace nitro::renderer
         int currentMode =
             static_cast<int>(settings.mode);
 
+        ImGui::PushID("Tonemap");
         if (ImGui::CollapsingHeader("Tonemap"))
         {
             ImGui::Checkbox("Auto Exposure", &settings.autoExposure);
@@ -189,10 +190,14 @@ namespace nitro::renderer
                 settings.mode = static_cast<ToneMapMode>(currentMode);
             }
         }
+
+        ImGui::PopID();
     }
 
     void BloomPanel::draw(BloomSettings &settings)
     {
+
+        ImGui::PushID("Bloom");
 
         if (ImGui::CollapsingHeader("Bloom"))
         {
@@ -208,10 +213,13 @@ namespace nitro::renderer
                 0.0f,
                 30.0f);
         }
+
+        ImGui::PopID();
     }
     void ColorGradingPanel::draw(ColorGradingSettings &settings)
     {
 
+        ImGui::PushID("Color Grading");
         if (ImGui::CollapsingHeader("Color Grading"))
         {
             ImGui::Checkbox("Enable", &settings.enable);
@@ -219,15 +227,19 @@ namespace nitro::renderer
             ImGui::ColorEdit3("Gain", &settings.gain.x);
             ImGui::ColorEdit3("Gamma", &settings.gamma.x);
         }
+
+        ImGui::PopID();
     }
     void SSAOPanel::draw(SSAOSettings &settings)
     {
 
+        ImGui::PushID("SSAO");
         if (ImGui::CollapsingHeader("SSAO"))
         {
             ImGui::SliderFloat("Radius", &settings.radius, 0.0f, 3.0f);
             ImGui::SliderFloat("Depth Sigma", &settings.depthSigma, 0.0f, 2.0f);
         }
+        ImGui::PopID();
     }
 
     void EmitterPanel::draw(ParticleEmitterSystem &system, rhi::RHIBuffer *emitterBuffer)

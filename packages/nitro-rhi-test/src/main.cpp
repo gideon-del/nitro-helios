@@ -156,7 +156,7 @@ int main()
 
     // mainScene.instanceIds.push_back(meshManager->addMeshInstances(wallInstance));
     // pbrScene.objects.push_back(RenderObject(planeRenderer));
-    addRandomSpheres(1, 10, mainScene, sphereMeshId);
+    mainScene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", device);
     // addWallTestCluster(mainScene, sphereMeshId);
     Mesh pointLightSphere = MeshGenerator::createUVSphere(1, 10, 100);
     std::shared_ptr<MeshRenderer> pointLightRenderer = std::make_shared<MeshRenderer>(pointLightSphere, device);

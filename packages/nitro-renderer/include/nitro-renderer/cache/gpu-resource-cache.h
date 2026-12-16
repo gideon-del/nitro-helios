@@ -37,13 +37,7 @@ namespace nitro::renderer
         GPUResourceCache(std::shared_ptr<rhi::RHIDevice> device) : m_device(std::move(device)) {}
         ~GPUResourceCache()
         {
-            for (auto &[key, texture] : m_textures)
-            {
-                if (texture)
-                {
-                    m_device->destroyTexture(texture);
-                }
-            }
+            clear();
         }
         rhi::RHITexture *get(const assets::TextureHandle &handle, assets::AssetManager &manager, rhi::TextureDesc::ImageFormat format)
         {
@@ -63,7 +57,7 @@ namespace nitro::renderer
             {
                 return nullptr;
             }
-
+            assert(!cpuTexture->pixels.empty() && "pixels already released: same texture requested in a second format");
             rhi::TextureDesc desc;
             desc.format = format;
             desc.initialData = cpuTexture->pixels.data();
@@ -73,7 +67,7 @@ namespace nitro::renderer
             auto gpuTexture = m_device->createTexture(desc);
 
             m_textures[key] = gpuTexture;
-
+            std::vector<uint8_t>().swap(cpuTexture->pixels);
             return gpuTexture;
         };
         void clear()
@@ -85,6 +79,8 @@ namespace nitro::renderer
                     m_device->destroyTexture(texture);
                 }
             }
+
+            m_textures.clear();
         }
     };
 } // namespace nitro::renderer

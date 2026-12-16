@@ -21,6 +21,7 @@
 #include <ImGuizmo.h>
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
+#include "nitro-core/timers/scoped-timer.h"
 
 namespace nitro::rhi::vulkan
 {
@@ -499,33 +500,52 @@ namespace nitro::rhi::vulkan
     VulkanDevice::~VulkanDevice()
     {
 
-        vkQueueWaitIdle(graphicsQueue);
-        m_frameDescriptors.reset();
+        {
+            NITRO_SCOPED_TIMER("shutdown: queue wait");
+            vkQueueWaitIdle(graphicsQueue);
+        }
 
-        for (auto &[h, ds] : m_imguiTextureCache)
-            ImGui_ImplVulkan_RemoveTexture(ds);
-        m_imguiTextureCache.clear();
+        {
+            NITRO_SCOPED_TIMER("shutdown: frame descriptors");
 
-        for (auto &[ds, frame] : m_imguiSetGraveyard)
-            ImGui_ImplVulkan_RemoveTexture(ds);
-        m_imguiSetGraveyard.clear();
-        m_texturePool.clear();
-        m_textureGraveyard.collectAll();
+            m_frameDescriptors.reset();
+        }
 
-        m_bufferPool.clear();
-        m_bufferGraveyard.collectAll();
+        {
+            NITRO_SCOPED_TIMER("shutdown: ImGui Texture and Descriptor set");
+            for (auto &[h, ds] : m_imguiTextureCache)
+                ImGui_ImplVulkan_RemoveTexture(ds);
+            m_imguiTextureCache.clear();
 
-        m_heapPool.clear();
-        m_heapGraveyard.collectAll();
+            for (auto &[ds, frame] : m_imguiSetGraveyard)
+                ImGui_ImplVulkan_RemoveTexture(ds);
+            m_imguiSetGraveyard.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: textures");
+            m_textures.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: buffers");
+            m_buffers.clear();
+        }
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: heaps");
+            m_heaps.clear();
+        }
 
         m_frames.clear();
 
-        destroy(m_defaultSamplers.anisotropicRepeat);
-        destroy(m_defaultSamplers.linearClamp);
-        destroy(m_defaultSamplers.linearRepeat);
-        destroy(m_defaultSamplers.nearestClamp);
-        destroy(m_defaultSamplers.nearestRepeat);
-        destroy(m_defaultSamplers.shadow);
+        {
+            NITRO_SCOPED_TIMER("shutdown: samplers");
+            destroy(m_defaultSamplers.anisotropicRepeat);
+            destroy(m_defaultSamplers.linearClamp);
+            destroy(m_defaultSamplers.linearRepeat);
+            destroy(m_defaultSamplers.nearestClamp);
+            destroy(m_defaultSamplers.nearestRepeat);
+            destroy(m_defaultSamplers.shadow);
+        }
 
         for (auto &[set, loc] : m_liveSets)
             std::printf("leaked set from %s:%u\n", loc.file_name(), loc.line());
@@ -533,24 +553,34 @@ namespace nitro::rhi::vulkan
             std::printf("leaked layout from %s:%u\n", loc.file_name(), loc.line());
         vkQueueWaitIdle(presentQueue);
         vkDestroyCommandPool(device, commandPool, nullptr);
-
-        ImNodes::DestroyContext();
-        ImGui_ImplVulkan_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
-
-        vmaDestroyAllocator(allocator);
-        vkDestroyRenderPass(device, defaultRenderPass, nullptr);
-        vkDestroyDevice(device, nullptr);
-        delete surface;
-        auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT");
-
-        if (func)
         {
-            func(m_instance, m_messageCallback, nullptr);
+            NITRO_SCOPED_TIMER("shutdown: imgui/imnodes");
+            ImNodes::DestroyContext();
+            ImGui_ImplVulkan_Shutdown();
+            ImGui_ImplGlfw_Shutdown();
+            ImGui::DestroyContext();
         }
 
-        vkDestroyInstance(m_instance, nullptr);
+        {
+
+            NITRO_SCOPED_TIMER("shutdown: vma + device");
+            vmaDestroyAllocator(allocator);
+            vkDestroyRenderPass(device, defaultRenderPass, nullptr);
+            vkDestroyDevice(device, nullptr);
+        }
+        delete surface;
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: instance");
+            auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT");
+
+            if (func)
+            {
+                func(m_instance, m_messageCallback, nullptr);
+            }
+
+            vkDestroyInstance(m_instance, nullptr);
+        }
     }
     VkCommandBuffer VulkanDevice::beginOneTimeCommands()
     {
@@ -603,8 +633,8 @@ namespace nitro::rhi::vulkan
     {
 
         assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
-        auto handle = m_bufferPool.emplace(std::make_unique<VulkanBuffer>(this, desc));
-        auto buffer = m_bufferPool.get(handle)->get();
+        auto handle = m_buffers.add(std::make_unique<VulkanBuffer>(this, desc));
+        auto buffer = m_buffers.get(handle);
         assignHandle(*buffer, handle);
 
         return handle;
@@ -612,13 +642,7 @@ namespace nitro::rhi::vulkan
 
     RHIBuffer *VulkanDevice::resolve(const RHIBufferHandle &handle)
     {
-        auto buffer = m_bufferPool.get(handle);
-        if (!buffer)
-        {
-            return nullptr;
-        }
-
-        return buffer->get();
+        return m_buffers.get(handle);
     }
 
     RHIBuffer *VulkanDevice::createBuffer(const BufferDesc &desc)
@@ -628,14 +652,7 @@ namespace nitro::rhi::vulkan
 
     void VulkanDevice::destroy(const RHIBufferHandle &handle)
     {
-        auto vkBuffer = m_bufferPool.get(handle);
-        if (!vkBuffer)
-        {
-            return;
-        }
-
-        m_bufferGraveyard.push(std::move(*vkBuffer), m_frameNumber);
-        m_bufferPool.free(handle);
+        m_buffers.retire(handle, m_frameNumber);
     }
     void VulkanDevice::destroyBuffer(RHIBuffer *buffer)
     {
@@ -650,8 +667,8 @@ namespace nitro::rhi::vulkan
     RHITextureHandle VulkanDevice::create(const TextureDesc &desc)
     {
         assert(desc.size.width > 0 && desc.size.height > 0);
-        auto handle = m_texturePool.emplace(std::make_unique<VulkanTexture>(this, desc));
-        auto texture = m_texturePool.get(handle)->get();
+        auto handle = m_textures.add(std::make_unique<VulkanTexture>(this, desc));
+        auto texture = m_textures.get(handle);
 
         assignHandle(*texture, handle);
 
@@ -660,19 +677,12 @@ namespace nitro::rhi::vulkan
 
     RHITexture *VulkanDevice::resolve(const RHITextureHandle &handle)
     {
-        auto texture = m_texturePool.get(handle);
-
-        if (!texture)
-        {
-            return nullptr;
-        }
-
-        return texture->get();
+        return m_textures.get(handle);
     }
 
     void VulkanDevice::destroy(const RHITextureHandle &handle)
     {
-        auto vkTex = m_texturePool.get(handle);
+        auto vkTex = m_textures.get(handle);
 
         if (!vkTex)
         {
@@ -684,8 +694,7 @@ namespace nitro::rhi::vulkan
             m_imguiTextureCache.erase(it);
         }
 
-        m_textureGraveyard.push(std::move(*vkTex), m_frameNumber);
-        m_texturePool.free(handle);
+        m_textures.retire(handle, m_frameNumber);
     }
 
     RHITexture *VulkanDevice::createTexture(const TextureDesc &desc)
@@ -952,7 +961,7 @@ namespace nitro::rhi::vulkan
     void *VulkanDevice::getImGuiTextureRef(RHITexture *texture)
     {
         auto handle = texture->getHandle();
-        auto vkTex = m_texturePool.get(handle);
+        auto vkTex = m_textures.get(handle);
         if (!vkTex)
         {
             return nullptr;
@@ -962,7 +971,7 @@ namespace nitro::rhi::vulkan
             return (void *)m_imguiTextureCache[handle];
 
         VkDescriptorSet ds = ImGui_ImplVulkan_AddTexture(
-            vkTex->get()->imageView,
+            vkTex->imageView,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         m_imguiTextureCache[handle] = ds;
         return (void *)ds;
@@ -993,8 +1002,8 @@ namespace nitro::rhi::vulkan
         allocInfo.allocationSize = sizeBytes;
         allocInfo.memoryTypeIndex = findVulkanMemoryType(physicalDevice, memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-        auto handle = m_heapPool.emplace(std::make_unique<VulkanHeap>(this));
-        auto heap = m_heapPool.get(handle)->get();
+        auto handle = m_heaps.add(std::make_unique<VulkanHeap>(this));
+        auto heap = m_heaps.get(handle);
 
         assignHandle(*heap, handle);
         checkVkResult(vkAllocateMemory(device, &allocInfo, nullptr, &heap->memory), "Heap allocation failed");
@@ -1004,14 +1013,7 @@ namespace nitro::rhi::vulkan
 
     RHIHeap *VulkanDevice::resolve(const RHIHeapHandle &handle)
     {
-        auto heap = m_heapPool.get(handle);
-
-        if (!heap)
-        {
-            return nullptr;
-        }
-
-        return heap->get();
+        return m_heaps.get(handle);
     }
 
     RHIHeap *VulkanDevice::createHeap(size_t sizeBytes, uint32_t memoryTypeBits)
@@ -1020,18 +1022,16 @@ namespace nitro::rhi::vulkan
     }
     RHITextureHandle VulkanDevice::createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset)
     {
-        auto heap = m_heapPool.get(heapHandle);
+        auto vkHeap = m_heaps.get(heapHandle);
 
-        assert(heap != nullptr && "Heap not found");
-
-        auto vkHeap = heap->get();
+        assert(vkHeap != nullptr && "Heap not found");
 
         VkImageCreateInfo imageInfo = makeVkImageInfo(desc);
         VkImage image;
         checkVkResult(vkCreateImage(device, &imageInfo, nullptr, &image), "Failed to create aliased image");
         checkVkResult(vkBindImageMemory(device, image, vkHeap->memory, offset), "Failed to bind aliased image");
-        auto handle = m_texturePool.emplace(std::make_unique<VulkanTexture>(this, image, desc));
-        auto texture = m_texturePool.get(handle)->get();
+        auto handle = m_textures.add(std::make_unique<VulkanTexture>(this, image, desc));
+        auto texture = m_textures.get(handle);
 
         assignHandle(*texture, handle);
         return handle;
@@ -1046,13 +1046,7 @@ namespace nitro::rhi::vulkan
 
     void VulkanDevice::destroy(const RHIHeapHandle &handle)
     {
-        auto vkHeap = m_heapPool.get(handle);
-
-        if (!vkHeap)
-            return;
-
-        m_heapGraveyard.push(std::move(*vkHeap), m_frameNumber);
-        m_heapPool.free(handle);
+        m_heaps.retire(handle, m_frameNumber);
     }
 
     void VulkanDevice::destroyHeap(RHIHeap *heap)
@@ -1074,8 +1068,8 @@ namespace nitro::rhi::vulkan
     if (entry.second > completed) return false;
     ImGui_ImplVulkan_RemoveTexture(entry.first);
     return true; });
-        m_textureGraveyard.collect(completed);
-        m_bufferGraveyard.collect(completed);
-        m_heapGraveyard.collect(completed);
+        m_textures.collect(completed);
+        m_buffers.collect(completed);
+        m_heaps.collect(completed);
     }
 }

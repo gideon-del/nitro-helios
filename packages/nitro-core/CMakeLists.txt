@@ -10,3 +10,12 @@ target_compile_features(nitro-core INTERFACE cxx_std_23)
 target_include_directories(
    nitro-core INTERFACE  ${CMAKE_CURRENT_SOURCE_DIR}/includes
 )
+
+
+option(NITRO_ENABLE_TIMERS "Enable NITRO_SCOPED_TIMER output"  ON)
+
+if(NITRO_ENABLE_TIMERS)
+ target_compile_definitions(nitro-core INTERFACE 
+  $<$<CONFIG:Debug,RelWithDebInfo>:NITRO_ENABLE_TIMERS>
+ )
+endif()

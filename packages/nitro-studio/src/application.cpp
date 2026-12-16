@@ -158,6 +158,7 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
             m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
@@ -172,92 +173,92 @@ namespace nitro::studio
             m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
             m_lanternMesh = m_meshManager->addMesh(sphere);
 
-            renderer::ParticleEmitter embers{};
-            embers.spawnRate = 25;
-            embers.initialSpeed = 0.2f;
-            embers.spreadDegrees = 20;
-            embers.spawnAreaExtent = {0.1f, 0, 0.1f};
-            embers.minLifetime = 2;
-            embers.maxLifetime = 4;
-            embers.gravity = {0, 0.3f, 0};
-            embers.velocityRetention = 0.6f;
-            embers.swayAmplitude = 0.05f;
-            embers.swayFrequency = 0.8f;
-            embers.intensity = 10.0f;
-            embers.startColor = {1.0f, 0.4f, 0.067f, 1.0f};
-            embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
-            embers.startSize = 0.015f;
-            embers.endSize = 0.02f;
-            for (int i = 0; i < 10; i++)
-            {
-                addLanternLight(m_scene, *m_entityStore.get(), kLanterns[i]);
+            // renderer::ParticleEmitter embers{};
+            // embers.spawnRate = 25;
+            // embers.initialSpeed = 0.2f;
+            // embers.spreadDegrees = 20;
+            // embers.spawnAreaExtent = {0.1f, 0, 0.1f};
+            // embers.minLifetime = 2;
+            // embers.maxLifetime = 4;
+            // embers.gravity = {0, 0.3f, 0};
+            // embers.velocityRetention = 0.6f;
+            // embers.swayAmplitude = 0.05f;
+            // embers.swayFrequency = 0.8f;
+            // embers.intensity = 10.0f;
+            // embers.startColor = {1.0f, 0.4f, 0.067f, 1.0f};
+            // embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
+            // embers.startSize = 0.015f;
+            // embers.endSize = 0.02f;
+            // for (int i = 0; i < 10; i++)
+            // {
+            //     addLanternLight(m_scene, *m_entityStore.get(), kLanterns[i]);
 
-                if (i > 6)
-                {
-                    embers.position = kLanterns[i] + glm::vec3(0, 0.3f, 0);
-                    addEmitter(embers, "Embers");
-                }
-            }
+            //     if (i > 6)
+            //     {
+            //         embers.position = kLanterns[i] + glm::vec3(0, 0.3f, 0);
+            //         addEmitter(embers, "Embers");
+            //     }
+            // }
 
-            renderer::ParticleEmitter fireflies{};
-            fireflies.spawnAreaExtent = {5.65, 0.5, 5.65};
-            fireflies.spawnRate = 10;
-            fireflies.initialSpeed = 0.1f;
-            fireflies.spreadDegrees = 180;
-            fireflies.minLifetime = 4;
-            fireflies.maxLifetime = 6;
-            fireflies.gravity = {0, 0, 0};
-            fireflies.velocityRetention = 0.3f;
-            fireflies.swayAmplitude = 0.3f;
-            fireflies.swayFrequency = 0.3f;
-            fireflies.intensity = 5.0f;
-            fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
-            fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
-            fireflies.startSize = fireflies.endSize = 0.02f;
+            // renderer::ParticleEmitter fireflies{};
+            // fireflies.spawnAreaExtent = {5.65, 0.5, 5.65};
+            // fireflies.spawnRate = 10;
+            // fireflies.initialSpeed = 0.1f;
+            // fireflies.spreadDegrees = 180;
+            // fireflies.minLifetime = 4;
+            // fireflies.maxLifetime = 6;
+            // fireflies.gravity = {0, 0, 0};
+            // fireflies.velocityRetention = 0.3f;
+            // fireflies.swayAmplitude = 0.3f;
+            // fireflies.swayFrequency = 0.3f;
+            // fireflies.intensity = 5.0f;
+            // fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
+            // fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
+            // fireflies.startSize = fireflies.endSize = 0.02f;
 
-            fireflies.position = {71.784f, 2.0f, 39.615f};
+            // fireflies.position = {71.784f, 2.0f, 39.615f};
 
-            addEmitter(fireflies, "FireFlies");
+            // addEmitter(fireflies, "FireFlies");
 
-            renderer::ParticleEmitter firework{};
-            firework.type = renderer::EmitterType::Burst;
-            firework.burstCount = 600;
-            firework.direction = {0, 1, 0};
-            firework.spreadDegrees = 180;
-            firework.initialSpeed = 6.0f;
-            firework.speedVariance = 1.0f;
-            firework.minLifetime = 1.5f;
-            firework.maxLifetime = 2.5f;
-            firework.gravity = {0, -9.8f, 0};
-            firework.velocityRetention = 0.7f;
+            // renderer::ParticleEmitter firework{};
+            // firework.type = renderer::EmitterType::Burst;
+            // firework.burstCount = 600;
+            // firework.direction = {0, 1, 0};
+            // firework.spreadDegrees = 180;
+            // firework.initialSpeed = 6.0f;
+            // firework.speedVariance = 1.0f;
+            // firework.minLifetime = 1.5f;
+            // firework.maxLifetime = 2.5f;
+            // firework.gravity = {0, -9.8f, 0};
+            // firework.velocityRetention = 0.7f;
 
-            firework.startSize = 0.012f;
-            firework.endSize = 0.004f;
-            firework.renderMode = renderer::ParticleRenderMode::VelocityStretched;
-            firework.stretchFactor = 0.08f;
-            firework.intensity = 3.0f;
-            firework.softDistance = 0.0f;
+            // firework.startSize = 0.012f;
+            // firework.endSize = 0.004f;
+            // firework.renderMode = renderer::ParticleRenderMode::VelocityStretched;
+            // firework.stretchFactor = 0.08f;
+            // firework.intensity = 3.0f;
+            // firework.softDistance = 0.0f;
 
-            firework.position = {71.8f, 25.0f, 39.6f};
+            // firework.position = {71.8f, 25.0f, 39.6f};
 
-            firework.startColor = {1.f, 0.5f, 0.1f, 1.0f};
-            firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
+            // firework.startColor = {1.f, 0.5f, 0.1f, 1.0f};
+            // firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
 
-            addEmitter(firework, "Firework");
+            // addEmitter(firework, "Firework");
 
-            firework.position = {68.3f, 27.0f, 42.1f};
+            // firework.position = {68.3f, 27.0f, 42.1f};
 
-            firework.startColor = {1.f, 0.15f, 0.1f, 1.0f};
-            firework.endColor = {0.3f, 0.0f, 0.0f, 0.0f};
+            // firework.startColor = {1.f, 0.15f, 0.1f, 1.0f};
+            // firework.endColor = {0.3f, 0.0f, 0.0f, 0.0f};
 
-            addEmitter(firework, "Firework");
+            // addEmitter(firework, "Firework");
 
-            firework.position = {75.3f, 26.0f, 37.1f};
+            // firework.position = {75.3f, 26.0f, 37.1f};
 
-            firework.startColor = {0.3f, 1.f, 0.2f, 1.0f};
-            firework.endColor = {0.0f, 0.2f, 0.0f, 0.0f};
+            // firework.startColor = {0.3f, 1.f, 0.2f, 1.0f};
+            // firework.endColor = {0.0f, 0.2f, 0.0f, 0.0f};
 
-            addEmitter(firework, "Firework");
+            // addEmitter(firework, "Firework");
         }
 
         m_warm = {

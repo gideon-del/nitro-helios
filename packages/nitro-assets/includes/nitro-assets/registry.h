@@ -157,6 +157,8 @@ namespace nitro::assets
         void clear()
         {
             m_assets.clear();
+            m_idToHandle.clear();
+            m_pathToHandle.clear();
         }
     };
 
