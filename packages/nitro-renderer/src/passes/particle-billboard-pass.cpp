@@ -73,7 +73,7 @@ namespace nitro::renderer
         pipelineDesc.depthTest = rhi::CompareOp::LessOrEqual;
         pipelineDesc.hasDepth = true;
         pipelineDesc.depthAttachmentFormat = rhi::TextureDesc::ImageFormat::Depth32Float;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shaders.push_back(ctx.shaders.vertex("particles-billboard"));
         pipelineDesc.shaders.push_back(ctx.shaders.fragment("particles-billboard"));
         pipelineDesc.hasPushConstant = false;

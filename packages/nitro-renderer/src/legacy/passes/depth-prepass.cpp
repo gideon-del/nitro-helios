@@ -21,7 +21,7 @@ namespace nitro::renderer
 
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(binding);
+        m_descriptorLayout = m_device->create(binding);
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.depthTest = rhi::CompareOp::Less;
         pipelineDesc.depthWrite = true;
@@ -43,7 +43,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".vert.spv", rhi::ShaderStage::Vertex});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         rhi::RenderPassDesc renderPassDesc;
 
@@ -72,9 +72,9 @@ namespace nitro::renderer
             m_device->destroy(resource.uniformBuffer->getHandle());
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_descriptorLayout);
 
-        m_device->destroyPipeline(m_pipeline);
+        m_device->destroy(m_pipeline->getHandle());
     }
     void DepthPrepass::resize(uint32_t width, uint32_t height)
     {

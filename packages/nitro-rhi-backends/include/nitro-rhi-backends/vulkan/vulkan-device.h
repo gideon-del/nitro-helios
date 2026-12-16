@@ -13,6 +13,8 @@
 #include "vulkan-sampler-cache.h"
 #include <source_location>
 #include "nitro-rhi/resource-store.h"
+#include "nitro-rhi/rhi-pipeline.h"
+#include "nitro-rhi/rhi-compute-pipeline.h"
 
 struct VmaAllocator_T;
 typedef VmaAllocator_T *VmaAllocator;
@@ -37,6 +39,9 @@ namespace nitro::rhi::vulkan
     class VulkanBuffer;
     class VulkanHeap;
     class VulkanFrameDescriptorAllocator;
+    class VulkanDescriptorLayout;
+    class VulkanPipeline;
+    class VulkanComputePipeline;
     class VulkanDevice : public RHIDevice
     {
 
@@ -46,10 +51,11 @@ namespace nitro::rhi::vulkan
 
         RHISwapchain *createSwapchain(RHISurface *surface) override;
 
-        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
-        void destroyDescriptorLayout(RHIDescriptorLayout *layout) override;
+        RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
+        RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
+        void destroy(const RHIDescriptorLayoutHandle &handle) override;
 
-        RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) override;
+        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override;
         void destroyDescriptorSet(RHIDescriptorSet *set) override;
 
         RHITimer *createTimer() override;
@@ -65,11 +71,14 @@ namespace nitro::rhi::vulkan
         RHITexture *resolve(const RHITextureHandle &handle) override;
         void destroy(const RHITextureHandle &handle) override;
 
-        RHIPipeline *createPipeline(const PipelineDesc &desc) override;
-        void destroyPipeline(RHIPipeline *pipeline) override;
+        PipelineHandle create(const PipelineDesc &desc) override;
+        RHIPipeline *resolve(const PipelineHandle &handle) override;
+        void destroy(const PipelineHandle &handle) override;
 
-        RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) override;
-        void destroyComputePipeline(RHIComputePipeline *pipeline) override;
+        ComputePipelineHandle create(const ComputePipelineDesc &desc) override;
+        RHIComputePipeline *resolve(const ComputePipelineHandle &handle) override;
+        void destroy(const ComputePipelineHandle &handle) override;
+
         uint32_t getCurrentFrameIndex() const override;
 
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
@@ -132,9 +141,11 @@ namespace nitro::rhi::vulkan
         ResourceStore<VulkanTexture, RHITextureTag> m_textures;
         ResourceStore<VulkanBuffer, RHIBufferTag> m_buffers;
         ResourceStore<VulkanHeap, RHIHeapTag> m_heaps;
+        ResourceStore<VulkanDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
+        ResourceStore<VulkanPipeline, PipelineTag> m_pipelines;
+        ResourceStore<VulkanComputePipeline, ComputePipelineTag> m_computePipelines;
 
         std::unordered_map<RHIDescriptorSet *, std::source_location> m_liveSets;
-        std::unordered_map<RHIDescriptorLayout *, std::source_location> m_liveDescriptorLayouts;
 
         std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
         std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;

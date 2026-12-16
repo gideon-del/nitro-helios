@@ -42,9 +42,11 @@ namespace nitro::rhi
 
         virtual RHISwapchain *createSwapchain(RHISurface *surface) = 0;
 
-        virtual RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) = 0;
-        virtual void destroyDescriptorLayout(RHIDescriptorLayout *layout) = 0;
-        virtual RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) = 0;
+        virtual RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) = 0;
+        virtual RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) = 0;
+        virtual void destroy(const RHIDescriptorLayoutHandle &handle) = 0;
+
+        virtual RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) = 0;
         virtual void destroyDescriptorSet(RHIDescriptorSet *set) = 0;
 
         virtual RHITimer *createTimer() = 0;
@@ -61,11 +63,14 @@ namespace nitro::rhi
         virtual RHITexture *resolve(const RHITextureHandle &handle) = 0;
         virtual void destroy(const RHITextureHandle &handle) = 0;
 
-        virtual RHIPipeline *createPipeline(const PipelineDesc &desc) = 0;
-        virtual void destroyPipeline(RHIPipeline *pipeline) = 0;
+        virtual PipelineHandle create(const PipelineDesc &desc) = 0;
+        virtual RHIPipeline *resolve(const PipelineHandle &handle) = 0;
+        virtual void destroy(const PipelineHandle &handle) = 0;
 
-        virtual RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) = 0;
-        virtual void destroyComputePipeline(RHIComputePipeline *pipeline) = 0;
+        virtual ComputePipelineHandle create(const ComputePipelineDesc &desc) = 0;
+        virtual RHIComputePipeline *resolve(const ComputePipelineHandle &handle) = 0;
+        virtual void destroy(const ComputePipelineHandle &handle) = 0;
+
         virtual MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) = 0;
         virtual RHISamplerHandle create(const RHISamplerDesc &desc) = 0;
 
@@ -92,5 +97,8 @@ namespace nitro::rhi
         static void assignHandle(RHITexture &tex, RHITextureHandle h) { tex.m_handle = h; }
         static void assignHandle(RHIHeap &heap, RHIHeapHandle h) { heap.m_handle = h; }
         static void assignHandle(RHIBuffer &buffer, RHIBufferHandle handle) { buffer.m_handle = handle; }
+        static void assignHandle(RHIDescriptorLayout &layout, RHIDescriptorLayoutHandle handle) { layout.m_handle = handle; }
+        static void assignHandle(RHIPipeline &pipline, PipelineHandle handle) { pipline.m_handle = handle; }
+        static void assignHandle(RHIComputePipeline &pipline, ComputePipelineHandle handle) { pipline.m_handle = handle; }
     };
 }

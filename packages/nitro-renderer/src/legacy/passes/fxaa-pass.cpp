@@ -22,7 +22,7 @@ namespace nitro::renderer
              3},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(binding);
+        m_descriptorLayout = m_device->create(binding);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.layouts = {m_descriptorLayout};
@@ -41,7 +41,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_resources.create(rhi::kMaxFramesInFlight,
                            [&](uint32_t frameIdx)
@@ -58,8 +58,8 @@ namespace nitro::renderer
         {
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_computePipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     }
 
     void FXAAPass::resize(uint32_t width, uint32_t height)

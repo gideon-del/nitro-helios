@@ -101,7 +101,7 @@ namespace nitro::renderer
 
         rhi::ComputePipelineDesc pipelineDesc{};
         pipelineDesc.hasPushConstant = false;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("tile-light-cull");
         pipelineDesc.threadGroupSizeX = 16;
         pipelineDesc.threadGroupSizeY = 16;

@@ -1,12 +1,13 @@
 #pragma once
 #include "rhi-pipeline.h"
 #include "nitro-core/utils.h"
+#include "nitro-core/types/handle.h"
 namespace nitro::rhi
 {
     struct ComputePipelineDesc
     {
         ShaderDesc shader;
-        std::vector<RHIDescriptorLayout *> layouts;
+        std::vector<RHIDescriptorLayoutHandle> layouts;
         bool hasPushConstant = false;
         uint32_t pushConstantSize = 0;
         uint32_t threadGroupSizeX = 16;
@@ -30,7 +31,7 @@ namespace nitro::rhi
 
             for (auto layout : desc.layouts)
             {
-                hashCombine(seed, std::hash<RHIDescriptorLayout *>{}(layout));
+                hashCombine(seed, RHIDescriptorLayoutHandleHash{}(layout));
             }
 
             hashCombine(seed, std::hash<bool>{}(desc.hasPushConstant));
@@ -42,10 +43,19 @@ namespace nitro::rhi
             return seed;
         };
     };
+    struct ComputePipelineTag
+    {
+    };
 
+    using ComputePipelineHandle = Handle<ComputePipelineTag>;
+    using ComputePipelineHandleHash = HandleHash<ComputePipelineTag>;
     class RHIComputePipeline
     {
+        ComputePipelineHandle m_handle;
+        friend class RHIDevice;
+
     public:
         virtual ~RHIComputePipeline() = default;
+        ComputePipelineHandle getHandle() const { return m_handle; }
     };
 } // namespace nitro::rhi

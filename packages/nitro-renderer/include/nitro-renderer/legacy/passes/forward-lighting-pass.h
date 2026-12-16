@@ -46,8 +46,8 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         std::shared_ptr<rhi::RHISwapchain> m_swapchain;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_mainDescriptorLayout;
-        rhi::RHIDescriptorLayout *m_shadowDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_mainDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_shadowDescriptorLayout;
         PerFrame<ForwardLightingResource> m_resources;
     };
 } // namespace nitro::renderer

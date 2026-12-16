@@ -65,7 +65,7 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
         std::vector<DebugVertex> m_vertices;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIPipeline *m_pipeline;
         rhi::RHIRenderPass *m_renderPass = nullptr;
         PerFrame<DebugPassResource> m_resources;

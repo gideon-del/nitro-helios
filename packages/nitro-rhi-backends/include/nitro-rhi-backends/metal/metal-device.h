@@ -13,6 +13,9 @@ namespace nitro::rhi::metal
     class MetalTexture;
     class MetalHeap;
     class MetalBuffer;
+    class MetalDescriptorLayout;
+    class MetalPipeline;
+    class MetalComputePipeline;
 
     class MetalDevice : public RHIDevice
     {
@@ -21,10 +24,11 @@ namespace nitro::rhi::metal
         ~MetalDevice() override;
         RHISwapchain *createSwapchain(RHISurface *surface) override;
 
-        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override;
-        void destroyDescriptorLayout(RHIDescriptorLayout *layout) override;
+        RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
+        RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
+        void destroy(const RHIDescriptorLayoutHandle &handle) override;
 
-        RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) override;
+        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override;
         void destroyDescriptorSet(RHIDescriptorSet *set) override;
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
@@ -32,8 +36,13 @@ namespace nitro::rhi::metal
         RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override;
         void destroyRenderPass(RHIRenderPass *renderPass) override;
 
-        RHIPipeline *createPipeline(const PipelineDesc &desc) override;
-        void destroyPipeline(RHIPipeline *pipeline) override;
+        PipelineHandle create(const PipelineDesc &desc) override;
+        RHIPipeline *resolve(const PipelineHandle &handle) override;
+        void destroy(const PipelineHandle &handle) override;
+
+        ComputePipelineHandle create(const ComputePipelineDesc &desc) override;
+        RHIComputePipeline *resolve(const ComputePipelineHandle &handle) override;
+        void destroy(const ComputePipelineHandle &handle) override;
 
         RHIBufferHandle create(const BufferDesc &desc) override;
         RHIBuffer *resolve(const RHIBufferHandle &handle) override;
@@ -42,9 +51,6 @@ namespace nitro::rhi::metal
         RHITextureHandle create(const TextureDesc &desc) override;
         RHITexture *resolve(const RHITextureHandle &handle) override;
         void destroy(const RHITextureHandle &handle) override;
-
-        RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) override;
-        void destroyComputePipeline(RHIComputePipeline *pipeline) override;
 
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
         void destroy(const RHISamplerHandle &handle) override;
@@ -105,5 +111,8 @@ namespace nitro::rhi::metal
         ResourceStore<MetalTexture, RHITextureTag> m_textures;
         ResourceStore<MetalBuffer, RHIBufferTag> m_buffers;
         ResourceStore<MetalHeap, RHIHeapTag> m_heaps;
+        ResourceStore<MetalDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
+        ResourceStore<MetalPipeline, PipelineTag> m_pipelines;
+        ResourceStore<MetalComputePipeline, ComputePipelineTag> m_computePipelines;
     };
 } // namespace nitro::rhi::metal

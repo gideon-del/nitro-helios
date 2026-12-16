@@ -5,6 +5,7 @@
 #include "nitro-core/types/pool.h"
 #include <memory>
 #include <vector>
+#include "nitro-rhi/resource-store.h"
 
 namespace nitro::tests
 {
@@ -36,9 +37,9 @@ namespace nitro::tests
         DefaultSamplers m_samplers{};
         uint32_t m_heapCreates = 0, m_heapLive = 0;
 
-        std::vector<std::unique_ptr<FakeDescriptorLayout>> m_layouts;
-        std::vector<std::unique_ptr<FakePipeline>> m_graphicPipelines;
-        std::vector<std::unique_ptr<FakeComputePipeline>> m_computePipelines;
+        ResourceStore<FakeDescriptorLayout, RHIDescriptorLayoutTag> m_layouts;
+        ResourceStore<FakePipeline, PipelineTag> m_graphicPipelines;
+        ResourceStore<FakeComputePipeline, ComputePipelineTag> m_computePipelines;
 
         uint32_t m_layoutCreates = 0;
         uint32_t m_layoutDestroys = 0;
@@ -54,21 +55,32 @@ namespace nitro::tests
         ~CountingDevice() override {}
         RHISwapchain *createSwapchain(RHISurface *surface) override { return nullptr; }
 
-        RHIDescriptorLayout *createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc = std::source_location::current()) override
+        RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override
         {
             ++m_layoutCreates;
             auto layout = std::make_unique<FakeDescriptorLayout>();
             layout->bindings = {bindings.begin(), bindings.end()};
-            m_layouts.push_back(std::move(layout));
-            return m_layouts.back().get();
-        }
-        void destroyDescriptorLayout(RHIDescriptorLayout *layout) override
-        {
-            if (layout)
-                ++m_layoutDestroys;
+            auto handle = m_layouts.add(std::move(layout));
+
+            assignHandle(*m_layouts.get(handle), handle);
+            return handle;
         }
 
-        RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc = std::source_location::current()) override { return nullptr; }
+        RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override
+        {
+            return m_layouts.get(handle);
+        }
+
+        void destroy(const RHIDescriptorLayoutHandle &handle) override
+        {
+            auto layout = resolve(handle);
+            if (layout)
+            {
+                ++m_layoutDestroys;
+            }
+        }
+
+        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override { return nullptr; }
         void destroyDescriptorSet(RHIDescriptorSet *set) override {};
 
         RHITimer *createTimer() override { return nullptr; }
@@ -136,34 +148,48 @@ namespace nitro::tests
             return handle;
         }
 
-        RHIPipeline *createPipeline(const PipelineDesc &desc) override
+        PipelineHandle create(const PipelineDesc &desc) override
         {
-
             auto pipeline = std::make_unique<FakePipeline>();
             pipeline->desc = desc;
 
-            m_graphicPipelines.push_back(std::move(pipeline));
+            auto handle = m_graphicPipelines.add(std::move(pipeline));
+
+            assignHandle(*resolve(handle), handle);
             m_graphicPiplineCreates++;
-            return m_graphicPipelines.back().get();
+            return handle;
         }
-        void destroyPipeline(RHIPipeline *pipeline) override
+
+        RHIPipeline *resolve(const PipelineHandle &handle) override
         {
-            if (pipeline)
+            return m_graphicPipelines.get(handle);
+        }
+
+        void destroy(const PipelineHandle &handle) override
+        {
+            if (resolve(handle))
                 m_graphicPiplineDestroys++;
         }
 
-        RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) override
+        ComputePipelineHandle create(const ComputePipelineDesc &desc) override
         {
-
             auto pipeline = std::make_unique<FakeComputePipeline>();
 
-            m_computePipelines.push_back(std::move(pipeline));
-            m_computePiplineCreates++;
-            return m_computePipelines.back().get();
+            auto handle = m_computePipelines.add(std::move(pipeline));
+
+            assignHandle(*resolve(handle), handle);
+            m_graphicPiplineCreates++;
+            return handle;
         }
-        void destroyComputePipeline(RHIComputePipeline *pipeline) override
+
+        RHIComputePipeline *resolve(const ComputePipelineHandle &handle) override
         {
-            if (pipeline)
+            return m_computePipelines.get(handle);
+        }
+
+        void destroy(const ComputePipelineHandle &handle) override
+        {
+            if (resolve(handle))
                 m_computePiplineDestroys++;
         }
 

@@ -19,7 +19,7 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::StorageImage,
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
              3}};
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.layouts = {m_descriptorLayout};
@@ -38,7 +38,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_luminanceComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_luminanceComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         shaderPath = shaderDir + "/luminance-downsample/luminance-downsample";
 
@@ -52,7 +52,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.name = "main";
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
-        m_downSampleComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_downSampleComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_readbackBuffers.create(
             kMaxFramesInFlight,
@@ -144,9 +144,9 @@ namespace nitro::renderer
     {
         m_destroyMips();
 
-        m_device->destroyComputePipeline(m_luminanceComputePipeline);
-        m_device->destroyComputePipeline(m_downSampleComputePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_luminanceComputePipeline->getHandle());
+        m_device->destroy(m_downSampleComputePipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
 
         for (auto &readbackBuffer : m_readbackBuffers)
         {

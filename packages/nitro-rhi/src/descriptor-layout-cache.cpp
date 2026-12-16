@@ -6,7 +6,7 @@ namespace nitro::rhi
     DescriptorLayoutCache::~DescriptorLayoutCache()
     {
         for (auto &[key, layout] : m_cache)
-            m_device.destroyDescriptorLayout(layout);
+            m_device.destroy(layout);
     }
     RHIDescriptorLayout *DescriptorLayoutCache::get(std::span<const RHIDescriptorBinding> bindings)
     {
@@ -15,11 +15,11 @@ namespace nitro::rhi
         if (auto it = m_cache.find(key);
             it != m_cache.end())
         {
-            return it->second;
+            return m_device.resolve(it->second);
         }
 
-        auto *layout = m_device.createDescriptorLayout(key.bindings);
-        m_cache.emplace(std::move(key), layout);
-        return layout;
+        auto layoutHandle = m_device.create(key.bindings);
+        m_cache.emplace(std::move(key), layoutHandle);
+        return m_device.resolve(layoutHandle);
     }
 } // namespace nitro::rhi

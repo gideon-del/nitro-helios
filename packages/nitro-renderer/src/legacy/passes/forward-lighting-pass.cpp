@@ -18,8 +18,8 @@ namespace nitro::renderer
                                        rhi::RHIDescriptorBinding::ShaderStage::Fragment,
                                        i});
         }
-        m_mainDescriptorLayout = m_device->createDescriptorLayout(mainBindings);
-        m_shadowDescriptorLayout = m_device->createDescriptorLayout(cascadeBindings);
+        m_mainDescriptorLayout = m_device->create(mainBindings);
+        m_shadowDescriptorLayout = m_device->create(cascadeBindings);
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
 
@@ -39,7 +39,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(rhi::kMaxFramesInFlight,
                            [&, cascades](uint32_t frame)
@@ -76,7 +76,7 @@ namespace nitro::renderer
         {
             m_device->destroy(frameResource.uniformBuffer->getHandle());
         }
-        m_device->destroyPipeline(m_pipeline);
+        m_device->destroy(m_pipeline->getHandle());
     }
 
     void ForwardLightingPass::execute(rhi::RHICommandBuffer *cmd, Scene &scene, FrameData frameData)

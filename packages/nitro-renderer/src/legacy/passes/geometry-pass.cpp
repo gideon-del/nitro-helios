@@ -19,7 +19,7 @@ namespace nitro::renderer
             {RHIDescriptorBinding::Type::Texture, RHIDescriptorBinding::ShaderStage::Fragment, 5, true, 1024},
             {RHIDescriptorBinding::Type::SingleSampler, RHIDescriptorBinding::ShaderStage::Fragment, 6},
         };
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA8, rhi::TextureDesc::ImageFormat::ColorRG8U, rhi::TextureDesc::ImageFormat::ColorRGBA8,
@@ -46,7 +46,7 @@ namespace nitro::renderer
         pipelineDesc.depthAttachmentFormat = rhi::TextureDesc::ImageFormat::Depth32Float;
         pipelineDesc.cullMode = PipelineDesc::CullMode::Back;
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -117,8 +117,8 @@ namespace nitro::renderer
             m_device->destroyDescriptorSet(frameResource.descriptorSet);
         }
 
-        m_device->destroyPipeline(m_pipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     }
 
     void GeometryPass::bindResources(const RGResources &resources, const GBuffer &gBuffer)

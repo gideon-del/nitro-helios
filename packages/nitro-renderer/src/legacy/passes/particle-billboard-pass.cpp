@@ -22,7 +22,7 @@ namespace nitro::renderer
 
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::PipelineDesc pipelineDesc;
 
@@ -49,7 +49,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -108,8 +108,8 @@ namespace nitro::renderer
         }
 
         m_device->destroyRenderPass(m_renderPass);
-        m_device->destroyPipeline(m_pipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     }
 
     void ParticleBillboardPass::resize(uint32_t width, uint32_t height)

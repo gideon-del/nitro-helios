@@ -33,7 +33,7 @@ namespace nitro::renderer
     private:
         std::shared_ptr<rhi::RHIDevice>
             m_device;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIPipeline *m_pipeline;
         rhi::RHIRenderPass *m_renderPass = nullptr;
         PerFrame<DepthResource> m_resources;

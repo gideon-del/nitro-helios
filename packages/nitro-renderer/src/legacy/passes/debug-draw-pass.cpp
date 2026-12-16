@@ -11,7 +11,7 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::StorageBuffer,
              rhi::RHIDescriptorBinding::ShaderStage::Vertex,
              2}};
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::PipelineDesc pipelineDesc;
 
@@ -44,7 +44,7 @@ namespace nitro::renderer
                                             rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(rhi::kMaxFramesInFlight,
                            [&](uint32_t frameIdx)
@@ -76,8 +76,8 @@ namespace nitro::renderer
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
 
-        m_device->destroyPipeline(m_pipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
         clear();
     }
 

@@ -23,7 +23,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
         pipelineDesc.shader = ctx.shaders.compute("hiz-mip-gen");
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.threadGroupSizeX = 8;
         pipelineDesc.threadGroupSizeY = 8;
         pipelineDesc.threadGroupSizeZ = 1;

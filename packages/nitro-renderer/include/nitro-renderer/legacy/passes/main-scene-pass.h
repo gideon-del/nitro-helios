@@ -36,7 +36,7 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         std::shared_ptr<rhi::RHISwapchain> m_swapchain;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         PerFrame<SingleInputPassResource> m_resources;
         ImGuizmo::OPERATION m_gizmoOp = ImGuizmo::OPERATION::TRANSLATE;
         ImGuizmo::MODE m_gizmoMode = ImGuizmo::MODE::LOCAL;

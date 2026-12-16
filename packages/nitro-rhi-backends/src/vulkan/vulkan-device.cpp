@@ -534,6 +534,18 @@ namespace nitro::rhi::vulkan
             NITRO_SCOPED_TIMER("shutdown: heaps");
             m_heaps.clear();
         }
+        {
+            NITRO_SCOPED_TIMER("shutdown: graphics pipeline");
+            m_pipelines.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: compute pipeline");
+            m_computePipelines.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor layouts");
+            m_descriptorLayouts.clear();
+        }
 
         m_frames.clear();
 
@@ -547,10 +559,6 @@ namespace nitro::rhi::vulkan
             destroy(m_defaultSamplers.shadow);
         }
 
-        for (auto &[set, loc] : m_liveSets)
-            std::printf("leaked set from %s:%u\n", loc.file_name(), loc.line());
-        for (auto &[layout, loc] : m_liveDescriptorLayouts)
-            std::printf("leaked layout from %s:%u\n", loc.file_name(), loc.line());
         vkQueueWaitIdle(presentQueue);
         vkDestroyCommandPool(device, commandPool, nullptr);
         {
@@ -683,25 +691,47 @@ namespace nitro::rhi::vulkan
         m_textures.retire(handle, m_frameNumber);
     }
 
-    RHIDescriptorLayout *VulkanDevice::createDescriptorLayout(std::span<const RHIDescriptorBinding> bindings, std::source_location loc)
+    RHIDescriptorLayoutHandle VulkanDevice::create(std::span<const RHIDescriptorBinding> bindings)
     {
-        auto rhiLayout = new VulkanDescriptorLayout(this, bindings);
-        m_liveDescriptorLayouts[rhiLayout] = loc;
-        return rhiLayout;
-    }
-    void VulkanDevice::destroyDescriptorLayout(RHIDescriptorLayout *layout)
+
+        auto handle = m_descriptorLayouts.add(std::make_unique<VulkanDescriptorLayout>(this, bindings));
+        auto layout = m_descriptorLayouts.get(handle);
+
+        assignHandle(*layout, handle);
+        return handle;
+    };
+
+    RHIDescriptorLayout *VulkanDevice::resolve(const RHIDescriptorLayoutHandle &handle)
     {
-        m_liveDescriptorLayouts.erase(layout);
-        delete layout;
+        return m_descriptorLayouts.get(handle);
     }
 
-    RHIPipeline *VulkanDevice::createPipeline(const PipelineDesc &desc)
+    void VulkanDevice::destroy(const RHIDescriptorLayoutHandle &handle)
     {
-        return new VulkanPipeline(this, desc);
+        m_descriptorLayouts.retire(handle, m_frameNumber);
     }
-    RHIDescriptorSet *VulkanDevice::createDescriptorSet(RHIDescriptorLayout *layout, std::source_location loc)
+
+    PipelineHandle VulkanDevice::create(const PipelineDesc &desc)
     {
-        VulkanDescriptorLayout *vulkanDescriptorLayout = reinterpret_cast<VulkanDescriptorLayout *>(layout);
+        auto handle = m_pipelines.add(std::make_unique<VulkanPipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
+    }
+
+    RHIPipeline *VulkanDevice::resolve(const PipelineHandle &handle)
+    {
+        return m_pipelines.get(handle);
+    }
+
+    void VulkanDevice::destroy(const PipelineHandle &handle)
+    {
+        m_pipelines.retire(handle, m_frameNumber);
+    }
+
+    RHIDescriptorSet *VulkanDevice::createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc)
+    {
+        auto *vulkanDescriptorLayout = m_descriptorLayouts.get(layoutHandle);
+        assert(vulkanDescriptorLayout && "Stale or Invalid handle");
         VkDescriptorSet descriptorSet = vulkanDescriptorLayout->allocateDescriptorSet();
 
         auto rhiSet = new VulkanDescriptorSet(this, vulkanDescriptorLayout, descriptorSet);
@@ -723,10 +753,6 @@ namespace nitro::rhi::vulkan
         if (!timer)
             return;
         delete timer;
-    }
-    void VulkanDevice::destroyPipeline(RHIPipeline *pipeline)
-    {
-        delete pipeline;
     }
 
     void VulkanDevice::waitIdle()
@@ -769,14 +795,24 @@ namespace nitro::rhi::vulkan
     {
         delete renderPass;
     }
-    RHIComputePipeline *VulkanDevice::createComputePipeline(const ComputePipelineDesc &desc)
+
+    ComputePipelineHandle VulkanDevice::create(const ComputePipelineDesc &desc)
     {
-        return new VulkanComputePipeline(this, desc);
+        auto handle = m_computePipelines.add(std::make_unique<VulkanComputePipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
     }
-    void VulkanDevice::destroyComputePipeline(RHIComputePipeline *pipeline)
+
+    RHIComputePipeline *VulkanDevice::resolve(const ComputePipelineHandle &handle)
     {
-        delete pipeline;
+        return m_computePipelines.get(handle);
     }
+
+    void VulkanDevice::destroy(const ComputePipelineHandle &handle)
+    {
+        return m_computePipelines.retire(handle, m_frameNumber);
+    }
+
     RHICommandBuffer *VulkanDevice::createCommandBuffer()
     {
 
@@ -1020,5 +1056,8 @@ namespace nitro::rhi::vulkan
         m_textures.collect(completed);
         m_buffers.collect(completed);
         m_heaps.collect(completed);
+        m_descriptorLayouts.collect(completed);
+        m_pipelines.collect(completed);
+        m_computePipelines.collect(completed);
     }
 }

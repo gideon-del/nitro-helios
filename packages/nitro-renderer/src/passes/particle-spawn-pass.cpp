@@ -40,7 +40,7 @@ namespace nitro::renderer
 
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(PushConstant);
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("particles-spawn");
         pipelineDesc.threadGroupSizeX = 64;
         pipelineDesc.threadGroupSizeY = 1;

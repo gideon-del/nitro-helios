@@ -4,6 +4,7 @@
 #include <vector>
 #include "rhi-descriptor-layout.h"
 #include "rhi-texture.h"
+#include "nitro-core/types/handle.h"
 namespace nitro::rhi
 {
 
@@ -148,7 +149,7 @@ namespace nitro::rhi
         TextureDesc::ImageFormat depthAttachmentFormat = TextureDesc::ImageFormat::Depth32Float;
         bool hasPushConstant = true;
         uint32_t pushConstantSize = 0;
-        std::vector<RHIDescriptorLayout *> layouts;
+        std::vector<RHIDescriptorLayoutHandle> layouts;
         PipelineTopology topology = PipelineTopology::TriangleList;
 
         enum class CullMode
@@ -219,7 +220,7 @@ namespace nitro::rhi
 
             for (auto layout : desc.layouts)
             {
-                hashCombine(seed, std::hash<RHIDescriptorLayout *>{}(layout));
+                hashCombine(seed, RHIDescriptorLayoutHandleHash{}(layout));
             }
 
             hashCombine(seed, std::hash<int>{}(static_cast<int>(desc.topology)));
@@ -249,9 +250,20 @@ namespace nitro::rhi
             return seed;
         }
     };
+
+    struct PipelineTag
+    {
+    };
+
+    using PipelineHandle = Handle<PipelineTag>;
+    using PipelineHandleHash = HandleHash<PipelineTag>;
     class RHIPipeline
     {
+        PipelineHandle m_handle;
+        friend class RHIDevice;
+
     public:
         virtual ~RHIPipeline() = default;
+        PipelineHandle getHandle() const { return m_handle; }
     };
 };

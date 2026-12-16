@@ -32,7 +32,7 @@ namespace nitro::renderer
              7},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = false;
@@ -55,7 +55,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_tileSizeX = static_cast<uint32_t>(ceil(float(m_width) / float(TiledLightingComputePass::c_TILE_GROUP_SIZE)));
         m_tileSizeY = static_cast<uint32_t>(ceil(float(m_height) / float(TiledLightingComputePass::c_TILE_GROUP_SIZE)));
@@ -90,8 +90,8 @@ namespace nitro::renderer
             m_device->destroy(resource.cameraUniformBuffer->getHandle());
         }
 
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_computePipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     };
 
     void TiledLightingComputePass::resize(uint32_t width, uint32_t height)

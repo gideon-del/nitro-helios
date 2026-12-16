@@ -102,7 +102,7 @@ namespace nitro::renderer
         uint32_t
         addTexture(const assets::TextureHandle &handle, rhi::TextureDesc::ImageFormat format);
 
-        rhi::RHIDescriptorLayout *textureLayout() const { return m_textureLayout; }
+        rhi::RHIDescriptorLayoutHandle textureLayout() const { return m_textureLayout; }
         rhi::RHIDescriptorSet *textureSet() { return m_resources.current(m_device->getCurrentFrameIndex()).textureSet; }
 
     private:
@@ -118,7 +118,7 @@ namespace nitro::renderer
         uint8_t m_dirtMaterialTextures = 0;
         uint8_t m_dirtyTextureSets = 0;
 
-        rhi::RHIDescriptorLayout *m_textureLayout = nullptr;
+        rhi::RHIDescriptorLayoutHandle m_textureLayout;
 
     private:
         void buildFrameBuffer(uint32_t frameIdx);

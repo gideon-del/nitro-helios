@@ -54,9 +54,9 @@ namespace nitro::renderer
                                        i});
         }
 
-        m_uniformBufferDescriptorLayout = m_device->createDescriptorLayout(mainBindings);
-        m_gBufferDescriptorLayout = m_device->createDescriptorLayout(gBufferBindings);
-        m_shadowDescriptorLayout = m_device->createDescriptorLayout(cascadeBindings);
+        m_uniformBufferDescriptorLayout = m_device->create(mainBindings);
+        m_gBufferDescriptorLayout = m_device->create(gBufferBindings);
+        m_shadowDescriptorLayout = m_device->create(cascadeBindings);
 
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
@@ -77,7 +77,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -170,10 +170,10 @@ namespace nitro::renderer
             m_device->destroyDescriptorSet(resource.shadowDescriptorSet);
         }
 
-        m_device->destroyDescriptorLayout(m_gBufferDescriptorLayout);
-        m_device->destroyDescriptorLayout(m_uniformBufferDescriptorLayout);
-        m_device->destroyDescriptorLayout(m_shadowDescriptorLayout);
-        m_device->destroyPipeline(m_pipeline);
+        m_device->destroy(m_gBufferDescriptorLayout);
+        m_device->destroy(m_uniformBufferDescriptorLayout);
+        m_device->destroy(m_shadowDescriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
     }
 
     void DeferredLightingPass::execute(rhi::RHICommandBuffer *cmd, DeferredLightingFrameData frameData)

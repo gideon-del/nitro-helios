@@ -26,7 +26,7 @@ namespace nitro::renderer
              7},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
@@ -50,7 +50,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -71,13 +71,13 @@ namespace nitro::renderer
 
     MeshCompactPass::~MeshCompactPass()
     {
-        m_device->destroyComputePipeline(m_computePipeline);
+        m_device->destroy(m_computePipeline->getHandle());
         for (auto &resource : m_resources)
         {
             m_device->destroyDescriptorSet(resource.descriptorSet);
             m_device->destroy(resource.uniformBuffer->getHandle());
         }
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_descriptorLayout);
     }
 
     void MeshCompactPass::bindSceneBuffer(Scene &scene, MeshCompactResources &resource, rhi::RHIBuffer *drawCommandBuffer, rhi::RHIBuffer *drawCountBuffer, rhi::RHITexture *hizTexture)

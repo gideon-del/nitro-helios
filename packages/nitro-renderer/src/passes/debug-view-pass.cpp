@@ -44,7 +44,7 @@ namespace nitro::renderer
         pipelineDesc.shaders.push_back(ctx.shaders.fragment("debug-view"));
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(DepthDebugPushConstant);
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
 
         auto pipeline = ctx.pipelines.get(pipelineDesc);
         auto sampler = ctx.samplers.nearestClamp;

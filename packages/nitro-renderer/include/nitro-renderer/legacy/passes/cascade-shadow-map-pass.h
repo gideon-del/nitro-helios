@@ -47,7 +47,7 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         std::vector<ShadowPass> m_shadowPasses;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         PerFrame<CascadeShadowMapResource> m_resources;
 
         bool isSceneBuffersStale(Scene &scene, CascadeShadowMapResource &resource);

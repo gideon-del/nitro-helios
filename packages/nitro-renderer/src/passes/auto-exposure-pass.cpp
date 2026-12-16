@@ -78,7 +78,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc histogramPipelineDesc;
         histogramPipelineDesc.hasPushConstant = true;
         histogramPipelineDesc.pushConstantSize = sizeof(LuminanceHistogramPushConstant);
-        histogramPipelineDesc.layouts = {histogramLayout};
+        histogramPipelineDesc.layouts = {histogramLayout->getHandle()};
         histogramPipelineDesc.shader = ctx.shaders.compute("luminance-histogram");
         histogramPipelineDesc.threadGroupSizeX = 16;
         histogramPipelineDesc.threadGroupSizeY = 16;
@@ -132,7 +132,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc exposureAdaptPipelineDesc;
         exposureAdaptPipelineDesc.hasPushConstant = true;
         exposureAdaptPipelineDesc.pushConstantSize = sizeof(ExposureAdaptPushConstant);
-        exposureAdaptPipelineDesc.layouts = {exposureAdaptLayout};
+        exposureAdaptPipelineDesc.layouts = {exposureAdaptLayout->getHandle()};
         exposureAdaptPipelineDesc.shader = ctx.shaders.compute("exposure-adapt");
         exposureAdaptPipelineDesc.threadGroupSizeX = 1;
         exposureAdaptPipelineDesc.threadGroupSizeY = 1;

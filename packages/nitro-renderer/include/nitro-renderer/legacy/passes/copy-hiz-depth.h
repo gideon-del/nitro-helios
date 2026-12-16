@@ -35,7 +35,7 @@ namespace nitro::renderer
         bool isStaleDescriptorSet(CopyHizDepthResource &resource, const CopyHizDepthRGResource &rgResources);
         void bindDescriptorSet(CopyHizDepthResource &resource, const CopyHizDepthRGResource &rgResources);
         std::shared_ptr<rhi::RHIDevice> m_device;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIComputePipeline *m_computePipeline;
         PerFrame<CopyHizDepthResource> m_resources;
     };

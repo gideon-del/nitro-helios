@@ -41,7 +41,7 @@ namespace nitro::renderer
         uint32_t m_width, m_height;
         rhi::RHIComputePipeline *m_luminanceComputePipeline;
         rhi::RHIComputePipeline *m_downSampleComputePipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
 
         std::vector<AutoExposureMips> m_autoExposureMips;
         rhi::RHITexture *m_lastInputTexture = nullptr;

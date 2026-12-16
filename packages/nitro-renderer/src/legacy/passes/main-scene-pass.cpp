@@ -13,7 +13,7 @@ namespace nitro::renderer
     {
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Fragment, 2}};
-        m_descriptorLayout = m_device->createDescriptorLayout(binding);
+        m_descriptorLayout = m_device->create(binding);
         std::string shaderPath = shaderDir + "/main-scene-pass/main-scene-pass";
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
@@ -30,7 +30,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
         m_resources.create(rhi::kMaxFramesInFlight,
                            [&](uint32_t frameIdx)
                            {
@@ -42,12 +42,12 @@ namespace nitro::renderer
 
     MainScenePass::~MainScenePass()
     {
-        m_device->destroyPipeline(m_pipeline);
+        m_device->destroy(m_pipeline->getHandle());
         for (auto &resource : m_resources)
         {
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_descriptorLayout);
     }
 
     void MainScenePass::execute(rhi::RHICommandBuffer *cmd, rhi::RHIRenderPassDesc &desc, RendererSettings &settings, rhi::RHITexture *inputTexture, RenderGraph &renderGraph, ParticleEmitterSystem &system, rhi::RHIBuffer *emitterBuffer,

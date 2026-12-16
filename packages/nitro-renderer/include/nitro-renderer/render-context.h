@@ -56,7 +56,7 @@ namespace nitro::renderer
 
         std::span<const rhi::RHITextureHandle> materialTextures;
         rhi::RHIBufferHandle materialBuffer;
-        rhi::RHIDescriptorLayout *materialTextureLayout = nullptr;
+        rhi::RHIDescriptorLayoutHandle materialTextureLayout;
         rhi::RHIDescriptorSet *materialTextureSet = nullptr;
 
         DirectionalLight directionalLight;

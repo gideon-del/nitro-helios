@@ -61,7 +61,7 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         rhi::RHITexture *m_lightTexture;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIRenderPass *m_renderPass = nullptr;
         PerFrame<TiledLightPassResource> m_resources;
         uint32_t m_width, m_height;

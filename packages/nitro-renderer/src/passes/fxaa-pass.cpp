@@ -29,7 +29,7 @@ namespace nitro::renderer
         pipelineDesc.pushConstantSize = sizeof(FXAAPushConstant);
 
         pipelineDesc.colorAttachments = {{rhi::TextureDesc::ImageFormat::ColorSRGB8}};
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
 
         auto pipeline = ctx.pipelines.get(pipelineDesc);
 

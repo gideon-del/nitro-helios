@@ -43,7 +43,7 @@ namespace nitro::renderer
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIRenderPass *m_renderPass = nullptr;
         PerFrame<ToneMapPassResource> m_resources;
         uint32_t m_width, m_height;

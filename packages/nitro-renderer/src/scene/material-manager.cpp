@@ -10,7 +10,7 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::Texture, rhi::RHIDescriptorBinding::ShaderStage::Fragment, 0, true, kMaxMaterialTextures},
             {rhi::RHIDescriptorBinding::Type::SingleSampler, rhi::RHIDescriptorBinding::ShaderStage::Fragment, 1},
         };
-        m_textureLayout = m_device->createDescriptorLayout(bindings);
+        m_textureLayout = m_device->create(bindings);
         m_resources.create(
             kMaxFramesInFlight,
             [&](uint32_t frameIdx)
@@ -30,7 +30,7 @@ namespace nitro::renderer
             m_device->destroy(resource.materialBuffer->getHandle());
             m_device->destroyDescriptorSet(resource.textureSet);
         }
-        m_device->destroyDescriptorLayout(m_textureLayout);
+        m_device->destroy(m_textureLayout);
     }
 
     uint32_t MaterialManager::addTexture(const assets::TextureHandle &handle, rhi::TextureDesc::ImageFormat format)

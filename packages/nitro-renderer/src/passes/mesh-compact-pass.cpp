@@ -60,7 +60,7 @@ namespace nitro::renderer
         computePipelineDesc.threadGroupSizeX = 64;
         computePipelineDesc.threadGroupSizeY = 1;
         computePipelineDesc.threadGroupSizeZ = 1;
-        computePipelineDesc.layouts = {layout};
+        computePipelineDesc.layouts = {layout->getHandle()};
         computePipelineDesc.shader = ctx.shaders.compute("cull");
 
         auto computePipeline = ctx.pipelines.get(computePipelineDesc);

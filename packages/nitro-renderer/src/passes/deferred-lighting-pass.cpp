@@ -190,7 +190,7 @@ namespace nitro::renderer
 
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.hasDepth = false;
         pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA16};
 

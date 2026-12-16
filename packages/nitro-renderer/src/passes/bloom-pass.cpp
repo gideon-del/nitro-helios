@@ -81,7 +81,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc downsamplePipelineDesc;
         downsamplePipelineDesc.hasPushConstant = true;
         downsamplePipelineDesc.pushConstantSize = sizeof(BloomDownsamplePushConstant);
-        downsamplePipelineDesc.layouts = {downsampleLayout};
+        downsamplePipelineDesc.layouts = {downsampleLayout->getHandle()};
         downsamplePipelineDesc.shader = ctx.shaders.compute("bloom-downsample");
         downsamplePipelineDesc.threadGroupSizeX = 16;
         downsamplePipelineDesc.threadGroupSizeY = 16;
@@ -166,7 +166,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc upsamplePipelineDesc;
         upsamplePipelineDesc.hasPushConstant = true;
         upsamplePipelineDesc.pushConstantSize = sizeof(BloomUpsamplePushConstant);
-        upsamplePipelineDesc.layouts = {upsampleLayout};
+        upsamplePipelineDesc.layouts = {upsampleLayout->getHandle()};
         upsamplePipelineDesc.shader = ctx.shaders.compute("bloom-upsample");
         upsamplePipelineDesc.threadGroupSizeX = 16;
         upsamplePipelineDesc.threadGroupSizeY = 16;

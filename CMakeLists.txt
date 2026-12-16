@@ -125,6 +125,8 @@ if(APPLE)
     target_include_directories(metal-cpp INTERFACE
         ${CMAKE_SOURCE_DIR}/packages/nitro-rhi-backends/vendor/metal-cpp)
 endif()
+
+set(CMAKE_CATCH_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 add_subdirectory(vendor)  
 add_subdirectory(packages/nitro-assets)
 add_subdirectory(packages/nitro-math)

@@ -6,9 +6,6 @@
 namespace nitro::rhi
 {
 
-    using PipelineRef = RHIPipeline *;
-    using ComputePipelineRef = RHIComputePipeline *;
-
     inline auto byLocation = [](const auto &a, const auto &b)
     {
         return a.location < b.location;
@@ -44,12 +41,12 @@ namespace nitro::rhi
     public:
         explicit PipelineCache(RHIDevice &device) : m_device(device) {};
         ~PipelineCache();
-        PipelineRef get(const PipelineDesc &desc);
-        ComputePipelineRef get(const ComputePipelineDesc &desc);
+        RHIPipeline *get(const PipelineDesc &desc);
+        RHIComputePipeline *get(const ComputePipelineDesc &desc);
 
     private:
         RHIDevice &m_device;
-        std::unordered_map<PipelineKey, PipelineRef, PipelineKeyHash> m_graphics;
-        std::unordered_map<ComputePipelineDesc, ComputePipelineRef, ComputePipelineDescHash> m_compute;
+        std::unordered_map<PipelineKey, PipelineHandle, PipelineKeyHash> m_graphics;
+        std::unordered_map<ComputePipelineDesc, ComputePipelineHandle, ComputePipelineDescHash> m_compute;
     };
 } // namespace nitro::rhi

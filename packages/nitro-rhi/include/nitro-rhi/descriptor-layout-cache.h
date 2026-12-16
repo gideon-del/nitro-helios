@@ -66,7 +66,7 @@ namespace nitro::rhi
 
         std::unordered_map<
             LayoutBindingKey,
-            RHIDescriptorLayout *,
+            RHIDescriptorLayoutHandle,
             LayoutBindingKeyHash>
             m_cache;
     };

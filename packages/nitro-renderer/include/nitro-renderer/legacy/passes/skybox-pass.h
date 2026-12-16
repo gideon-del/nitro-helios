@@ -43,7 +43,7 @@ namespace nitro::renderer
         std::uint32_t m_width, m_height;
         rhi::RHITexture *m_skyboxTexture;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIRenderPass *m_renderPass;
         PerFrame<SkyboxPassResource> m_resources;
     };

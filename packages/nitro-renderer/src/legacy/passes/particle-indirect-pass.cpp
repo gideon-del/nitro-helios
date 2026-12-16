@@ -17,7 +17,7 @@ namespace nitro::renderer
 
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = false;
@@ -40,15 +40,15 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
     };
     ParticleIndirectPass::~ParticleIndirectPass()
     {
         m_device->destroyDescriptorSet(m_descriptorSet);
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_computePipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     }
     void ParticleIndirectPass::bindResources(const RGResources &resources, const ParticleIndirectResourceIDs ids)
     {

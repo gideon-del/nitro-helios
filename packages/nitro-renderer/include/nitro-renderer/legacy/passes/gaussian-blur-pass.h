@@ -41,10 +41,10 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
         rhi::RHIComputePipeline *m_downSampleComputePipeline;
-        rhi::RHIDescriptorLayout *m_downSampleDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_downSampleDescriptorLayout;
 
         rhi::RHIComputePipeline *m_upSampleComputePipeline;
-        rhi::RHIDescriptorLayout *m_upSampleDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_upSampleDescriptorLayout;
         rhi::RHITexture *m_lastInputTexture = nullptr;
         std::array<GaussianBlurMip, GAUSSIAN_MIP_COUNT> m_downSampleBlurMips;
         std::array<GaussianBlurMip, GAUSSIAN_MIP_COUNT> m_upSampleBlurMips;

@@ -68,7 +68,7 @@ namespace nitro::renderer
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
@@ -89,7 +89,7 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
         for (int i = 0; i < 6; i++)
         {
@@ -133,13 +133,13 @@ namespace nitro::renderer
         cmd->generateMipmaps(cubemapTexture);
 
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
             device->destroyDescriptorSet(descriptorSet);
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
@@ -158,7 +158,7 @@ namespace nitro::renderer
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
@@ -179,7 +179,7 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
         for (int i = 0; i < 6; i++)
         {
@@ -228,13 +228,13 @@ namespace nitro::renderer
 
         cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
             device->destroyDescriptorSet(descriptorSet);
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
@@ -253,7 +253,7 @@ namespace nitro::renderer
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
@@ -274,7 +274,7 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
         for (int mip = 0; mip < 5; mip++)
         {
@@ -332,13 +332,13 @@ namespace nitro::renderer
 
         cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
             device->destroyDescriptorSet(descriptorSet);
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
@@ -355,7 +355,7 @@ namespace nitro::renderer
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.pushConstantSize = sizeof(BRDFPushConstant);
@@ -376,7 +376,7 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
 
         descriptorSet->writeStorageImage(brdfLutTexture, 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
@@ -405,9 +405,9 @@ namespace nitro::renderer
 
         cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
         device->destroyDescriptorSet(descriptorSet);
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return brdfLutTexture;
     }

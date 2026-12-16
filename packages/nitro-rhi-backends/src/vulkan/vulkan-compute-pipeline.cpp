@@ -36,7 +36,7 @@ namespace nitro::rhi::vulkan
 
         for (auto layout : desc.layouts)
         {
-            VulkanDescriptorLayout *descriptorLayout = reinterpret_cast<VulkanDescriptorLayout *>(layout);
+            VulkanDescriptorLayout *descriptorLayout = static_cast<VulkanDescriptorLayout *>(m_device->resolve(layout));
             descriptorSetLayouts.push_back(descriptorLayout->descriptorSetLayout);
         }
 

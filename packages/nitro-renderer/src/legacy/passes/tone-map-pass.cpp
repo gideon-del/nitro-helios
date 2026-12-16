@@ -18,7 +18,7 @@ namespace nitro::renderer
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Fragment, 2}};
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         std::string shaderPath = shaderDir + "/tone-map-pass/tone-map-pass";
         rhi::PipelineDesc pipelineDesc;
@@ -41,7 +41,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         m_resources.create(
             rhi::kMaxFramesInFlight,
@@ -61,8 +61,8 @@ namespace nitro::renderer
         {
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
-        m_device->destroyPipeline(m_pipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
         m_device->destroyRenderPass(m_renderPass);
     }
 

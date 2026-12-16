@@ -31,7 +31,7 @@ namespace nitro::renderer
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
              6}};
 
-        m_ssaoDescriptorLayout = m_device->createDescriptorLayout(binding);
+        m_ssaoDescriptorLayout = m_device->create(binding);
 
         std::vector<rhi::RHIDescriptorBinding> blurBinding{
             {rhi::RHIDescriptorBinding::Type::Sampler,
@@ -45,7 +45,7 @@ namespace nitro::renderer
              4},
         };
 
-        m_blurDescriptorLayout = m_device->createDescriptorLayout(blurBinding);
+        m_blurDescriptorLayout = m_device->create(blurBinding);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.layouts = {m_ssaoDescriptorLayout};
@@ -64,7 +64,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_ssaoComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_ssaoComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         computePipelineDesc.layouts = {m_blurDescriptorLayout};
         computePipelineDesc.hasPushConstant = true;
@@ -81,7 +81,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.name = "main";
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
-        m_blurComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_blurComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         rhi::TextureDesc textureDesc;
         textureDesc.size = {m_width, m_height};
@@ -129,11 +129,11 @@ namespace nitro::renderer
             m_device->destroy(resource.randomSampleBuffer->getHandle());
         }
 
-        m_device->destroyComputePipeline(m_blurComputePipeline);
-        m_device->destroyComputePipeline(m_ssaoComputePipeline);
+        m_device->destroy(m_blurComputePipeline->getHandle());
+        m_device->destroy(m_ssaoComputePipeline->getHandle());
         m_device->destroyDescriptorSet(m_blurDescriptorSet);
-        m_device->destroyDescriptorLayout(m_blurDescriptorLayout);
-        m_device->destroyDescriptorLayout(m_ssaoDescriptorLayout);
+        m_device->destroy(m_blurDescriptorLayout);
+        m_device->destroy(m_ssaoDescriptorLayout);
 
         m_device->destroy(m_ssaoTexture->getHandle());
         m_device->destroy(m_noiseTexture->getHandle());

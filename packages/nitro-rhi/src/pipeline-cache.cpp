@@ -5,12 +5,12 @@ namespace nitro::rhi
     PipelineCache::~PipelineCache()
     {
         for (auto &[key, pipeline] : m_graphics)
-            m_device.destroyPipeline(pipeline);
+            m_device.destroy(pipeline);
         for (auto &[key, pipeline] : m_compute)
-            m_device.destroyComputePipeline(pipeline);
+            m_device.destroy(pipeline);
     }
 
-    PipelineRef PipelineCache::get(const PipelineDesc &desc)
+    RHIPipeline *PipelineCache::get(const PipelineDesc &desc)
     {
         PipelineKey key{desc};
 
@@ -18,29 +18,28 @@ namespace nitro::rhi
 
         if (it != m_graphics.end())
         {
-            return it->second;
+            return m_device.resolve(it->second);
         }
 
-        auto pipeline = m_device.createPipeline(key.desc);
-        assert(pipeline && "pipeline creation failed");
+        auto pipeline = m_device.create(key.desc);
         m_graphics.emplace(std::move(key), pipeline);
 
-        return pipeline;
+        return m_device.resolve(pipeline);
     }
-    ComputePipelineRef PipelineCache::get(const ComputePipelineDesc &desc)
+    RHIComputePipeline *PipelineCache::get(const ComputePipelineDesc &desc)
     {
 
         auto it = m_compute.find(desc);
 
         if (it != m_compute.end())
         {
-            return it->second;
+            return m_device.resolve(it->second);
         }
 
-        auto pipeline = m_device.createComputePipeline(desc);
-        assert(pipeline && "pipeline creation failed");
+        auto pipeline = m_device.create(desc);
+
         m_compute[desc] = pipeline;
 
-        return pipeline;
+        return m_device.resolve(pipeline);
     }
 } // namespace nitro::rhi

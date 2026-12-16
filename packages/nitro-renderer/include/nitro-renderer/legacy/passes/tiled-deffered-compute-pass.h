@@ -69,7 +69,7 @@ namespace nitro::renderer
 
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIComputePipeline *m_computePipeline;
 
         PerFrame<TileLightingComputeResource> m_resources;

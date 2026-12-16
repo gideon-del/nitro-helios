@@ -95,7 +95,7 @@ namespace nitro::renderer
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(TonemapPC);
         pipelineDesc.cullMode = rhi::PipelineDesc::CullMode::None;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorSRGB8};
 
         pipelineDesc.shaders.push_back(ctx.shaders.vertex("tonemap"));

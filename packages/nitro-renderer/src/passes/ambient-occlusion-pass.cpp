@@ -73,7 +73,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc pipelineDesc;
 
         pipelineDesc.hasPushConstant = false;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("ambient-occlusion");
         pipelineDesc.threadGroupSizeX = 16;
         pipelineDesc.threadGroupSizeY = 16;

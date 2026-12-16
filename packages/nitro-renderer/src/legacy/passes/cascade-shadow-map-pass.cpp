@@ -15,7 +15,7 @@ namespace nitro::renderer
              rhi::RHIDescriptorBinding::ShaderStage::Vertex,
              3},
         };
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::PipelineDesc pipelineDesc;
         pipelineDesc.depthWrite = true;
@@ -38,7 +38,7 @@ namespace nitro::renderer
             pipelineDesc.shaders.push_back({"main", shaderPath + ".vert.spv", rhi::ShaderStage::Vertex});
         }
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+        m_pipeline = m_device->resolve(m_device->create(pipelineDesc));
 
         for (int i = 0; i < CascadeShadowMapPass::CASCADE_COUNT; i++)
         {
@@ -73,8 +73,8 @@ namespace nitro::renderer
             m_device->destroy(frameResource.uniformBuffer->getHandle());
             m_device->destroyDescriptorSet(frameResource.descriptorSet);
         }
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
-        m_device->destroyPipeline(m_pipeline);
+        m_device->destroy(m_descriptorLayout);
+        m_device->destroy(m_pipeline->getHandle());
     };
 
     void CascadeShadowMapPass::bindResources(const RGResources &resources, const std::vector<RGTextureID> textures)

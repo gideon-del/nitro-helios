@@ -15,7 +15,7 @@ namespace nitro::renderer
 
         rhi::ComputePipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = false;
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("particles-fill");
         pipelineDesc.threadGroupSizeX = 1;
         pipelineDesc.threadGroupSizeY = 1;

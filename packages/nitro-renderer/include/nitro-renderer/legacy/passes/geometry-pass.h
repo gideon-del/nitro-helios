@@ -56,8 +56,8 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         rhi::RHIRenderPass *m_renderPass = nullptr;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
-        rhi::RHIDescriptorLayout *m_materialDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_materialDescriptorLayout;
         PerFrame<GeometryPassResource> m_resources;
 
         bool isSceneBuffersStale(Scene &scene, GeometryPassResource &resource);

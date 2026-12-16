@@ -44,7 +44,7 @@ namespace nitro::renderer
 
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIComputePipeline *m_computePipeline;
         PerFrame<OcclusionCullResource> m_resources;
         bool isSceneStale(Scene &scene, OcclusionCullResource &resource, const OcclusionCullRGResource &rgResources);

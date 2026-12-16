@@ -10,13 +10,13 @@ namespace nitro::renderer
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        m_downSampleDescriptorLayout = m_device->createDescriptorLayout(binding);
+        m_downSampleDescriptorLayout = m_device->create(binding);
 
         std::vector<rhi::RHIDescriptorBinding> upsampleBinding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 4}};
-        m_upSampleDescriptorLayout = m_device->createDescriptorLayout(upsampleBinding);
+        m_upSampleDescriptorLayout = m_device->create(upsampleBinding);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
@@ -35,7 +35,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.name = "main";
         }
 
-        m_downSampleComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_downSampleComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         computePipelineDesc.pushConstantSize = sizeof(UpSamplePushConstant);
         computePipelineDesc.layouts = {m_upSampleDescriptorLayout};
@@ -52,7 +52,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.name = "main";
         }
 
-        m_upSampleComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_upSampleComputePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         for (uint32_t i = 0; i < GaussianBlurPass::GAUSSIAN_MIP_COUNT; i++)
         {
@@ -135,8 +135,8 @@ namespace nitro::renderer
 
     GaussianBlurPass::~GaussianBlurPass()
     {
-        m_device->destroyComputePipeline(m_downSampleComputePipeline);
-        m_device->destroyComputePipeline(m_upSampleComputePipeline);
+        m_device->destroy(m_downSampleComputePipeline->getHandle());
+        m_device->destroy(m_upSampleComputePipeline->getHandle());
 
         for (uint32_t i = 0; i < GaussianBlurPass::GAUSSIAN_MIP_COUNT; i++)
         {
@@ -150,8 +150,8 @@ namespace nitro::renderer
             m_device->destroyDescriptorSet(m_upSampleBlurMips[i].verticalDescriptorSet);
         }
 
-        m_device->destroyDescriptorLayout(m_upSampleDescriptorLayout);
-        m_device->destroyDescriptorLayout(m_downSampleDescriptorLayout);
+        m_device->destroy(m_upSampleDescriptorLayout);
+        m_device->destroy(m_downSampleDescriptorLayout);
     };
 
     void GaussianBlurPass::resize(uint32_t width, uint32_t height)

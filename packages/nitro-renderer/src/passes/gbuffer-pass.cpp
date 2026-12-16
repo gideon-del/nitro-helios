@@ -79,7 +79,7 @@ namespace nitro::renderer
         pipelineDesc.shaders.push_back(ctx.shaders.vertex("gbuffer"));
         pipelineDesc.shaders.push_back(ctx.shaders.fragment("gbuffer"));
 
-        pipelineDesc.layouts = {layout, ctx.request.sceneData->materialTextureLayout};
+        pipelineDesc.layouts = {layout->getHandle(), ctx.request.sceneData->materialTextureLayout};
         pipelineDesc.vertexLayout = geometry::Vertex::getVertexLayout();
         pipelineDesc.hasPushConstant = false;
 
@@ -101,9 +101,7 @@ namespace nitro::renderer
 
         auto uboHandle = ctx.builder.createBuffer("GBuffer/UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(GeometryCameraBuffer)), uboOptions);
 
-        auto uboPhysicalHandle = ctx.builder.get(uboHandle)->physicalHandle;
-
-        GeometryCameraBuffer camera{
+            GeometryCameraBuffer camera{
             .view = ctx.request.camera.view,
             .proj = ctx.request.camera.proj};
 

@@ -27,6 +27,6 @@ add_executable(nitro-rhi-tests ${NITRO_RHI_TESTS})
 target_link_libraries(nitro-rhi-tests PRIVATE nitro-rhi Catch2::Catch2WithMain nitro-rhi-test-support) 
 
 include(Catch)
-catch_discover_tests(nitro-rhi-tests)       
+catch_discover_tests(nitro-rhi-tests DISCOVERY_MODE PRE_TEST)       
 
 endif()

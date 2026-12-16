@@ -377,10 +377,10 @@ namespace nitro::rhi::vulkan
         }
         std::vector<VkDescriptorSetLayout> descriptorLayouts;
 
-        for (auto &layout : desc.layouts)
+        for (auto &layoutHandle : desc.layouts)
         {
             VulkanDescriptorLayout *vkLayout =
-                reinterpret_cast<VulkanDescriptorLayout *>(layout);
+                static_cast<VulkanDescriptorLayout *>(m_device->resolve(layoutHandle));
             descriptorLayouts.push_back(vkLayout->descriptorSetLayout);
         }
 

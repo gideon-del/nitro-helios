@@ -28,7 +28,7 @@ namespace nitro::renderer
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIComputePipeline *m_computePipeline;
         PerFrame<SingleInputPassResource> m_resources;
     };

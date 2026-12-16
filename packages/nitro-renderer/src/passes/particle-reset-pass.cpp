@@ -33,7 +33,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(PushConstant);
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("particle-reset");
         pipelineDesc.threadGroupSizeX = 64;
         pipelineDesc.threadGroupSizeY = 1;

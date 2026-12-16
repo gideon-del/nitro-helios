@@ -44,7 +44,7 @@ namespace nitro::renderer
         rhi::ComputePipelineDesc pipelineDesc;
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(BilateralBlurPushConstant);
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.shader = ctx.shaders.compute("bilateral-blur");
         pipelineDesc.threadGroupSizeX = 16;
         pipelineDesc.threadGroupSizeY = 16;

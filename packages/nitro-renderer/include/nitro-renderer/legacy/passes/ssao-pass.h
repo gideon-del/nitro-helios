@@ -51,10 +51,10 @@ namespace nitro::renderer
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
-        rhi::RHIDescriptorLayout *m_ssaoDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_ssaoDescriptorLayout;
         rhi::RHIComputePipeline *m_ssaoComputePipeline;
 
-        rhi::RHIDescriptorLayout *m_blurDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_blurDescriptorLayout;
         rhi::RHIComputePipeline *m_blurComputePipeline;
         rhi::RHIDescriptorSet *m_blurDescriptorSet;
 

@@ -46,7 +46,7 @@ namespace nitro::renderer
         pipelineDesc.hasPushConstant = true;
         pipelineDesc.pushConstantSize = sizeof(ShadowPushConstant);
         pipelineDesc.depthBias = {.constant = settings.biasConstant, .slope = settings.biasSlope};
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.vertexLayout = geometry::Vertex::getPositionOnlyLayout();
 
         auto *pipeline = ctx.pipelines.get(pipelineDesc);

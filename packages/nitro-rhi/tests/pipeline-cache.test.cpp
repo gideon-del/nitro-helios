@@ -122,14 +122,14 @@ TEST_CASE("Cache should return different pipeline")
         rhi::PipelineCache cache{device};
         rhi::PipelineDesc firstDesc;
         firstDesc.layouts = {
-            &firstLayout,
-            &secondLayout};
+            firstLayout.getHandle(),
+            secondLayout.getHandle()};
         auto a = cache.get(firstDesc);
 
         rhi::PipelineDesc secondDesc;
         secondDesc.layouts = {
-            &secondLayout,
-            &firstLayout,
+            secondLayout.getHandle(),
+            firstLayout.getHandle(),
         };
 
         auto b = cache.get(secondDesc);

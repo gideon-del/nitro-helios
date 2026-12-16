@@ -76,9 +76,9 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
         rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_uniformBufferDescriptorLayout;
-        rhi::RHIDescriptorLayout *m_gBufferDescriptorLayout;
-        rhi::RHIDescriptorLayout *m_shadowDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_uniformBufferDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_gBufferDescriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_shadowDescriptorLayout;
         PerFrame<DeferredLightingResource> m_resources;
         rhi::RHIRenderPass *m_renderPass;
     };

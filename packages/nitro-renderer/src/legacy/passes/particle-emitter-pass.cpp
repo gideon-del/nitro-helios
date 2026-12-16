@@ -18,7 +18,7 @@ namespace nitro::renderer
              4},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        m_descriptorLayout = m_device->create(bindings);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
@@ -41,7 +41,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
     };
@@ -49,8 +49,8 @@ namespace nitro::renderer
     ParticleEmitterPass::~ParticleEmitterPass()
     {
         m_device->destroyDescriptorSet(m_descriptorSet);
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_computePipeline->getHandle());
+        m_device->destroy(m_descriptorLayout);
     }
 
     void ParticleEmitterPass::uploadInitialEmitter(const RGResources &resources, const RGBufferID emitterID)

@@ -13,7 +13,7 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(binding);
+        m_descriptorLayout = m_device->create(binding);
 
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
@@ -32,7 +32,7 @@ namespace nitro::renderer
             computePipelineDesc.shader.name = "main";
         }
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
         m_resources.create(rhi::kMaxFramesInFlight,
                            [&](uint32_t frameIdx)
@@ -63,13 +63,13 @@ namespace nitro::renderer
     BrightnessPass::~BrightnessPass()
     {
         m_device->destroy(m_brightnessTexture->getHandle());
-        m_device->destroyComputePipeline(m_computePipeline);
+        m_device->destroy(m_computePipeline->getHandle());
         for (auto &resource : m_resources)
         {
 
             m_device->destroyDescriptorSet(resource.descriptorSet);
         }
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
+        m_device->destroy(m_descriptorLayout);
     }
 
     void BrightnessPass::resize(uint32_t width, uint32_t height)

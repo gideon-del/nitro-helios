@@ -36,7 +36,7 @@ namespace nitro::renderer
         std::shared_ptr<rhi::RHIDevice> m_device;
         uint32_t m_width, m_height;
         rhi::RHIComputePipeline *m_computePipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         PerFrame<CombineTexturePassResource> m_resources;
     };
 } // namespace nitro::renderer

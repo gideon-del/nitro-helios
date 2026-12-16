@@ -29,7 +29,7 @@ namespace nitro::renderer
         pipelineDesc.depthTest = rhi::CompareOp::Less;
         pipelineDesc.depthWrite = true;
 
-        pipelineDesc.layouts = {layout};
+        pipelineDesc.layouts = {layout->getHandle()};
         pipelineDesc.vertexLayout = geometry::Vertex::getPositionOnlyLayout();
         pipelineDesc.depthAttachmentFormat = rhi::TextureDesc::ImageFormat::Depth32Float;
         pipelineDesc.hasDepth = true;

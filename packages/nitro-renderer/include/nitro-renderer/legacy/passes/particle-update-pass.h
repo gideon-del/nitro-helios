@@ -46,7 +46,7 @@ namespace nitro::renderer
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
         rhi::RHIComputePipeline *m_computePipeline;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
+        rhi::RHIDescriptorLayoutHandle m_descriptorLayout;
         rhi::RHIDescriptorSet *m_descriptorSet;
         bool m_uploadedParticles = false;
     };
