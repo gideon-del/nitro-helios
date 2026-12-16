@@ -25,6 +25,7 @@ src/vulkan/vulkan-compute-pipeline.cpp
 src/vulkan/vulkan-sampler.cpp
 src/vulkan/vulkan-heap.cpp
 src/vulkan/vulkan-descriptor-allocator.cpp
+src/vulkan/vulkan-descriptor-set-allocator.cpp
 )
 
 

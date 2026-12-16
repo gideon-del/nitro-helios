@@ -16,7 +16,7 @@ namespace nitro::renderer
             [&](uint32_t frameIdx)
             {
                 MaterialManagerFrameResource r{};
-                r.textureSet = m_device->createDescriptorSet(m_textureLayout);
+                r.textureSet = m_device->create(m_textureLayout);
                 return r;
             });
 
@@ -28,7 +28,7 @@ namespace nitro::renderer
         for (auto &resource : m_resources)
         {
             m_device->destroy(resource.materialBuffer->getHandle());
-            m_device->destroyDescriptorSet(resource.textureSet);
+            m_device->destroy(resource.textureSet);
         }
         m_device->destroy(m_textureLayout);
     }
@@ -176,7 +176,7 @@ namespace nitro::renderer
     }
     void MaterialManager::writeTextureSet(uint32_t frameIdx)
     {
-        auto *set = m_resources.current(frameIdx).textureSet;
+        auto *set = m_device->resolve(m_resources.current(frameIdx).textureSet);
         set->writeBindlessTextures(m_textures, 0);
         set->writeSampler(m_device->defaultSamplers().anisotropicRepeat, 1);
         set->commit();

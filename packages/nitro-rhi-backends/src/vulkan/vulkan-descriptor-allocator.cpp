@@ -53,7 +53,7 @@ namespace nitro::rhi::vulkan
         checkVkResult(result, "Failed to allocate frame descriptor set");
 
         if (frame.wrapperCount == frame.wrappers.size())
-            frame.wrappers.push_back(std::make_unique<VulkanDescriptorSet>(&m_device, layout, vkSet, false));
+            frame.wrappers.push_back(std::make_unique<VulkanDescriptorSet>(&m_device, layout, vkSet, frame.current, false));
         else
             frame.wrappers[frame.wrapperCount]->reset(layout, vkSet);
         return frame.wrappers[frame.wrapperCount++].get();

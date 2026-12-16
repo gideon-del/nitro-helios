@@ -60,7 +60,7 @@ namespace nitro::renderer
                                std::vector<DebugVertex> zeros(DebugDrawPass::MAX_LINES * 2, DebugVertex{});
                                resource.vertexStorageBuffer->upload(zeros.data(), sizeof(DebugVertex) * zeros.size());
 
-                               resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+                               resource.descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
 
                                resource.descriptorSet->writeBuffer(resource.vertexStorageBuffer, 2);
                                resource.descriptorSet->commit();
@@ -73,7 +73,7 @@ namespace nitro::renderer
         for (auto &resource : m_resources)
         {
             m_device->destroy(resource.vertexStorageBuffer->getHandle());
-            m_device->destroyDescriptorSet(resource.descriptorSet);
+            m_device->destroy(resource.descriptorSet->getHandle());
         }
 
         m_device->destroy(m_pipeline->getHandle());

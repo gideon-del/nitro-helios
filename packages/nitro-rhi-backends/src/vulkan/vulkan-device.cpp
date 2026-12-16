@@ -413,7 +413,7 @@ namespace nitro::rhi::vulkan
         return props.limits.timestampPeriod;
     }
 
-    VulkanDevice::VulkanDevice(void *window)
+    VulkanDevice::VulkanDevice(void *window) : m_setAllocator(*this)
     {
 
         m_instance = create_instance();
@@ -542,12 +542,19 @@ namespace nitro::rhi::vulkan
             NITRO_SCOPED_TIMER("shutdown: compute pipeline");
             m_computePipelines.clear();
         }
+        m_frames.clear();
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor sets");
+            m_descriptorSets.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor set allocator");
+            m_setAllocator.clear();
+        }
         {
             NITRO_SCOPED_TIMER("shutdown: descriptor layouts");
             m_descriptorLayouts.clear();
         }
-
-        m_frames.clear();
 
         {
             NITRO_SCOPED_TIMER("shutdown: samplers");
@@ -728,20 +735,26 @@ namespace nitro::rhi::vulkan
         m_pipelines.retire(handle, m_frameNumber);
     }
 
-    RHIDescriptorSet *VulkanDevice::createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc)
+    DescriptorSetHandle VulkanDevice::create(const RHIDescriptorLayoutHandle &layoutHandle)
     {
-        auto *vulkanDescriptorLayout = m_descriptorLayouts.get(layoutHandle);
-        assert(vulkanDescriptorLayout && "Stale or Invalid handle");
-        VkDescriptorSet descriptorSet = vulkanDescriptorLayout->allocateDescriptorSet();
+        auto layout = m_descriptorLayouts.get(layoutHandle);
 
-        auto rhiSet = new VulkanDescriptorSet(this, vulkanDescriptorLayout, descriptorSet);
-        m_liveSets[rhiSet] = loc;
-        return rhiSet;
+        assert(layout && "Stale or invalid handle");
+
+        DescriptorAllocation alloc = !layout->hasBindless() ? m_setAllocator.allocate(layout->descriptorSetLayout) : DescriptorAllocation{.set = layout->allocateDescriptorSet(), .pool = layout->descriptorPool};
+        auto handle = m_descriptorSets.add(std::make_unique<VulkanDescriptorSet>(this, layout, alloc.set, alloc.pool, true));
+        assignHandle(*resolve(handle), handle);
+
+        return handle;
     }
-    void VulkanDevice::destroyDescriptorSet(RHIDescriptorSet *set)
+    RHIDescriptorSet *VulkanDevice::resolve(const DescriptorSetHandle &handle)
     {
-        m_liveSets.erase(set);
-        delete set;
+        return m_descriptorSets.get(handle);
+    }
+
+    void VulkanDevice::destroy(const DescriptorSetHandle &handle)
+    {
+        m_descriptorSets.retire(handle, m_frameNumber);
     }
 
     RHITimer *VulkanDevice::createTimer()
@@ -1056,6 +1069,7 @@ namespace nitro::rhi::vulkan
         m_textures.collect(completed);
         m_buffers.collect(completed);
         m_heaps.collect(completed);
+        m_descriptorSets.collect(completed);
         m_descriptorLayouts.collect(completed);
         m_pipelines.collect(completed);
         m_computePipelines.collect(completed);

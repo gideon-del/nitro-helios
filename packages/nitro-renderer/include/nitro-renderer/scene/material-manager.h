@@ -47,7 +47,7 @@ namespace nitro::renderer
     {
         rhi::RHIBuffer *materialBuffer = nullptr;
         size_t capacity = 1024;
-        rhi::RHIDescriptorSet *textureSet = nullptr;
+        rhi::DescriptorSetHandle textureSet;
     };
     static constexpr uint8_t kAllFrames = (1 << rhi::kMaxFramesInFlight) - 1;
     class MaterialManager
@@ -103,7 +103,7 @@ namespace nitro::renderer
         addTexture(const assets::TextureHandle &handle, rhi::TextureDesc::ImageFormat format);
 
         rhi::RHIDescriptorLayoutHandle textureLayout() const { return m_textureLayout; }
-        rhi::RHIDescriptorSet *textureSet() { return m_resources.current(m_device->getCurrentFrameIndex()).textureSet; }
+        rhi::RHIDescriptorSet *textureSet() { return m_device->resolve(m_resources.current(m_device->getCurrentFrameIndex()).textureSet); }
 
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;

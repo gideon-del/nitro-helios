@@ -94,7 +94,7 @@ namespace nitro::renderer
         for (int i = 0; i < 6; i++)
         {
 
-            rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+            rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
             rhi::TextureBinding textureBinding;
             textureBinding.texture = sourceTexture;
             textureBinding.sampler = device->defaultSamplers().linearRepeat;
@@ -137,7 +137,7 @@ namespace nitro::renderer
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
         device->destroy(descriptorLayout);
 
@@ -187,7 +187,7 @@ namespace nitro::renderer
             textureBinding.texture = environment;
             textureBinding.sampler = device->defaultSamplers().linearClamp;
 
-            rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+            rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
             descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
             rhi::TextureSubresource subresource{};
             subresource.baseMip = 0;
@@ -232,7 +232,7 @@ namespace nitro::renderer
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
         device->destroy(descriptorLayout);
 
@@ -284,7 +284,7 @@ namespace nitro::renderer
                 rhi::TextureBinding textureBinding;
                 textureBinding.texture = environment;
                 textureBinding.sampler = device->defaultSamplers().linearRepeat;
-                rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+                rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
                 descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
                 rhi::TextureSubresource subresource{};
                 subresource.baseMip = mip;
@@ -336,7 +336,7 @@ namespace nitro::renderer
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
         device->destroy(descriptorLayout);
 
@@ -377,7 +377,7 @@ namespace nitro::renderer
         computePipelineDesc.shader = shaderDesc;
 
         rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
-        rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+        rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
 
         descriptorSet->writeStorageImage(brdfLutTexture, 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
         descriptorSet->commit();
@@ -406,7 +406,7 @@ namespace nitro::renderer
         cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
         device->destroy(computePipeline->getHandle());
-        device->destroyDescriptorSet(descriptorSet);
+        device->destroy(descriptorSet->getHandle());
         device->destroy(descriptorLayout);
 
         return brdfLutTexture;

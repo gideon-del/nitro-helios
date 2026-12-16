@@ -46,8 +46,9 @@ namespace nitro::rhi
         virtual RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) = 0;
         virtual void destroy(const RHIDescriptorLayoutHandle &handle) = 0;
 
-        virtual RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) = 0;
-        virtual void destroyDescriptorSet(RHIDescriptorSet *set) = 0;
+        virtual DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) = 0;
+        virtual RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) = 0;
+        virtual void destroy(const DescriptorSetHandle &handle) = 0;
 
         virtual RHITimer *createTimer() = 0;
         virtual void destroyTimer(RHITimer *timer) = 0;
@@ -100,5 +101,6 @@ namespace nitro::rhi
         static void assignHandle(RHIDescriptorLayout &layout, RHIDescriptorLayoutHandle handle) { layout.m_handle = handle; }
         static void assignHandle(RHIPipeline &pipline, PipelineHandle handle) { pipline.m_handle = handle; }
         static void assignHandle(RHIComputePipeline &pipline, ComputePipelineHandle handle) { pipline.m_handle = handle; }
+        static void assignHandle(RHIDescriptorSet &set, DescriptorSetHandle &handle) { set.m_handle = handle; }
     };
 }

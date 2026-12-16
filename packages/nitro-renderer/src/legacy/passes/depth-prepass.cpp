@@ -59,7 +59,7 @@ namespace nitro::renderer
 
                 resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
 
-                resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+                resource.descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
 
                 return resource;
             });
@@ -70,7 +70,7 @@ namespace nitro::renderer
         for (auto &resource : m_resources)
         {
             m_device->destroy(resource.uniformBuffer->getHandle());
-            m_device->destroyDescriptorSet(resource.descriptorSet);
+            m_device->destroy(resource.descriptorSet->getHandle());
         }
         m_device->destroy(m_descriptorLayout);
 

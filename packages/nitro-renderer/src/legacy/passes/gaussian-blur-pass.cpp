@@ -68,8 +68,8 @@ namespace nitro::renderer
             downSampleMip.horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             downSampleMip.width = textureWidth;
             downSampleMip.height = textureHeight;
-            downSampleMip.horizontalDescriptorSet = m_device->createDescriptorSet(m_downSampleDescriptorLayout);
-            downSampleMip.verticalDescriptorSet = m_device->createDescriptorSet(m_downSampleDescriptorLayout);
+            downSampleMip.horizontalDescriptorSet = m_device->resolve(m_device->create(m_downSampleDescriptorLayout));
+            downSampleMip.verticalDescriptorSet = m_device->resolve(m_device->create(m_downSampleDescriptorLayout));
             m_downSampleBlurMips[i] = downSampleMip;
 
             GaussianBlurMip upSampleMip;
@@ -77,8 +77,8 @@ namespace nitro::renderer
             upSampleMip.horizontalScratch = m_device->resolve(m_device->create(textureDesc));
             upSampleMip.width = textureWidth;
             upSampleMip.height = textureHeight;
-            upSampleMip.horizontalDescriptorSet = m_device->createDescriptorSet(m_upSampleDescriptorLayout);
-            upSampleMip.verticalDescriptorSet = m_device->createDescriptorSet(m_upSampleDescriptorLayout);
+            upSampleMip.horizontalDescriptorSet = m_device->resolve(m_device->create(m_upSampleDescriptorLayout));
+            upSampleMip.verticalDescriptorSet = m_device->resolve(m_device->create(m_upSampleDescriptorLayout));
             m_upSampleBlurMips[i] = upSampleMip;
         }
         rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
@@ -144,10 +144,10 @@ namespace nitro::renderer
             m_device->destroy(m_downSampleBlurMips[i].horizontalScratch->getHandle());
             m_device->destroy(m_upSampleBlurMips[i].texture->getHandle());
             m_device->destroy(m_upSampleBlurMips[i].horizontalScratch->getHandle());
-            m_device->destroyDescriptorSet(m_downSampleBlurMips[i].horizontalDescriptorSet);
-            m_device->destroyDescriptorSet(m_downSampleBlurMips[i].verticalDescriptorSet);
-            m_device->destroyDescriptorSet(m_upSampleBlurMips[i].horizontalDescriptorSet);
-            m_device->destroyDescriptorSet(m_upSampleBlurMips[i].verticalDescriptorSet);
+            m_device->destroy(m_downSampleBlurMips[i].horizontalDescriptorSet->getHandle());
+            m_device->destroy(m_downSampleBlurMips[i].verticalDescriptorSet->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].horizontalDescriptorSet->getHandle());
+            m_device->destroy(m_upSampleBlurMips[i].verticalDescriptorSet->getHandle());
         }
 
         m_device->destroy(m_upSampleDescriptorLayout);

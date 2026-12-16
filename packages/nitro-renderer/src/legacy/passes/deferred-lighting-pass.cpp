@@ -90,12 +90,12 @@ namespace nitro::renderer
                 uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
 
                 resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
-                resource.mainDescriptorSet = m_device->createDescriptorSet(m_uniformBufferDescriptorLayout);
+                resource.mainDescriptorSet = m_device->resolve(m_device->create(m_uniformBufferDescriptorLayout));
                 resource.mainDescriptorSet->writeBuffer(resource.uniformBuffer, 2);
                 resource.mainDescriptorSet->commit();
 
-                resource.gBufferDescriptorSet = m_device->createDescriptorSet(m_gBufferDescriptorLayout);
-                resource.shadowDescriptorSet = m_device->createDescriptorSet(m_shadowDescriptorLayout);
+                resource.gBufferDescriptorSet = m_device->resolve(m_device->create(m_gBufferDescriptorLayout));
+                resource.shadowDescriptorSet = m_device->resolve(m_device->create(m_shadowDescriptorLayout));
 
                 return resource;
             });
@@ -165,9 +165,9 @@ namespace nitro::renderer
         for (auto &resource : m_resources)
         {
             m_device->destroy(resource.uniformBuffer->getHandle());
-            m_device->destroyDescriptorSet(resource.gBufferDescriptorSet);
-            m_device->destroyDescriptorSet(resource.mainDescriptorSet);
-            m_device->destroyDescriptorSet(resource.shadowDescriptorSet);
+            m_device->destroy(resource.gBufferDescriptorSet->getHandle());
+            m_device->destroy(resource.mainDescriptorSet->getHandle());
+            m_device->destroy(resource.shadowDescriptorSet->getHandle());
         }
 
         m_device->destroy(m_gBufferDescriptorLayout);

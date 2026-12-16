@@ -15,6 +15,7 @@ namespace nitro::rhi::vulkan
         VkDescriptorType getBufferType(uint32_t binding);
         VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
         VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
+        bool hasBindless() const { return descriptorPool != VK_NULL_HANDLE; }
 
     private:
         VulkanDevice *m_device;

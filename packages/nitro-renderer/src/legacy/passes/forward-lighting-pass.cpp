@@ -51,12 +51,12 @@ namespace nitro::renderer
                                uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
 
                                resource.uniformBuffer = m_device->resolve(m_device->create(uboDesc));
-                               resource.mainDescriptorSet = m_device->createDescriptorSet(m_mainDescriptorLayout);
+                               resource.mainDescriptorSet = m_device->resolve(m_device->create(m_mainDescriptorLayout));
 
                                resource.mainDescriptorSet->writeBuffer(resource.uniformBuffer, 2);
                                resource.mainDescriptorSet->commit();
 
-                               resource.shadowDescriptorSet = m_device->createDescriptorSet(m_shadowDescriptorLayout);
+                               resource.shadowDescriptorSet = m_device->resolve(m_device->create(m_shadowDescriptorLayout));
                                for (uint32_t j = 0; j < cascades.size(); j++)
                                {
                                    rhi::TextureBinding textureBinding;

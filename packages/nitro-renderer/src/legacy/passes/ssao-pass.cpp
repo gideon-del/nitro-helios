@@ -103,12 +103,12 @@ namespace nitro::renderer
 
                 resource.randomSampleBuffer = m_device->resolve(m_device->create(bufferDesc));
 
-                resource.descriptorSet = m_device->createDescriptorSet(m_ssaoDescriptorLayout);
+                resource.descriptorSet = m_device->resolve(m_device->create(m_ssaoDescriptorLayout));
 
                 return resource;
             });
 
-        m_blurDescriptorSet = m_device->createDescriptorSet(m_blurDescriptorLayout);
+        m_blurDescriptorSet = m_device->resolve(m_device->create(m_blurDescriptorLayout));
 
         rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
 
@@ -125,13 +125,13 @@ namespace nitro::renderer
     {
         for (auto &resource : m_resources)
         {
-            m_device->destroyDescriptorSet(resource.descriptorSet);
+            m_device->destroy(resource.descriptorSet->getHandle());
             m_device->destroy(resource.randomSampleBuffer->getHandle());
         }
 
         m_device->destroy(m_blurComputePipeline->getHandle());
         m_device->destroy(m_ssaoComputePipeline->getHandle());
-        m_device->destroyDescriptorSet(m_blurDescriptorSet);
+        m_device->destroy(m_blurDescriptorSet->getHandle());
         m_device->destroy(m_blurDescriptorLayout);
         m_device->destroy(m_ssaoDescriptorLayout);
 

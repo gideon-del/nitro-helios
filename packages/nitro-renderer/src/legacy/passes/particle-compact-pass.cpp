@@ -43,7 +43,7 @@ namespace nitro::renderer
 
         m_computePipeline = m_device->resolve(m_device->create(computePipelineDesc));
 
-        m_descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+        m_descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
     };
 
     void ParticleCompactPass::bindResources(const RGResources &resources, const ParticleCompactResourceIDs &ids)
@@ -67,7 +67,7 @@ namespace nitro::renderer
 
     ParticleCompactPass::~ParticleCompactPass()
     {
-        m_device->destroyDescriptorSet(m_descriptorSet);
+        m_device->destroy(m_descriptorSet->getHandle());
         m_device->destroy(m_computePipeline->getHandle());
         m_device->destroy(m_descriptorLayout);
     }

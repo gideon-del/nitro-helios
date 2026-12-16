@@ -87,7 +87,7 @@ namespace nitro::renderer
         firstMip.width = texWidth;
         firstMip.height = texHeight;
         firstMip.mip = m_device->resolve(m_device->create(textureDesc));
-        firstMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+        firstMip.descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
 
         m_autoExposureMips.push_back(firstMip);
 
@@ -102,7 +102,7 @@ namespace nitro::renderer
             autoExposureMip.width = texWidth;
             autoExposureMip.height = texHeight;
             autoExposureMip.mip = m_device->resolve(m_device->create(textureDesc));
-            autoExposureMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+            autoExposureMip.descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
             rhi::TextureBinding textureBinding;
 
             textureBinding.texture = m_autoExposureMips[lastMip].mip;
@@ -137,7 +137,7 @@ namespace nitro::renderer
         for (auto &exposureMip : m_autoExposureMips)
         {
             m_device->destroy(exposureMip.mip->getHandle());
-            m_device->destroyDescriptorSet(exposureMip.descriptorSet);
+            m_device->destroy(exposureMip.descriptorSet->getHandle());
         }
     }
     AutoExposurePass::~AutoExposurePass()

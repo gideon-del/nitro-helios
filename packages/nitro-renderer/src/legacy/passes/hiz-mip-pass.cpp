@@ -47,7 +47,7 @@ namespace nitro::renderer
 
                 for (int i = 0; i < HIZ_MIP_COUNT; i++)
                 {
-                    resource.descriptorSets[i] = m_device->createDescriptorSet(m_descriptorLayout);
+                    resource.descriptorSets[i] = m_device->resolve(m_device->create(m_descriptorLayout));
                 }
 
                 return resource;
@@ -63,7 +63,7 @@ namespace nitro::renderer
 
             for (int i = 0; i < HIZ_MIP_COUNT; i++)
             {
-                m_device->destroyDescriptorSet(resource.descriptorSets[i]);
+                m_device->destroy(resource.descriptorSets[i]->getHandle());
             }
         }
 

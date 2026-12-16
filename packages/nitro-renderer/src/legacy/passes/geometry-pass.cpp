@@ -58,7 +58,7 @@ namespace nitro::renderer
                 bufferDesc.usage = rhi::BufferDesc::Usage::Uniform;
                 GeometryPassResource resource;
                 resource.uniformBuffer = m_device->resolve(m_device->create(bufferDesc));
-                resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
+                resource.descriptorSet = m_device->resolve(m_device->create(m_descriptorLayout));
 
                 return resource;
             });
@@ -114,7 +114,7 @@ namespace nitro::renderer
         for (auto &frameResource : m_resources)
         {
             m_device->destroy(frameResource.uniformBuffer->getHandle());
-            m_device->destroyDescriptorSet(frameResource.descriptorSet);
+            m_device->destroy(frameResource.descriptorSet->getHandle());
         }
 
         m_device->destroy(m_pipeline->getHandle());

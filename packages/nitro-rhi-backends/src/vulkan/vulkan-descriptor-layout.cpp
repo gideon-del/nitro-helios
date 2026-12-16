@@ -6,7 +6,6 @@
 namespace nitro::rhi::vulkan
 {
 
-    static int kDescriptorLayoutCount = 0;
     VkDescriptorType convertToDescriptorType(RHIDescriptorBinding::Type type)
     {
         switch (type)
@@ -69,7 +68,7 @@ namespace nitro::rhi::vulkan
         : m_device(device),
           m_bindings(bindings.begin(), bindings.end())
     {
-        ++kDescriptorLayoutCount;
+
         std::vector<VkDescriptorSetLayoutBinding> descriptorBindings(bindings.size());
         std::vector<VkDescriptorPoolSize> poolSizes(bindings.size());
         std::vector<VkDescriptorBindingFlags> bindingFlags(bindings.size());
@@ -106,6 +105,8 @@ namespace nitro::rhi::vulkan
             descriptorInfo.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
         checkVkResult(vkCreateDescriptorSetLayout(m_device->device, &descriptorInfo, nullptr, &descriptorSetLayout), "Failed to create descriptor layout");
 
+        if (!hasBindless)
+            return;
         VkDescriptorPoolCreateInfo descriptorPoolInfo{};
         descriptorPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         descriptorPoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
@@ -120,8 +121,7 @@ namespace nitro::rhi::vulkan
 
     VulkanDescriptorLayout::~VulkanDescriptorLayout()
     {
-        --kDescriptorLayoutCount;
-        std::cout << "Vulkan Descriptor Layout destroyed. Total Left: " << kDescriptorLayoutCount << std::endl;
+
         if (descriptorPool != VK_NULL_HANDLE)
             vkDestroyDescriptorPool(m_device->device, descriptorPool, nullptr);
         if (descriptorSetLayout != VK_NULL_HANDLE)
@@ -130,8 +130,7 @@ namespace nitro::rhi::vulkan
 
     VkDescriptorSet VulkanDescriptorLayout::allocateDescriptorSet()
     {
-        static uint32_t allocations = 0;
-        std::cout << "Descriptor Set #" << ++allocations << '\n';
+
         VkDescriptorSetAllocateInfo allocateInfo{};
         allocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         allocateInfo.descriptorPool = descriptorPool;

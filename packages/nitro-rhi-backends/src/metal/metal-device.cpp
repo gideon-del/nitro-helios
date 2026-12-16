@@ -67,7 +67,7 @@ namespace nitro::rhi::metal
 
         m_computePipelines.clear();
         m_pipelines.clear();
-
+        m_descriptorSets.clear();
         m_descriptorLayouts.clear();
 
         ImNodes::DestroyContext();
@@ -130,18 +130,28 @@ namespace nitro::rhi::metal
     {
         m_descriptorLayouts.retire(handle, retireAt());
     }
-
-    RHIDescriptorSet *MetalDevice::createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc)
+    DescriptorSetHandle MetalDevice::create(const RHIDescriptorLayoutHandle &layoutHandle)
     {
         auto *metalLayout = m_descriptorLayouts.get(layoutHandle);
 
         assert(metalLayout && "Stale or Invalid handle");
-        return new MetalDescriptorSet(this, metalLayout);
+
+        auto handle = m_descriptorSets.add(std::make_unique<MetalDescriptorSet>(this, metalLayout));
+
+        assignHandle(*resolve(handle), handle);
+
+        return handle;
     }
-    void MetalDevice::destroyDescriptorSet(RHIDescriptorSet *set)
+    RHIDescriptorSet *MetalDevice::resolve(const DescriptorSetHandle &handle)
     {
-        delete set;
+        return m_descriptorSets.get(handle);
     }
+
+    void MetalDevice::destroy(const DescriptorSetHandle &handle)
+    {
+        m_descriptorSets.retire(handle, retireAt());
+    }
+
     RHIRenderPass *MetalDevice::createRenderPass(const RenderPassDesc &desc)
     {
         return new MetalRenderPass(this, desc);
@@ -243,6 +253,7 @@ namespace nitro::rhi::metal
         m_heaps.collect(completed);
         m_computePipelines.collect(completed);
         m_pipelines.collect(completed);
+        m_descriptorSets.collect(completed);
         m_descriptorLayouts.collect(completed);
     }
     RHICommandBuffer *MetalDevice::createCommandBuffer()

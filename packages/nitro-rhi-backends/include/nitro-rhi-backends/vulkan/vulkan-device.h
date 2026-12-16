@@ -15,6 +15,7 @@
 #include "nitro-rhi/resource-store.h"
 #include "nitro-rhi/rhi-pipeline.h"
 #include "nitro-rhi/rhi-compute-pipeline.h"
+#include "nitro-rhi-backends/vulkan/vulkan-descriptor-set-allocator.h"
 
 struct VmaAllocator_T;
 typedef VmaAllocator_T *VmaAllocator;
@@ -42,6 +43,7 @@ namespace nitro::rhi::vulkan
     class VulkanDescriptorLayout;
     class VulkanPipeline;
     class VulkanComputePipeline;
+    class VulkanDescriptorSet;
     class VulkanDevice : public RHIDevice
     {
 
@@ -55,8 +57,9 @@ namespace nitro::rhi::vulkan
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
         void destroy(const RHIDescriptorLayoutHandle &handle) override;
 
-        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override;
-        void destroyDescriptorSet(RHIDescriptorSet *set) override;
+        DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override;
+        RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override;
+        void destroy(const DescriptorSetHandle &handle) override;
 
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
@@ -135,17 +138,19 @@ namespace nitro::rhi::vulkan
         RHIPool<VulkanSampler> m_samplers;
         VulkanSamplerCache m_samplerCache;
         DefaultSamplers m_defaultSamplers;
+
+        VulkanDescriptorSetAllocator m_setAllocator;
+
         std::unordered_map<RHITextureHandle, VkDescriptorSet, RHITextureHandleHash> m_imguiTextureCache;
         bool m_mutableComparisonSamplers = false;
 
         ResourceStore<VulkanTexture, RHITextureTag> m_textures;
         ResourceStore<VulkanBuffer, RHIBufferTag> m_buffers;
         ResourceStore<VulkanHeap, RHIHeapTag> m_heaps;
+        ResourceStore<VulkanDescriptorSet, DescriptorSetTag> m_descriptorSets;
         ResourceStore<VulkanDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
         ResourceStore<VulkanPipeline, PipelineTag> m_pipelines;
         ResourceStore<VulkanComputePipeline, ComputePipelineTag> m_computePipelines;
-
-        std::unordered_map<RHIDescriptorSet *, std::source_location> m_liveSets;
 
         std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
         std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;

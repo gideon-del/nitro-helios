@@ -16,6 +16,7 @@ namespace nitro::rhi::metal
     class MetalDescriptorLayout;
     class MetalPipeline;
     class MetalComputePipeline;
+    class MetalDescriptorSet;
 
     class MetalDevice : public RHIDevice
     {
@@ -28,8 +29,10 @@ namespace nitro::rhi::metal
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
         void destroy(const RHIDescriptorLayoutHandle &handle) override;
 
-        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override;
-        void destroyDescriptorSet(RHIDescriptorSet *set) override;
+        DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override;
+        RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override;
+        void destroy(const DescriptorSetHandle &handle) override;
+
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
 
@@ -111,6 +114,7 @@ namespace nitro::rhi::metal
         ResourceStore<MetalTexture, RHITextureTag> m_textures;
         ResourceStore<MetalBuffer, RHIBufferTag> m_buffers;
         ResourceStore<MetalHeap, RHIHeapTag> m_heaps;
+        ResourceStore<MetalDescriptorSet, DescriptorSetTag> m_descriptorSets;
         ResourceStore<MetalDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
         ResourceStore<MetalPipeline, PipelineTag> m_pipelines;
         ResourceStore<MetalComputePipeline, ComputePipelineTag> m_computePipelines;
