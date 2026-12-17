@@ -2,6 +2,7 @@
 #include "nitro-rhi/rhi-buffer.h"
 #include "nitro-rhi/rhi-texture.h"
 #include "nitro-rhi/rhi-sampler.h"
+#include "nitro-rhi/rhi-handle.h"
 
 namespace nitro::rhi
 {

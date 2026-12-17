@@ -430,7 +430,7 @@ namespace nitro::rhi::vulkan
         m_deviceLimits.maxPushConstantSize = l.maxPushConstantsSize;
         m_deviceLimits.maxUniformBufferRange = l.maxUniformBufferRange;
         m_deviceLimits.maxStorageBufferRange = l.maxStorageBufferRange;
-
+        m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         m_queueFamilyIndices = find_queue_families(surface->surface, physicalDevice);
 
         VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{
@@ -535,6 +535,10 @@ namespace nitro::rhi::vulkan
         {
             NITRO_SCOPED_TIMER("shutdown: textures");
             m_textures.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: frame buffers");
+            m_uploadAllocator.reset();
         }
         {
             NITRO_SCOPED_TIMER("shutdown: buffers");
@@ -870,6 +874,8 @@ namespace nitro::rhi::vulkan
         collectGarbage();
 
         m_frameDescriptors.get()->reset(m_currentFrame);
+
+        m_uploadAllocator->reset(m_currentFrame);
         uint32_t imageIdx;
 
         while (true)
@@ -902,6 +908,7 @@ namespace nitro::rhi::vulkan
 
         checkVkResult(vkBeginCommandBuffer(vulkanCommandBuffer->cmd, &beginInfo), "Command buffer not started");
 
+        bindAllocator(*vulkanCommandBuffer);
         return vulkanCommandBuffer;
     }
 

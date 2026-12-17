@@ -13,10 +13,11 @@
 #include "rhi-handle.h"
 #include "rhi-sampler.h"
 #include "rhi-heap.h"
-
+#include "frame-upload-allocator.h"
 #include <imgui.h>
 #include <source_location>
 #include <span>
+#include <memory>
 namespace nitro::rhi
 {
 
@@ -111,9 +112,11 @@ namespace nitro::rhi
         static void assignHandle(RHIDescriptorLayout &layout, RHIDescriptorLayoutHandle handle) { layout.m_handle = handle; }
         static void assignHandle(RHIPipeline &pipline, PipelineHandle handle) { pipline.m_handle = handle; }
         static void assignHandle(RHIComputePipeline &pipline, ComputePipelineHandle handle) { pipline.m_handle = handle; }
-        static void assignHandle(RHIDescriptorSet &set, DescriptorSetHandle &handle) { set.m_handle = handle; }
+        static void assignHandle(RHIDescriptorSet &set, DescriptorSetHandle handle) { set.m_handle = handle; }
+        void bindAllocator(RHICommandBuffer &cmd) { cmd.m_uploads = m_uploadAllocator.get(); }
 
     protected:
         DeviceLimits m_deviceLimits;
+        std::unique_ptr<FrameUploadAllocator> m_uploadAllocator;
     };
 }

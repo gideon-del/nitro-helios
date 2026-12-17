@@ -33,6 +33,7 @@ namespace nitro::rhi::metal
         m_deviceLimits.maxPushConstantSize = 4096;
         m_frameEvent = device->newSharedEvent();
 
+        m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         m_defaultSamplers.anisotropicRepeat = create(RHISamplerDesc::AnisotropicRepeat());
         m_defaultSamplers.linearClamp = create(RHISamplerDesc::LinearClamp());
         m_defaultSamplers.linearRepeat = create(RHISamplerDesc::LinearRepeat());
@@ -66,6 +67,7 @@ namespace nitro::rhi::metal
 
         m_textures.clear();
 
+        m_uploadAllocator.reset();
         m_buffers.clear();
 
         m_heaps.clear();
@@ -244,7 +246,11 @@ namespace nitro::rhi::metal
         m_swapchain->currentDrawable = m_swapchain->layer->nextDrawable();
 
         collectGarbage();
+        m_uploadAllocator->reset(m_frameNumber % kMaxFramesInFlight);
+
         m_currentCommandBuffer = new MetalCommandBuffer(this, m_swapchain);
+
+        bindAllocator(*m_currentCommandBuffer);
         return m_currentCommandBuffer;
     }
 

@@ -7,6 +7,9 @@
 #include "rhi-render-pass.h"
 #include "nitro-core/types/size.h"
 #include "nitro-rhi/rhi-descriptor-layout.h"
+#include "frame-upload-allocator.h"
+#include <type_traits>
+#include <cstring>
 namespace nitro::rhi
 {
     struct FrameStats
@@ -23,6 +26,7 @@ namespace nitro::rhi
     class RHIComputePipeline;
     class RHIDescriptorSet;
     class RHIRenderPass;
+    class RHIDevice;
 
     struct RHIRenderPassDesc
     {
@@ -257,11 +261,30 @@ namespace nitro::rhi
         };
         void discard(RHITexture &texture) { mutableState(texture).discardPending = true; }
 
+        UploadAllocation allocateUpload(size_t size, UploadUsage usage = UploadUsage::Uniform)
+        {
+            assert(m_uploads && "no upload allocator bound");
+            return m_uploads->allocate(size, usage);
+        }
+
+        template <typename T>
+        UploadAllocation upload(const T &data, UploadUsage usage = UploadUsage::Uniform)
+        {
+            static_assert(std::is_trivially_copyable_v<T>);
+            auto a = allocateUpload(sizeof(T), usage);
+            std::memcpy(a.cpu, &data, sizeof(T));
+            return a;
+        }
+
     protected:
         static TextureState &mutableState(RHITexture &texture) { return texture.m_resourceState; }
         static ResourceState &mutableState(RHIBuffer &buffer) { return buffer.m_state; }
         virtual void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) = 0;
         virtual void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) = 0;
+
+    protected:
+        friend class RHIDevice;
+        FrameUploadAllocator *m_uploads = nullptr;
 
     private:
         void transition(const TextureBarrier &barrier, std::vector<ResolvedTextureBarrier> &batch)

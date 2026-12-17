@@ -35,18 +35,6 @@ namespace nitro::renderer
 
         auto ambientHandle = ctx.builder.createTexture("AO Texture", ambientDesc, frame::ResourceSize::textureViewRelative(0.5f), ambientOptions);
 
-        rhi::BufferDesc uboDesc;
-        uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
-        uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
-
-        frame::GPUResourceOptions uboOptions;
-        uboOptions.scope = frame::ResourceScope::View;
-        uboOptions.viewHandle = ctx.view.handle;
-        uboOptions.lifetime = frame::ResourceLifetimeType::Persistent;
-        uboOptions.instanceType = frame::ResourceInstanceType::PerFrame;
-
-        auto uboHandle = ctx.builder.createBuffer("Ambient Occlusion UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(AmbientOcclusionUBO)), uboOptions);
-
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {.type = rhi::RHIDescriptorBinding::Type::Sampler,
              .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
@@ -101,9 +89,9 @@ namespace nitro::renderer
 
         ctx.builder.addRenderPass("Ambient Occlusion", [=](const frame::PassContext &p)
                                   {
-                                      auto ubo = p.resources.get(uboHandle);
+                                      auto ubo = p.cmd.upload(uboData);
 
-                                      ubo->upload(&uboData, sizeof(AmbientOcclusionUBO));
+                                     
                                       auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
 
                                       rhi::TextureBinding binding;
@@ -122,7 +110,7 @@ namespace nitro::renderer
                                       binding.texture = p.resources.get(noiseHandle);
                                       descriptorSet->writeTexture(binding, 4, rhi::ImageLayout::ShaderReadOnly);
 
-                                      descriptorSet->writeBuffer(ubo, 5);
+                                      descriptorSet->writeBuffer(ubo.binding(), 5);
                                       descriptorSet->commit();
 
                                       p.cmd.bindComputePipeline(pipeline);
@@ -134,10 +122,7 @@ namespace nitro::renderer
                                       p.cmd.dispatch(groupSizeX, groupSizeY, 1); })
             .read(gBuf.depth, rhi::ResourceState::ShaderRead)
             .read(gBuf.normal, rhi::ResourceState::ShaderRead)
-            .read(ctx.scene.defaults.ssaoNoise, rhi::ResourceState::ShaderRead)
-            .read(ctx.scene.defaults.ssaoKernel, rhi::ResourceState::ShaderRead)
             .write(ambientHandle, rhi::ResourceState::ShaderWrite)
-            .read(uboHandle, rhi::ResourceState::UniformBuffer)
             .read(noiseHandle, rhi::ResourceState::ShaderRead)
             .read(samplesHandle, rhi::ResourceState::ShaderRead);
 
