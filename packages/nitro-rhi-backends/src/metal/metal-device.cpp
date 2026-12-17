@@ -270,8 +270,7 @@ namespace nitro::rhi::metal
     RHICommandBuffer *MetalDevice::createCommandBuffer()
     {
 
-        m_currentCommandBuffer = new MetalCommandBuffer(this);
-        return m_currentCommandBuffer;
+        return new MetalCommandBuffer(this);
     }
 
     RHISamplerHandle MetalDevice::create(const RHISamplerDesc &desc)
@@ -289,10 +288,11 @@ namespace nitro::rhi::metal
 
         m_frameNumber++;
         delete cmd;
+        m_currentCommandBuffer = nullptr;
     }
     void MetalDevice::endCommandBuffer(RHICommandBuffer *cmd)
     {
-        MetalCommandBuffer *metalCmd = reinterpret_cast<MetalCommandBuffer *>(cmd);
+        MetalCommandBuffer *metalCmd = static_cast<MetalCommandBuffer *>(cmd);
         metalCmd->endEncoders();
         metalCmd->commandBuffer->commit();
         metalCmd->commandBuffer->waitUntilCompleted();

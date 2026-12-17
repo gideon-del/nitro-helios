@@ -34,8 +34,8 @@ namespace nitro::rhi::vulkan
             "VK_LAYER_KHRONOS_validation"};
         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         appInfo.apiVersion = VK_API_VERSION_1_3;
-        appInfo.pEngineName = "My Engine";
-        appInfo.pApplicationName = "Blank Window";
+        appInfo.pEngineName = "Nitro Helios";
+        appInfo.pApplicationName = "Nitro Studio";
         appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
         appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 
@@ -298,8 +298,6 @@ namespace nitro::rhi::vulkan
     }
     VkFormat query_device_format(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
     {
-        VkPhysicalDeviceProperties props{};
-        vkGetPhysicalDeviceProperties(physicalDevice, &props);
 
         uint32_t formatCount;
         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
@@ -390,27 +388,6 @@ namespace nitro::rhi::vulkan
         }
 
         return renderPass;
-    }
-
-    VkQueryPool create_query_pool(const VkDevice &device)
-    {
-        VkQueryPoolCreateInfo queryInfo{};
-        queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-        queryInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
-        queryInfo.queryCount = 2;
-
-        VkQueryPool queryPool;
-        checkVkResult(vkCreateQueryPool(device, &queryInfo, nullptr, &queryPool), "Failed to create query pool");
-
-        return queryPool;
-    }
-
-    float get_gpu_timestamp(const VkPhysicalDevice &physicalDevice)
-    {
-        VkPhysicalDeviceProperties props{};
-        vkGetPhysicalDeviceProperties(physicalDevice, &props);
-
-        return props.limits.timestampPeriod;
     }
 
     VulkanDevice::VulkanDevice(void *window) : m_setAllocator(*this)
