@@ -17,10 +17,12 @@ namespace nitro::frame
             m_compiled = false;
             m_structureHash = 0;
         }
+        uint32_t compileCount() const { return m_compileCount; }
 
     private:
         CompiledRenderGraph m_compiledGraph;
         bool m_compiled = false;
         size_t m_structureHash = 0;
+        uint32_t m_compileCount = 0;
     };
 } // namespace nitro::frame

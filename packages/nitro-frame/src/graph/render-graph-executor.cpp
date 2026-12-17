@@ -12,6 +12,7 @@ namespace nitro::frame
             m_compiledGraph = graph.compile();
             m_compiled = true;
             m_structureHash = hash;
+            ++m_compileCount;
         }
 
         rm.build();

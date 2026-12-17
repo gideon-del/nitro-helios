@@ -51,7 +51,10 @@ namespace nitro::tests
         uint32_t m_computePiplineDestroys = 0;
 
     public:
-        CountingDevice() {}
+        CountingDevice()
+        {
+            m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
+        }
         ~CountingDevice() override {}
         RHISwapchain *createSwapchain(RHISurface *surface) override { return nullptr; }
 
@@ -80,10 +83,11 @@ namespace nitro::tests
             }
         }
 
-        RHIDescriptorSet *createDescriptorSet(const RHIDescriptorLayoutHandle &layoutHandle, std::source_location loc = std::source_location::current()) override { return nullptr; }
-        void destroyDescriptorSet(RHIDescriptorSet *set) override {};
-
         RHITimer *createTimer() override { return nullptr; }
+
+        DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override { return {}; }
+        RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override { return nullptr; }
+        void destroy(const DescriptorSetHandle &handle) override {}
 
         RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override { return nullptr; }
 

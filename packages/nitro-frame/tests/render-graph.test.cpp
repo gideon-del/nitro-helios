@@ -2,6 +2,7 @@
 #include "fake-texture.h"
 #include "recording-command-buffer.h"
 #include "nitro-frame/graph/render-graph.h"
+#include "nitro-frame/graph/render-graph-executor.h"
 #include "counting-device.h"
 #include <ranges>
 
@@ -355,7 +356,7 @@ TEST_CASE("RAW vs WAW")
     firstRenderGraph.addRenderPass("A", noop)
         .write(firstX, rhi::ResourceState::ShaderWrite);
     firstRenderGraph.addRenderPass("B", noop)
-        .read(firstX, rhi::ResourceState::ShaderWrite);
+        .read(firstX, rhi::ResourceState::ShaderRead);
 
     auto secondX = secondRenderGraph.createTexture("X", desc, frame::ResourceSize::textureViewRelative(), options);
 
@@ -706,6 +707,147 @@ TEST_CASE("Temporal rotation: current at N is previous at N+1")
 
     frame::ResourceFrameInfo frameNext = frameInfo;
     frameNext.viewFrame = 2;
+
+    CHECK(resourceManager.get(physical, frameN) != resourceManager.get(physical, frameNext));
+
+    CHECK(resourceManager.get(physical, frameN) == resourceManager.previous(physical, frameNext));
+}
+
+TEST_CASE("Executor recompiles only on structure change")
+{
+    tests::CountingDevice device;
+    frame::ResourceManager rm{device};
+    frame::RenderGraphExecutor executor;
+    tests::RecordingCommandBuffer cmd;
+
+    frame::RenderViewHandle viewHandle{1, 1};
+    frame::RenderView view;
+    view.handle = viewHandle;
+    view.size = {100, 100};
+
+    frame::ResourceFrameInfo frameInfo;
+    frameInfo.viewHandle = viewHandle;
+
+    rhi::TextureDesc desc;
+
+    frame::GPUResourceOptions options;
+    options.lifetime = frame::ResourceLifetimeType::Transient;
+    options.viewHandle = viewHandle;
+    options.scope = frame::ResourceScope::View;
+    options.instanceType = frame::ResourceInstanceType::Single;
+
+    auto frame = [&](bool extraPass)
+    {
+        frame::RenderGraphBuilder graph{rm};
+
+        auto X = graph.createTexture("X", desc, frame::ResourceSize::textureViewRelative(), options);
+
+        graph.addRenderPass("A", noop)
+            .write(X, rhi::ResourceState::ShaderWrite);
+        graph.addRenderPass("B", noop)
+            .read(X, rhi::ResourceState::ShaderRead);
+
+        if (extraPass)
+        {
+            graph.addRenderPass("C", noop)
+                .write(X, rhi::ResourceState::ShaderWrite);
+        }
+        frame::GraphExecuteInfo info{cmd, &view, frameInfo};
+        executor.prepare(graph, rm, info);
+        executor.run(graph, info);
+    };
+
+    frame(false);
+    CHECK(executor.compileCount() == 1);
+    frame(false);
+    CHECK(executor.compileCount() == 1);
+    frame(true);
+    CHECK(executor.compileCount() == 2);
+}
+
+TEST_CASE("Scene stage without a view")
+{
+    tests::CountingDevice device;
+    frame::ResourceManager rm{device};
+    frame::RenderGraphExecutor executor;
+    tests::RecordingCommandBuffer cmd;
+
+    frame::ResourceFrameInfo frameInfo;
+
+    rhi::BufferDesc desc;
+
+    frame::GPUResourceOptions options;
+    options.lifetime = frame::ResourceLifetimeType::Persistent;
+    options.scope = frame::ResourceScope::Global;
+    options.instanceType = frame::ResourceInstanceType::Single;
+
+    int runs = 0;
+    const frame::RenderView *seenView = reinterpret_cast<const frame::RenderView *>(0x1);
+    auto frame = [&](bool hasPass)
+    {
+        frame::RenderGraphBuilder graph{rm};
+
+        if (hasPass)
+        {
+            auto X = graph.createBuffer("X", desc, frame::ResourceSize::bufferAbsolute(2), options);
+
+            graph.addRenderPass("A", [&](const frame::PassContext &p)
+                                { ++runs;  seenView = p.viewPtr; })
+                .write(X, rhi::ResourceState::ShaderWrite);
+        }
+        frame::GraphExecuteInfo info{cmd, nullptr, frameInfo};
+        executor.prepare(graph, rm, info);
+        executor.run(graph, info);
+    };
+
+    REQUIRE_NOTHROW(frame(false));
+    CHECK(cmd.barrierEmitCalls() == 0);
+
+    frame(true);
+
+    CHECK(runs == 1);
+    CHECK(seenView == nullptr);
+}
+
+TEST_CASE("Global temporal rotation without a view")
+{
+    tests::CountingDevice device;
+    frame::ResourceManager resourceManager{device};
+    frame::RenderGraphBuilder renderGraph(resourceManager);
+
+    rhi::BufferDesc desc;
+
+    frame::GPUResourceOptions options;
+    options.lifetime = frame::ResourceLifetimeType::Persistent;
+    options.scope = frame::ResourceScope::Global;
+    options.instanceType = frame::ResourceInstanceType::Temporal;
+    options.historyCount = 2;
+
+    auto H = renderGraph.createTemporalBuffer("H", desc, frame::ResourceSize::bufferAbsolute(20), options);
+    renderGraph.addRenderPass("A", noop)
+        .write(H.current, rhi::ResourceState::ShaderWrite);
+
+    tests::RecordingCommandBuffer cmd;
+
+    frame::ResourceFrameInfo frameInfo;
+    frameInfo.viewFrame = 0;
+    frameInfo.rhiFrame = 0;
+    frameInfo.globalFrame = 0;
+
+    frame::RenderGraphExecutor executor;
+
+    frame::GraphExecuteInfo info{cmd, nullptr, frameInfo};
+
+    executor.prepare(renderGraph, resourceManager, info);
+    executor.run(renderGraph, info);
+
+    auto physical = renderGraph.get(H.current)->physicalHandle;
+
+    frame::ResourceFrameInfo frameN = frameInfo;
+    frameN.globalFrame = 1;
+
+    frame::ResourceFrameInfo frameNext = frameInfo;
+    frameNext.globalFrame = 2;
 
     CHECK(resourceManager.get(physical, frameN) != resourceManager.get(physical, frameNext));
 
