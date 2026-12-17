@@ -2,7 +2,8 @@
 #include <glm/glm.hpp>
 #include <nitro-geometry/camera.h>
 #include <filesystem>
-#include "nitro-renderer/legacy/mesh-renderer.h"
+#include <span>
+#include "nitro-rhi/rhi-timer.h"
 namespace nitro::renderer
 {
 
@@ -49,7 +50,6 @@ namespace nitro::renderer
         float metallic = 0.5f;
         glm::vec3 lightColor = glm::vec3(1.0f);
         geometry::OrbitalCamera lightCamera;
-        std::shared_ptr<MeshRenderer> pointLightRenderer;
     };
 
     struct ShadowSettings

@@ -2,7 +2,7 @@
 #include <nitro-rhi/rhi.h>
 #include <glm/glm.hpp>
 #include "handles.h"
-#include "nitro-renderer/legacy/per-frame.h"
+#include "nitro-renderer/per-frame.h"
 #include "nitro-assets/manager.h"
 #include "nitro-renderer/cache/gpu-resource-cache.h"
 #include <nitro-rhi/rhi-constants.h>
