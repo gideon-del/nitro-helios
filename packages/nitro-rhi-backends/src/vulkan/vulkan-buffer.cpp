@@ -11,13 +11,13 @@ namespace nitro::rhi::vulkan
         {
         case BufferDesc::StorageMode::GPU:
             return 0;
-            break;
+
         case BufferDesc::StorageMode::Shared:
-            return VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
-            break;
+            return VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+
         case BufferDesc::StorageMode::Dynamic:
             return VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-            break;
+
         default:
             throw std::runtime_error("Invalid Storage Mode: ");
         };
@@ -28,11 +28,9 @@ namespace nitro::rhi::vulkan
         {
         case BufferDesc::StorageMode::GPU:
             return VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
-            break;
         case BufferDesc::StorageMode::Shared:
         case BufferDesc::StorageMode::Dynamic:
             return VMA_MEMORY_USAGE_AUTO;
-            break;
         default:
             throw std::runtime_error("Invalid Storage Mode: ");
         };
@@ -82,6 +80,7 @@ namespace nitro::rhi::vulkan
         VmaAllocationCreateInfo allocationInfo{};
         allocationInfo.flags = convertToAllocationFlag(desc.storage);
         allocationInfo.usage = convertToMemoryUsage(desc.storage);
+        allocationInfo.requiredFlags = desc.storage == BufferDesc::StorageMode::GPU ? 0 : VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
         VkBufferCreateInfo bufferInfo{};
         bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -89,14 +88,15 @@ namespace nitro::rhi::vulkan
         bufferInfo.size = (VkDeviceSize)desc.size;
         bufferInfo.usage = convertToBufferUsage(desc.usage);
 
+        VmaAllocationInfo info{};
         checkVkResult(vmaCreateBuffer(
             m_device->allocator,
             &bufferInfo,
             &allocationInfo,
             &buffer,
             &allocation,
-            nullptr));
-
+            &info));
+        m_mapped = info.pMappedData;
         if (desc.initialData != nullptr)
         {
             if (desc.storage == BufferDesc::StorageMode::GPU)
@@ -123,21 +123,17 @@ namespace nitro::rhi::vulkan
 
     void VulkanBuffer::upload(const void *data, size_t size, size_t offset)
     {
-        void *bufferData;
-        vmaMapMemory(m_device->allocator, allocation, &bufferData);
-        memcpy(static_cast<char *>(bufferData) + offset, data, size);
-        vmaUnmapMemory(m_device->allocator, allocation);
+        assert(m_mapped && "GPU only buffer does not support upload");
+
+        memcpy(static_cast<char *>(m_mapped) + offset, data, size);
     }
 
     void *VulkanBuffer::map()
     {
-        void *data;
-        vmaMapMemory(m_device->allocator, allocation, &data);
-        return data;
+        return m_mapped;
     };
     void VulkanBuffer::unmap()
     {
-        vmaUnmapMemory(m_device->allocator, allocation);
     }
 
     size_t VulkanBuffer::getSize() const

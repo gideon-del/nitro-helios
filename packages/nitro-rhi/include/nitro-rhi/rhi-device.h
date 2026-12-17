@@ -35,6 +35,15 @@ namespace nitro::rhi
         size_t alignment;
         uint32_t memoryTypeBits = 0;
     };
+
+    struct DeviceLimits
+    {
+        uint32_t minUniformBufferOffsetAlignment = 256;
+        uint32_t minStorageBufferOffsetAlignment = 256;
+        uint32_t maxUniformBufferRange = 64 * 1024;
+        uint32_t maxPushConstantSize = 128;
+        uint32_t maxStorageBufferRange = 128 * 1024 * 1024;
+    };
     class RHIDevice
     {
     public:
@@ -93,6 +102,7 @@ namespace nitro::rhi
         virtual void destroy(const RHIHeapHandle &handle) = 0;
 
         virtual RHITextureHandle createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset) = 0;
+        const DeviceLimits &limits() const { return m_deviceLimits; };
 
     protected:
         static void assignHandle(RHITexture &tex, RHITextureHandle h) { tex.m_handle = h; }
@@ -102,5 +112,8 @@ namespace nitro::rhi
         static void assignHandle(RHIPipeline &pipline, PipelineHandle handle) { pipline.m_handle = handle; }
         static void assignHandle(RHIComputePipeline &pipline, ComputePipelineHandle handle) { pipline.m_handle = handle; }
         static void assignHandle(RHIDescriptorSet &set, DescriptorSetHandle &handle) { set.m_handle = handle; }
+
+    protected:
+        DeviceLimits m_deviceLimits;
     };
 }

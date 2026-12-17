@@ -54,6 +54,7 @@ namespace nitro::rhi
 
         virtual void *map() = 0;
         virtual void unmap() = 0;
+        virtual void *mapped() = 0;
         RHIBufferHandle getHandle() const { return m_handle; }
         ResourceState state() const { return m_state; }
     };

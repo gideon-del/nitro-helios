@@ -27,16 +27,21 @@ namespace nitro::rhi::vulkan
         descriptorSet = set;
         m_pendingWrites.clear();
     }
-    void VulkanDescriptorSet::writeBuffer(RHIBuffer *buffer, uint32_t binding)
+    void VulkanDescriptorSet::writeBuffer(const BufferBinding &bufferBinding, uint32_t binding)
     {
 
         PendingDescriptorWrite pendingWrite{DescriptorResourceType::Buffer};
 
-        VulkanBuffer *vulkanBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
+        assert(bufferBinding.isValid() && "Invalid buffer binding");
+
+        auto range = bufferBinding.size == kWholeSize ? bufferBinding.buffer->getSize() - bufferBinding.offset
+                                                      : bufferBinding.size;
+        assert(bufferBinding.offset + range <= bufferBinding.buffer->getSize() && "binding out of range");
+        VulkanBuffer *vulkanBuffer = static_cast<VulkanBuffer *>(bufferBinding.buffer);
 
         pendingWrite.bufferInfo.buffer = vulkanBuffer->buffer;
-        pendingWrite.bufferInfo.offset = 0;
-        pendingWrite.bufferInfo.range = vulkanBuffer->getSize();
+        pendingWrite.bufferInfo.offset = bufferBinding.offset;
+        pendingWrite.bufferInfo.range = bufferBinding.size == kWholeSize ? VK_WHOLE_SIZE : bufferBinding.size;
 
         pendingWrite.write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         pendingWrite.write.descriptorCount = 1;
@@ -51,7 +56,7 @@ namespace nitro::rhi::vulkan
 
     void VulkanDescriptorSet::writeTexture(const TextureBinding &textureBinding, uint32_t binding, ImageLayout imageLayout)
     {
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(textureBinding.texture);
+        VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(textureBinding.texture);
         PendingDescriptorWrite pendingWrite{DescriptorResourceType::Texture};
 
         pendingWrite.imageInfo.imageLayout = toVkImageLayout(imageLayout);
@@ -70,7 +75,7 @@ namespace nitro::rhi::vulkan
     }
     void VulkanDescriptorSet::writeStorageImage(RHITexture *texture, uint32_t binding, ImageLayout imageLayout, TextureSubresource subresource)
     {
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
+        VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(texture);
         PendingDescriptorWrite pendingWrite{DescriptorResourceType::Texture};
 
         pendingWrite.imageInfo.imageLayout = toVkImageLayout(imageLayout);
@@ -89,7 +94,7 @@ namespace nitro::rhi::vulkan
     }
     void VulkanDescriptorSet::writeTextureMip(const TextureBinding &textureBinding, uint32_t binding, ImageLayout imageLayout, TextureSubresource subresource)
     {
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(textureBinding.texture);
+        VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(textureBinding.texture);
         auto resolvedRange = subresource.resolve(vulkanTexture->mipmapLevels, vulkanTexture->totalLayers);
         PendingDescriptorWrite pendingWrite{DescriptorResourceType::Texture};
 
@@ -152,7 +157,7 @@ namespace nitro::rhi::vulkan
         pendingWrite.bindlessImageInfos.reserve(textures.size());
         for (auto *texture : textures)
         {
-            VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
+            VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(texture);
 
             VkDescriptorImageInfo imageInfo{};
             imageInfo.imageLayout = toVkImageLayout(ImageLayout::ShaderReadOnly);

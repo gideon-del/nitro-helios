@@ -26,6 +26,11 @@ namespace nitro::rhi::metal
         device = MTL::CreateSystemDefaultDevice();
         commandQueue = device->newCommandQueue();
 
+        m_deviceLimits.minUniformBufferOffsetAlignment = 256;
+        m_deviceLimits.minStorageBufferOffsetAlignment = 256;
+        m_deviceLimits.maxUniformBufferRange = 64 * 1024;
+        m_deviceLimits.maxStorageBufferRange = 128 * 1024 * 1024;
+        m_deviceLimits.maxPushConstantSize = 4096;
         m_frameEvent = device->newSharedEvent();
 
         m_defaultSamplers.anisotropicRepeat = create(RHISamplerDesc::AnisotropicRepeat());

@@ -31,7 +31,7 @@ namespace nitro::rhi::vulkan
     public:
         VulkanDescriptorSet(VulkanDevice *device, VulkanDescriptorLayout *layout, VkDescriptorSet descriptorSet, VkDescriptorPool pool, bool ownSet = true);
         ~VulkanDescriptorSet() override;
-        void writeBuffer(RHIBuffer *buffer, uint32_t binding) override;
+        void writeBuffer(const BufferBinding &bufferBinding, uint32_t binding) override;
         void writeTexture(const TextureBinding &textureBinding, uint32_t binding, ImageLayout imageLayout) override;
         void writeStorageImage(RHITexture *texture, uint32_t binding, ImageLayout imageLayout, TextureSubresource subresource) override;
         void commit() override;

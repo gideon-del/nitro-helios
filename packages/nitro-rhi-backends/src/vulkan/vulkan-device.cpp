@@ -420,6 +420,17 @@ namespace nitro::rhi::vulkan
         m_messageCallback = attach_debugger(m_instance);
         surface = new VulkanSurface(m_instance, window);
         physicalDevice = select_physical_device(m_instance);
+
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(physicalDevice, &props);
+        const auto &l = props.limits;
+
+        m_deviceLimits.minUniformBufferOffsetAlignment = uint32_t(l.minUniformBufferOffsetAlignment);
+        m_deviceLimits.minStorageBufferOffsetAlignment = uint32_t(l.minStorageBufferOffsetAlignment);
+        m_deviceLimits.maxPushConstantSize = l.maxPushConstantsSize;
+        m_deviceLimits.maxUniformBufferRange = l.maxUniformBufferRange;
+        m_deviceLimits.maxStorageBufferRange = l.maxStorageBufferRange;
+
         m_queueFamilyIndices = find_queue_families(surface->surface, physicalDevice);
 
         VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{
@@ -438,7 +449,7 @@ namespace nitro::rhi::vulkan
         m_surfaceFormat = query_device_format(physicalDevice, surface->surface);
         defaultRenderPass = create_render_pass(device, m_surfaceFormat);
 
-        timestampPeriod = get_gpu_timestamp(physicalDevice);
+        timestampPeriod = l.timestampPeriod;
 
         m_defaultSamplers.anisotropicRepeat = create(RHISamplerDesc::AnisotropicRepeat());
         m_defaultSamplers.linearClamp = create(RHISamplerDesc::LinearClamp());
