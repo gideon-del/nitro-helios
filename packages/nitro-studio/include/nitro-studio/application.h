@@ -154,5 +154,6 @@ namespace nitro::studio
 
         int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
+        rhi::TimerStats m_cpuFrameStats;
     };
 } // namespace nitro::studio

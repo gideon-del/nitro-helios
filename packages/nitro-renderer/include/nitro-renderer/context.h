@@ -15,7 +15,7 @@ namespace nitro::renderer
 
             for (uint32_t i = 0; i < count; i++)
             {
-                float scale = float(i / count);
+                float scale = float(i) / float(count);
                 scale = glm::mix(0.1, 1.0, scale * scale);
 
                 glm::vec3 sample{
@@ -36,7 +36,7 @@ namespace nitro::renderer
         geometry::OrbitalCamera *camera;
         SSAOSamples ssaoSamples;
         float CAMERA_NEAR = 0.1f;
-        float CAMERA_FAR = 900.0f;
+        float CAMERA_FAR = 1000.0f;
         float currentTime = 0.0f;
         double lastFrameTime = 0.0;
         double deltaTime = 0.001;

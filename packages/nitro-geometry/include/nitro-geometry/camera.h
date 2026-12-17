@@ -4,6 +4,12 @@
 #include "ray.h"
 namespace nitro::geometry
 {
+
+    struct CameraBookmark
+    {
+        glm::vec3 target;
+        float theta, phi, radius;
+    };
     struct OrbitalCamera
     {
 
@@ -127,7 +133,28 @@ namespace nitro::geometry
             calculateInvViewProj();
             calculateViewProj();
         }
+        CameraBookmark bookmark() const
+        {
 
+            return CameraBookmark{
+                .target = m_target,
+                .theta = m_theta,
+                .phi = m_phi,
+                .radius = m_radius};
+        }
+
+        void apply(const CameraBookmark &b)
+        {
+            m_target = b.target;
+            m_theta = b.theta;
+            m_phi = b.phi;
+            m_radius = b.radius;
+
+            calculateView();
+            calculateProj();
+            calculateViewProj();
+            calculateInvViewProj();
+        }
         Ray reconstructRayFromUV(glm::vec2 uv)
         {
             glm::vec2 ndc{uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f};

@@ -11,6 +11,7 @@ namespace nitro::studio
 {
 
     static constexpr bool kOcclusionTestScene = false;
+    static constexpr geometry::CameraBookmark kBenchmarkCamera{{-16.035f, -3.515f, 1.231f}, 1.3254f, -0.0628f, 24.600f};
     static constexpr glm::vec3 kLanterns[] = {
         {12.319f, 7.069f, 13.729f},
         {-2.831f, 7.132f, 16.071f},
@@ -158,8 +159,8 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();
@@ -487,6 +488,7 @@ namespace nitro::studio
     {
 
         auto *cmd = m_device->beginFrame();
+        cmd->resetFrameStats();
         m_rendererTimer->beginFrame(cmd);
         flush();
         frame::FrameInfo frameInfo{
@@ -495,6 +497,7 @@ namespace nitro::studio
             .frameNumber = m_frameClock.frameNumber,
             .timer = m_rendererTimer};
 
+        m_cpuFrameStats.push(m_frameClock.dt * 1000.0f);
         m_rendererTimer->begin(cmd, "frame-time");
         renderer::RenderRequest request{};
 
@@ -651,6 +654,16 @@ namespace nitro::studio
             ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
         }
         ImGui::End();
+        ImGui::Begin("Camera");
+        if (ImGui::Button("Print camera"))
+        {
+            auto b = m_editorCamera.bookmark();
+            std::printf("{{%.3ff, %.3ff, %.3ff}, %.4ff, %.4ff, %.3ff}\n",
+                        b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+        }
+        if (ImGui::Button("Benchmark camera"))
+            m_editorCamera.apply(kBenchmarkCamera);
+        ImGui::End();
         ImGui::Begin("Settings");
 
         static constexpr const char *kModes[] = {
@@ -802,11 +815,11 @@ namespace nitro::studio
 
         auto renderPassesTimes = m_rendererTimer->getAllResults();
 
-        auto frameTime = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
-        auto fps = 1000.0f / frameTime;
+        float cpuMs = m_cpuFrameStats.median();
+        float gpuMs = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
 
-        ImGui::Text("FPS: %.1f", fps);
-        ImGui::Text("GPU Frame Time: %.2f ms", frameTime);
+        ImGui::Text("FPS: %.1f", cpuMs > 0.0f ? 1000.0f / cpuMs : 0.0f);
+        ImGui::Text("Frame: %.2f ms (CPU)  |  GPU: %.2f ms", cpuMs, gpuMs);
 
         ImGui::Text("Render Passes");
 
@@ -831,6 +844,12 @@ namespace nitro::studio
             ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
             ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
         }
+
+        auto frameStats = cmd->getFrameStats();
+
+        ImGui::Text("Barriers Calls: %u", frameStats.barrierCalls);
+        ImGui::Text("Image Barriers: %u", frameStats.imageBarriers);
+        ImGui::Text("Buffer Barriers: %u", frameStats.bufferBarriers);
 
         ImGui::SeparatorText("Point Lights");
         ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);

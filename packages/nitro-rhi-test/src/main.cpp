@@ -161,9 +161,10 @@ int main()
     Mesh pointLightSphere = MeshGenerator::createUVSphere(1, 10, 100);
     std::shared_ptr<MeshRenderer> pointLightRenderer = std::make_shared<MeshRenderer>(pointLightSphere, device);
     OrbitalCamera camera;
+
+    camera.apply({{-16.035f, -3.515f, 1.231f}, 1.3254f, -0.0628f, 24.600f});
     // camera.radius = 10.0f;
 
-    camera.setRadius(20.0f);
     OrbitalCamera light;
     light.setRadius(200.0f);
     light.setTheta(glm::radians(30.0f));
