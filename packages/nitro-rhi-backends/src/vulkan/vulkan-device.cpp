@@ -19,6 +19,10 @@
 #include <vector>
 #include <set>
 #include <ImGuizmo.h>
+#include "nitro-rhi/rhi-constants.h"
+#include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
+#include "nitro-core/timers/scoped-timer.h"
+
 namespace nitro::rhi::vulkan
 {
     VkInstance create_instance()
@@ -30,8 +34,8 @@ namespace nitro::rhi::vulkan
             "VK_LAYER_KHRONOS_validation"};
         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         appInfo.apiVersion = VK_API_VERSION_1_3;
-        appInfo.pEngineName = "My Engine";
-        appInfo.pApplicationName = "Blank Window";
+        appInfo.pEngineName = "Nitro Helios";
+        appInfo.pApplicationName = "Nitro Studio";
         appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
         appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 
@@ -46,8 +50,20 @@ namespace nitro::rhi::vulkan
         createInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
         createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
         createInfo.ppEnabledExtensionNames = extensions.data();
+
+#ifndef NDEBUG
         createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
         createInfo.ppEnabledLayerNames = validationLayers.data();
+        VkValidationFeatureEnableEXT enables[] = {
+            VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT};
+
+        VkValidationFeaturesEXT validationFeatures{};
+        validationFeatures.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
+        validationFeatures.enabledValidationFeatureCount = 1;
+        validationFeatures.pEnabledValidationFeatures = enables;
+
+        createInfo.pNext = &validationFeatures;
+#endif
         VkInstance instance;
 
         VkResult result = vkCreateInstance(&createInfo, nullptr, &instance);
@@ -201,7 +217,7 @@ namespace nitro::rhi::vulkan
         return indices;
     }
 
-    VkDevice create_logical_device(const VkPhysicalDevice &physicalDevice, const QueueFamilyIndices &queueIndices)
+    VkDevice create_logical_device(const VkPhysicalDevice &physicalDevice, const QueueFamilyIndices &queueIndices, VkPhysicalDevicePortabilitySubsetFeaturesKHR &portability)
     {
         float queuePriorities = 1.0f;
         VkDeviceQueueCreateInfo queueInfo{};
@@ -224,6 +240,7 @@ namespace nitro::rhi::vulkan
         vulkan12Features.descriptorBindingPartiallyBound = VK_TRUE;
         vulkan12Features.descriptorBindingVariableDescriptorCount = VK_TRUE;
         vulkan12Features.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+        vulkan12Features.pNext = &portability;
 
         VkPhysicalDeviceVulkan13Features vulkan13Features{};
         vulkan13Features.sType =
@@ -281,8 +298,6 @@ namespace nitro::rhi::vulkan
     }
     VkFormat query_device_format(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
     {
-        VkPhysicalDeviceProperties props{};
-        vkGetPhysicalDeviceProperties(physicalDevice, &props);
 
         uint32_t formatCount;
         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
@@ -375,47 +390,43 @@ namespace nitro::rhi::vulkan
         return renderPass;
     }
 
-    VkQueryPool create_query_pool(const VkDevice &device)
-    {
-        VkQueryPoolCreateInfo queryInfo{};
-        queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-        queryInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
-        queryInfo.queryCount = 2;
-
-        VkQueryPool queryPool;
-        checkVkResult(vkCreateQueryPool(device, &queryInfo, nullptr, &queryPool), "Failed to create query pool");
-
-        return queryPool;
-    }
-
-    float get_gpu_timestamp(const VkPhysicalDevice &physicalDevice)
-    {
-        VkPhysicalDeviceProperties props{};
-        vkGetPhysicalDeviceProperties(physicalDevice, &props);
-
-        return props.limits.timestampPeriod;
-    }
-
-    VulkanDevice::VulkanDevice(void *window)
+    VulkanDevice::VulkanDevice(void *window) : m_setAllocator(*this)
     {
 
         m_instance = create_instance();
         m_messageCallback = attach_debugger(m_instance);
         surface = new VulkanSurface(m_instance, window);
         physicalDevice = select_physical_device(m_instance);
+
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(physicalDevice, &props);
+        const auto &l = props.limits;
+
+        m_deviceLimits.minUniformBufferOffsetAlignment = uint32_t(l.minUniformBufferOffsetAlignment);
+        m_deviceLimits.minStorageBufferOffsetAlignment = uint32_t(l.minStorageBufferOffsetAlignment);
+        m_deviceLimits.maxPushConstantSize = l.maxPushConstantsSize;
+        m_deviceLimits.maxUniformBufferRange = l.maxUniformBufferRange;
+        m_deviceLimits.maxStorageBufferRange = l.maxStorageBufferRange;
+        m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         m_queueFamilyIndices = find_queue_families(surface->surface, physicalDevice);
 
-        device = create_logical_device(physicalDevice, m_queueFamilyIndices);
+        VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR};
+        VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &portability};
+        vkGetPhysicalDeviceFeatures2(physicalDevice, &query);
+        m_mutableComparisonSamplers = portability.mutableComparisonSamplers == VK_TRUE;
+
+        device = create_logical_device(physicalDevice, m_queueFamilyIndices, portability);
 
         vkGetDeviceQueue(device, m_queueFamilyIndices.graphicsFamily.value(), 0, &graphicsQueue);
         vkGetDeviceQueue(device, m_queueFamilyIndices.presentFamily.value(), 0, &presentQueue);
-        checkMutableComparisonSampler();
+
         allocator = create_allocator(m_instance, physicalDevice, device);
         commandPool = create_command_pool(device, m_queueFamilyIndices);
         m_surfaceFormat = query_device_format(physicalDevice, surface->surface);
         defaultRenderPass = create_render_pass(device, m_surfaceFormat);
-        queryPool = create_query_pool(device);
-        timestampPeriod = get_gpu_timestamp(physicalDevice);
+
+        timestampPeriod = l.timestampPeriod;
 
         m_defaultSamplers.anisotropicRepeat = create(RHISamplerDesc::AnisotropicRepeat());
         m_defaultSamplers.linearClamp = create(RHISamplerDesc::LinearClamp());
@@ -423,6 +434,8 @@ namespace nitro::rhi::vulkan
         m_defaultSamplers.nearestClamp = create(RHISamplerDesc::NearestClamp());
         m_defaultSamplers.nearestRepeat = create(RHISamplerDesc::NearestRepeat());
         m_defaultSamplers.shadow = create(RHISamplerDesc::Shadow());
+
+        m_frameDescriptors = std::make_unique<VulkanFrameDescriptorAllocator>(*this);
 
         // ImGUI
         float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
@@ -448,8 +461,8 @@ namespace nitro::rhi::vulkan
         init_info.PhysicalDevice = physicalDevice;
         init_info.QueueFamily = m_queueFamilyIndices.graphicsFamily.value();
         init_info.Queue = graphicsQueue;
-        init_info.MinImageCount = VulkanDevice::MAX_FRAMES_IN_FLIGHT;
-        init_info.ImageCount = VulkanDevice::MAX_FRAMES_IN_FLIGHT;
+        init_info.MinImageCount = kMaxFramesInFlight;
+        init_info.ImageCount = kMaxFramesInFlight;
         init_info.DescriptorPoolSize = 512;
         init_info.MinAllocationSize = 0;
 
@@ -475,25 +488,106 @@ namespace nitro::rhi::vulkan
     VulkanDevice::~VulkanDevice()
     {
 
-        vkQueueWaitIdle(graphicsQueue);
-        vkQueueWaitIdle(presentQueue);
-        vkDestroyCommandPool(device, commandPool, nullptr);
-        ImNodes::DestroyContext();
-        ImGui_ImplVulkan_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
-        vmaDestroyAllocator(allocator);
-        vkDestroyRenderPass(device, defaultRenderPass, nullptr);
-        vkDestroyDevice(device, nullptr);
-        delete surface;
-        auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT");
-
-        if (func)
         {
-            func(m_instance, m_messageCallback, nullptr);
+            NITRO_SCOPED_TIMER("shutdown: queue wait");
+            vkQueueWaitIdle(graphicsQueue);
         }
 
-        vkDestroyInstance(m_instance, nullptr);
+        {
+            NITRO_SCOPED_TIMER("shutdown: frame descriptors");
+
+            m_frameDescriptors.reset();
+        }
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: ImGui Texture and Descriptor set");
+            for (auto &[h, ds] : m_imguiTextureCache)
+                ImGui_ImplVulkan_RemoveTexture(ds);
+            m_imguiTextureCache.clear();
+
+            for (auto &[ds, frame] : m_imguiSetGraveyard)
+                ImGui_ImplVulkan_RemoveTexture(ds);
+            m_imguiSetGraveyard.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: textures");
+            m_textures.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: frame buffers");
+            m_uploadAllocator.reset();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: buffers");
+            m_buffers.clear();
+        }
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: heaps");
+            m_heaps.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: graphics pipeline");
+            m_pipelines.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: compute pipeline");
+            m_computePipelines.clear();
+        }
+        m_frames.clear();
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor sets");
+            m_descriptorSets.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor set allocator");
+            m_setAllocator.clear();
+        }
+        {
+            NITRO_SCOPED_TIMER("shutdown: descriptor layouts");
+            m_descriptorLayouts.clear();
+        }
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: samplers");
+            destroy(m_defaultSamplers.anisotropicRepeat);
+            destroy(m_defaultSamplers.linearClamp);
+            destroy(m_defaultSamplers.linearRepeat);
+            destroy(m_defaultSamplers.nearestClamp);
+            destroy(m_defaultSamplers.nearestRepeat);
+            destroy(m_defaultSamplers.shadow);
+        }
+
+        vkQueueWaitIdle(presentQueue);
+        vkDestroyCommandPool(device, commandPool, nullptr);
+        {
+            NITRO_SCOPED_TIMER("shutdown: imgui/imnodes");
+            ImNodes::DestroyContext();
+            ImGui_ImplVulkan_Shutdown();
+            ImGui_ImplGlfw_Shutdown();
+            ImGui::DestroyContext();
+        }
+
+        {
+
+            NITRO_SCOPED_TIMER("shutdown: vma + device");
+            vmaDestroyAllocator(allocator);
+            vkDestroyRenderPass(device, defaultRenderPass, nullptr);
+            vkDestroyDevice(device, nullptr);
+        }
+        delete surface;
+
+        {
+            NITRO_SCOPED_TIMER("shutdown: instance");
+            auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT");
+
+            if (func)
+            {
+                func(m_instance, m_messageCallback, nullptr);
+            }
+
+            vkDestroyInstance(m_instance, nullptr);
+        }
     }
     VkCommandBuffer VulkanDevice::beginOneTimeCommands()
     {
@@ -542,144 +636,128 @@ namespace nitro::rhi::vulkan
         endOneTimeCommands(commandBuffer);
     }
 
-    RHIBuffer *VulkanDevice::createBuffer(const BufferDesc &desc)
-    {
-        return new VulkanBuffer(this, desc);
-    }
-    void VulkanDevice::destroyBuffer(RHIBuffer *buffer)
-    {
-        delete buffer;
-    }
-
-    RHITexture *VulkanDevice::createTexture(const TextureDesc &desc)
+    RHIBufferHandle VulkanDevice::create(const BufferDesc &desc)
     {
 
-        return new VulkanTexture(this, desc);
+        assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
+        auto handle = m_buffers.add(std::make_unique<VulkanBuffer>(this, desc));
+        auto buffer = m_buffers.get(handle);
+        assignHandle(*buffer, handle);
+
+        return handle;
     }
-    void VulkanDevice::destroyTexture(RHITexture *texture)
+
+    RHIBuffer *VulkanDevice::resolve(const RHIBufferHandle &handle)
     {
-        auto *vkTex = static_cast<VulkanTexture *>(texture);
-        if (m_imguiTextureCache.count(vkTex))
+        return m_buffers.get(handle);
+    }
+
+    void VulkanDevice::destroy(const RHIBufferHandle &handle)
+    {
+        m_buffers.retire(handle, m_frameNumber);
+    }
+
+    RHITextureHandle VulkanDevice::create(const TextureDesc &desc)
+    {
+        assert(desc.size.width > 0 && desc.size.height > 0);
+        auto handle = m_textures.add(std::make_unique<VulkanTexture>(this, desc));
+        auto texture = m_textures.get(handle);
+
+        assignHandle(*texture, handle);
+
+        return handle;
+    }
+
+    RHITexture *VulkanDevice::resolve(const RHITextureHandle &handle)
+    {
+        return m_textures.get(handle);
+    }
+
+    void VulkanDevice::destroy(const RHITextureHandle &handle)
+    {
+        auto vkTex = m_textures.get(handle);
+
+        if (!vkTex)
         {
-            ImGui_ImplVulkan_RemoveTexture(m_imguiTextureCache[vkTex]);
-            m_imguiTextureCache.erase(vkTex);
+            return;
         }
-        delete texture;
+        if (auto it = m_imguiTextureCache.find(handle); it != m_imguiTextureCache.end())
+        {
+            m_imguiSetGraveyard.push_back({it->second, m_frameNumber});
+            m_imguiTextureCache.erase(it);
+        }
+
+        m_textures.retire(handle, m_frameNumber);
     }
 
-    void VulkanDevice::transitionImageLayout(
-        VkCommandBuffer &cmd,
-        VkImage image,
-        VkAccessFlags srcAccessMask,
-        VkAccessFlags dstAccessMask,
-        VkImageLayout oldLayout,
-        VkImageLayout newLayout,
-        VkPipelineStageFlags srcStage,
-        VkPipelineStageFlags dstStage,
-        VkImageAspectFlags aspectMask)
-    {
-        VkImageMemoryBarrier imageBarrier{};
-        imageBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        imageBarrier.dstAccessMask = dstAccessMask;
-        imageBarrier.image = image;
-        imageBarrier.newLayout = newLayout;
-        imageBarrier.oldLayout = oldLayout;
-        imageBarrier.srcAccessMask = srcAccessMask;
-        imageBarrier.subresourceRange.aspectMask = aspectMask;
-        imageBarrier.subresourceRange.baseArrayLayer = 0;
-        imageBarrier.subresourceRange.baseMipLevel = 0;
-        imageBarrier.subresourceRange.layerCount = 1;
-        imageBarrier.subresourceRange.levelCount = 1;
-
-        vkCmdPipelineBarrier(
-            cmd,
-            srcStage,
-            dstStage,
-            0,
-            0,
-            nullptr,
-            0,
-            nullptr,
-            1,
-            &imageBarrier);
-    }
-    void VulkanDevice::copyBufferToImage(VkBuffer &src,
-                                         VkImage &image,
-                                         VkDeviceSize size,
-                                         VkExtent3D imageExtent)
+    RHIDescriptorLayoutHandle VulkanDevice::create(std::span<const RHIDescriptorBinding> bindings)
     {
 
-        VkCommandBuffer commandBuffer = beginOneTimeCommands();
+        auto handle = m_descriptorLayouts.add(std::make_unique<VulkanDescriptorLayout>(this, bindings));
+        auto layout = m_descriptorLayouts.get(handle);
 
-        transitionImageLayout(commandBuffer,
-                              image,
-                              0,
-                              VK_ACCESS_TRANSFER_WRITE_BIT,
-                              VK_IMAGE_LAYOUT_UNDEFINED,
-                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                              VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              VK_IMAGE_ASPECT_COLOR_BIT);
-        VkBufferImageCopy bufferImageCopy{};
-        bufferImageCopy.bufferImageHeight = 0;
-        bufferImageCopy.bufferRowLength = 0;
-        bufferImageCopy.imageExtent = imageExtent;
-        bufferImageCopy.bufferOffset = 0;
-        bufferImageCopy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        bufferImageCopy.imageSubresource.baseArrayLayer = 0;
-        bufferImageCopy.imageSubresource.layerCount = 1;
-        bufferImageCopy.imageSubresource.mipLevel = 0;
-        vkCmdCopyBufferToImage(
-            commandBuffer,
-            src,
-            image,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            1,
-            &bufferImageCopy);
+        assignHandle(*layout, handle);
+        return handle;
+    };
 
-        transitionImageLayout(commandBuffer,
-                              image,
-                              VK_ACCESS_TRANSFER_WRITE_BIT,
-                              VK_ACCESS_SHADER_READ_BIT,
-                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                              VK_IMAGE_ASPECT_COLOR_BIT);
-        endOneTimeCommands(commandBuffer);
-    }
-    RHIDescriptorLayout *VulkanDevice::createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings)
+    RHIDescriptorLayout *VulkanDevice::resolve(const RHIDescriptorLayoutHandle &handle)
     {
-        return new VulkanDescriptorLayout(this, bindings);
-    }
-    void VulkanDevice::destroyDescriptorLayout(RHIDescriptorLayout *layout)
-    {
-        delete layout;
+        return m_descriptorLayouts.get(handle);
     }
 
-    RHIPipeline *VulkanDevice::createPipeline(const PipelineDesc &desc)
+    void VulkanDevice::destroy(const RHIDescriptorLayoutHandle &handle)
     {
-        return new VulkanPipeline(this, desc);
+        m_descriptorLayouts.retire(handle, m_frameNumber);
     }
-    RHIDescriptorSet *VulkanDevice::createDescriptorSet(RHIDescriptorLayout *layout)
-    {
-        VulkanDescriptorLayout *vulkanDescriptorLayout = reinterpret_cast<VulkanDescriptorLayout *>(layout);
-        VkDescriptorSet descriptorSet = vulkanDescriptorLayout->allocateDescriptorSet();
 
-        return new VulkanDescriptorSet(this, vulkanDescriptorLayout, descriptorSet);
-    }
-    void VulkanDevice::destroyDescriptorSet(RHIDescriptorSet *set)
+    PipelineHandle VulkanDevice::create(const PipelineDesc &desc)
     {
-        delete set;
+        auto handle = m_pipelines.add(std::make_unique<VulkanPipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
+    }
+
+    RHIPipeline *VulkanDevice::resolve(const PipelineHandle &handle)
+    {
+        return m_pipelines.get(handle);
+    }
+
+    void VulkanDevice::destroy(const PipelineHandle &handle)
+    {
+        m_pipelines.retire(handle, m_frameNumber);
+    }
+
+    DescriptorSetHandle VulkanDevice::create(const RHIDescriptorLayoutHandle &layoutHandle)
+    {
+        auto layout = m_descriptorLayouts.get(layoutHandle);
+
+        assert(layout && "Stale or invalid handle");
+
+        DescriptorAllocation alloc = !layout->hasBindless() ? m_setAllocator.allocate(layout->descriptorSetLayout) : DescriptorAllocation{.set = layout->allocateDescriptorSet(), .pool = layout->descriptorPool};
+        auto handle = m_descriptorSets.add(std::make_unique<VulkanDescriptorSet>(this, layout, alloc.set, alloc.pool, true));
+        assignHandle(*resolve(handle), handle);
+
+        return handle;
+    }
+    RHIDescriptorSet *VulkanDevice::resolve(const DescriptorSetHandle &handle)
+    {
+        return m_descriptorSets.get(handle);
+    }
+
+    void VulkanDevice::destroy(const DescriptorSetHandle &handle)
+    {
+        m_descriptorSets.retire(handle, m_frameNumber);
     }
 
     RHITimer *VulkanDevice::createTimer()
     {
         return new VulkanTimer(this, 64);
     }
-    void VulkanDevice::destroyPipeline(RHIPipeline *pipeline)
+    void VulkanDevice::destroyTimer(RHITimer *timer)
     {
-        delete pipeline;
+        if (!timer)
+            return;
+        delete timer;
     }
 
     void VulkanDevice::waitIdle()
@@ -699,15 +777,15 @@ namespace nitro::rhi::vulkan
         allocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         allocateInfo.commandPool = commandPool;
         allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        allocateInfo.commandBufferCount = VulkanDevice::MAX_FRAMES_IN_FLIGHT;
+        allocateInfo.commandBufferCount = kMaxFramesInFlight;
 
-        std::vector<VkCommandBuffer> cmdBuffers(VulkanDevice::MAX_FRAMES_IN_FLIGHT);
+        std::vector<VkCommandBuffer> cmdBuffers(kMaxFramesInFlight);
 
         checkVkResult(vkAllocateCommandBuffers(device, &allocateInfo, cmdBuffers.data()), "Frame Command buffer not created");
 
-        for (int i = 0; i < VulkanDevice::MAX_FRAMES_IN_FLIGHT; i++)
+        for (int i = 0; i < kMaxFramesInFlight; i++)
         {
-            m_frames.push_back(new VulkanCommandBuffer(this, swapchain, cmdBuffers[i], i));
+            m_frames.push_back(std::make_unique<VulkanCommandBuffer>(this, swapchain, cmdBuffers[i], i));
         }
         m_swapchain = swapchain;
         return swapchain;
@@ -722,14 +800,24 @@ namespace nitro::rhi::vulkan
     {
         delete renderPass;
     }
-    RHIComputePipeline *VulkanDevice::createComputePipeline(const ComputePipelineDesc &desc)
+
+    ComputePipelineHandle VulkanDevice::create(const ComputePipelineDesc &desc)
     {
-        return new VulkanComputePipeline(this, desc);
+        auto handle = m_computePipelines.add(std::make_unique<VulkanComputePipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
     }
-    void VulkanDevice::destroyComputePipeline(RHIComputePipeline *pipeline)
+
+    RHIComputePipeline *VulkanDevice::resolve(const ComputePipelineHandle &handle)
     {
-        delete pipeline;
+        return m_computePipelines.get(handle);
     }
+
+    void VulkanDevice::destroy(const ComputePipelineHandle &handle)
+    {
+        return m_computePipelines.retire(handle, m_frameNumber);
+    }
+
     RHICommandBuffer *VulkanDevice::createCommandBuffer()
     {
 
@@ -749,36 +837,36 @@ namespace nitro::rhi::vulkan
 
         vkBeginCommandBuffer(commandBuffer, &beginInfo);
 
-        VulkanCommandBuffer *vulkanCommandBuffer = new VulkanCommandBuffer(this, m_swapchain, commandBuffer, 0);
+        VulkanCommandBuffer *vulkanCommandBuffer = new VulkanCommandBuffer(this, m_swapchain, commandBuffer, 0, true);
 
         return vulkanCommandBuffer;
     }
     RHICommandBuffer *VulkanDevice::beginFrame()
     {
 
-        VulkanCommandBuffer *vulkanCommandBuffer = m_frames[m_currentFrame];
+        VulkanCommandBuffer *vulkanCommandBuffer = m_frames[m_currentFrame].get();
 
         vkWaitForFences(device, 1, &vulkanCommandBuffer->inFlight, VK_TRUE, UINT64_MAX);
 
+        collectGarbage();
+
+        m_frameDescriptors.get()->reset(m_currentFrame);
+
+        m_uploadAllocator->reset(m_currentFrame);
         uint32_t imageIdx;
 
-        VkResult acquireResult = vkAcquireNextImageKHR(device, vulkanCommandBuffer->swapchain->swapchain, UINT64_MAX, vulkanCommandBuffer->imageAvailable, VK_NULL_HANDLE, &imageIdx);
-
-        if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR)
+        while (true)
         {
-            checkVkResult(vkResetFences(device, 1, &vulkanCommandBuffer->inFlight), "Unable to reset fence");
-
-            vulkanCommandBuffer->swapchain->resize(
-                surface->getWidth(),
-                surface->getHeight());
-
-            return beginFrame();
-        }
-
-        if (acquireResult != VK_SUBOPTIMAL_KHR)
-        {
-
-            checkVkResult(acquireResult, "Can't acquire next image");
+            VkResult r = vkAcquireNextImageKHR(device, vulkanCommandBuffer->swapchain->swapchain, UINT64_MAX,
+                                               vulkanCommandBuffer->imageAvailable, VK_NULL_HANDLE, &imageIdx);
+            if (r == VK_ERROR_OUT_OF_DATE_KHR)
+            {
+                vulkanCommandBuffer->swapchain->resize(surface->getWidth(), surface->getHeight());
+                continue;
+            }
+            if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
+                checkVkResult(r, "Can't acquire next image");
+            break;
         }
 
         checkVkResult(vkResetFences(device, 1, &vulkanCommandBuffer->inFlight), "Unable to reset fence");
@@ -797,12 +885,14 @@ namespace nitro::rhi::vulkan
 
         checkVkResult(vkBeginCommandBuffer(vulkanCommandBuffer->cmd, &beginInfo), "Command buffer not started");
 
+        bindAllocator(*vulkanCommandBuffer);
         return vulkanCommandBuffer;
     }
 
     void VulkanDevice::endFrame(RHICommandBuffer *cmd)
     {
-        m_currentFrame = (m_currentFrame + 1) % VulkanDevice::MAX_FRAMES_IN_FLIGHT;
+        m_currentFrame = (m_currentFrame + 1) % kMaxFramesInFlight;
+        m_frameNumber++;
     }
     void VulkanDevice::endCommandBuffer(RHICommandBuffer *cmd)
     {
@@ -810,7 +900,7 @@ namespace nitro::rhi::vulkan
 
         vkEndCommandBuffer(vulkanCmd->cmd);
 
-        VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; // NOT signalled
+        VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         VkFence fence;
         checkVkResult(vkCreateFence(device, &fi, nullptr, &fence), "one-time fence");
 
@@ -824,7 +914,8 @@ namespace nitro::rhi::vulkan
             std::cerr << "one-time command buffer wait: " << r << "\n";
 
         vkDestroyFence(device, fence, nullptr);
-        vkFreeCommandBuffers(device, commandPool, 1, &vulkanCmd->cmd);
+
+        delete cmd;
     }
     RHISamplerHandle VulkanDevice::create(const RHISamplerDesc &desc)
     {
@@ -846,14 +937,13 @@ namespace nitro::rhi::vulkan
         return handle;
     };
 
-    void VulkanDevice::destroy(RHISamplerHandle &handle)
+    void VulkanDevice::destroy(const RHISamplerHandle &handle)
     {
         if (!handle.isValid())
             return;
         auto &vulkanSampler = m_samplers.get(handle.id);
         vkDestroySampler(device, vulkanSampler.sampler, nullptr);
         m_samplers.free(handle.id);
-        handle.id = 0;
     }
     uint32_t VulkanDevice::getCurrentFrameIndex() const
     {
@@ -882,17 +972,21 @@ namespace nitro::rhi::vulkan
             return;
         ImGui_ImplVulkan_RenderDrawData(draw_data, vulkanCmd->cmd);
     }
-    void *VulkanDevice::getImGuiTextureRef(RHITexture *texture)
+    void *VulkanDevice::getImGuiTextureRef(RHITextureHandle handle)
     {
-        auto *vkTex = static_cast<VulkanTexture *>(texture);
+        auto vkTex = m_textures.get(handle);
+        if (!vkTex)
+        {
+            return nullptr;
+        }
 
-        if (m_imguiTextureCache.count(vkTex))
-            return (void *)m_imguiTextureCache[vkTex];
+        if (m_imguiTextureCache.count(handle))
+            return (void *)m_imguiTextureCache[handle];
 
         VkDescriptorSet ds = ImGui_ImplVulkan_AddTexture(
             vkTex->imageView,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        m_imguiTextureCache[vkTex] = ds;
+        m_imguiTextureCache[handle] = ds;
         return (void *)ds;
     }
     MemoryRequirements VulkanDevice::textureMemoryRequirements(const TextureDesc &desc)
@@ -914,48 +1008,65 @@ namespace nitro::rhi::vulkan
             (uint32_t)requirements.memoryTypeBits};
     };
 
-    RHIHeap *VulkanDevice::createHeap(size_t sizeBytes, uint32_t memoryTypeBits)
+    RHIHeapHandle VulkanDevice::create(const HeapDesc &desc)
     {
         VkMemoryAllocateInfo allocInfo{};
         allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        allocInfo.allocationSize = sizeBytes;
-        allocInfo.memoryTypeIndex = findVulkanMemoryType(physicalDevice, memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        allocInfo.allocationSize = desc.sizeBytes;
+        allocInfo.memoryTypeIndex = findVulkanMemoryType(physicalDevice, desc.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-        auto *heap = new VulkanHeap();
+        auto handle = m_heaps.add(std::make_unique<VulkanHeap>(this));
+        auto heap = m_heaps.get(handle);
+
+        assignHandle(*heap, handle);
         checkVkResult(vkAllocateMemory(device, &allocInfo, nullptr, &heap->memory), "Heap allocation failed");
-        return heap;
+
+        return handle;
     }
 
-    RHITexture *VulkanDevice::createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset)
+    RHIHeap *VulkanDevice::resolve(const RHIHeapHandle &handle)
     {
-        auto *vkHeap = static_cast<VulkanHeap *>(heap);
+        return m_heaps.get(handle);
+    }
+
+    RHITextureHandle VulkanDevice::createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset)
+    {
+        auto vkHeap = m_heaps.get(heapHandle);
+
+        assert(vkHeap != nullptr && "Heap not found");
+
         VkImageCreateInfo imageInfo = makeVkImageInfo(desc);
         VkImage image;
         checkVkResult(vkCreateImage(device, &imageInfo, nullptr, &image), "Failed to create aliased image");
         checkVkResult(vkBindImageMemory(device, image, vkHeap->memory, offset), "Failed to bind aliased image");
+        auto handle = m_textures.add(std::make_unique<VulkanTexture>(this, image, desc));
+        auto texture = m_textures.get(handle);
 
-        return new VulkanTexture(this, image, desc);
+        assignHandle(*texture, handle);
+        return handle;
     }
 
-    void VulkanDevice::destroyHeap(RHIHeap *heap)
+    void VulkanDevice::destroy(const RHIHeapHandle &handle)
     {
-        auto *vkHeap = static_cast<VulkanHeap *>(heap);
-        vkFreeMemory(device, vkHeap->memory, nullptr);
-        delete heap;
+        m_heaps.retire(handle, m_frameNumber);
     }
 
-    void VulkanDevice::checkMutableComparisonSampler()
+    void VulkanDevice::collectGarbage()
     {
-        VkPhysicalDevicePortabilitySubsetFeaturesKHR portabilityFeatures{};
-        portabilityFeatures.sType =
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR;
-
-        VkPhysicalDeviceFeatures2 features{};
-        features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-        features.pNext = &portabilityFeatures;
-
-        vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
-        m_mutableComparisonSamplers = portabilityFeatures.mutableComparisonSamplers == VK_TRUE;
+        if (m_frameNumber < kMaxFramesInFlight)
+            return;
+        auto completed = m_frameNumber - kMaxFramesInFlight;
+        std::erase_if(m_imguiSetGraveyard, [&](const auto &entry)
+                      {
+    if (entry.second > completed) return false;
+    ImGui_ImplVulkan_RemoveTexture(entry.first);
+    return true; });
+        m_textures.collect(completed);
+        m_buffers.collect(completed);
+        m_heaps.collect(completed);
+        m_descriptorSets.collect(completed);
+        m_descriptorLayouts.collect(completed);
+        m_pipelines.collect(completed);
+        m_computePipelines.collect(completed);
     }
-
 }

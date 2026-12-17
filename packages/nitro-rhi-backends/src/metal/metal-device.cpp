@@ -26,6 +26,14 @@ namespace nitro::rhi::metal
         device = MTL::CreateSystemDefaultDevice();
         commandQueue = device->newCommandQueue();
 
+        m_deviceLimits.minUniformBufferOffsetAlignment = 256;
+        m_deviceLimits.minStorageBufferOffsetAlignment = 256;
+        m_deviceLimits.maxUniformBufferRange = 64 * 1024;
+        m_deviceLimits.maxStorageBufferRange = 128 * 1024 * 1024;
+        m_deviceLimits.maxPushConstantSize = 4096;
+        m_frameEvent = device->newSharedEvent();
+
+        m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         m_defaultSamplers.anisotropicRepeat = create(RHISamplerDesc::AnisotropicRepeat());
         m_defaultSamplers.linearClamp = create(RHISamplerDesc::LinearClamp());
         m_defaultSamplers.linearRepeat = create(RHISamplerDesc::LinearRepeat());
@@ -55,40 +63,102 @@ namespace nitro::rhi::metal
     }
     MetalDevice::~MetalDevice()
     {
-        commandQueue->release();
+        waitIdle();
+
+        m_textures.clear();
+
+        m_uploadAllocator.reset();
+        m_buffers.clear();
+
+        m_heaps.clear();
+
+        m_computePipelines.clear();
+        m_pipelines.clear();
+        m_descriptorSets.clear();
+        m_descriptorLayouts.clear();
 
         ImNodes::DestroyContext();
         ImGui_ImplMetal_Shutdown();
         ImGui_ImplGlfw_Shutdown();
         ImGui::DestroyContext();
+
+        commandQueue->release();
+        m_frameEvent->release();
+
         device->release();
     }
 
-    RHIBuffer *MetalDevice::createBuffer(const BufferDesc &desc)
+    RHIBufferHandle MetalDevice::create(const BufferDesc &desc)
     {
-        return new MetalBuffer(this, desc);
+        assert(desc.size > 0 && "BufferDesc::size must be set (graph buffers get it from ResourceSize)");
+        auto handle = m_buffers.add(std::make_unique<MetalBuffer>(this, desc));
+        auto buffer = m_buffers.get(handle);
+
+        assignHandle(*buffer, handle);
+
+        return handle;
     }
-    RHITexture *MetalDevice::createTexture(const TextureDesc &desc)
+    RHIBuffer *MetalDevice::resolve(const RHIBufferHandle &handle)
     {
-        return new MetalTexture(this, desc);
+        return m_buffers.get(handle);
     }
-    RHIDescriptorLayout *MetalDevice::createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings)
+
+    RHITextureHandle MetalDevice::create(const TextureDesc &desc)
     {
-        return new MetalDescriptorLayout(this, bindings);
+        assert(desc.size.width > 0 && desc.size.height > 0);
+        auto handle = m_textures.add(std::make_unique<MetalTexture>(this, desc));
+        auto texture = m_textures.get(handle);
+
+        assignHandle(*texture, handle);
+
+        return handle;
     }
-    void MetalDevice::destroyDescriptorLayout(RHIDescriptorLayout *layout)
+
+    RHITexture *MetalDevice::resolve(const RHITextureHandle &handle)
     {
-        delete layout;
-    };
-    RHIDescriptorSet *MetalDevice::createDescriptorSet(RHIDescriptorLayout *layout)
-    {
-        MetalDescriptorLayout *metalLayout = reinterpret_cast<MetalDescriptorLayout *>(layout);
-        return new MetalDescriptorSet(this, metalLayout);
+        return m_textures.get(handle);
     }
-    void MetalDevice::destroyDescriptorSet(RHIDescriptorSet *set)
+
+    RHIDescriptorLayoutHandle MetalDevice::create(std::span<const RHIDescriptorBinding> bindings)
     {
-        delete set;
+        auto handle = m_descriptorLayouts.add(std::make_unique<MetalDescriptorLayout>(this, bindings));
+        auto layout = m_descriptorLayouts.get(handle);
+
+        assignHandle(*layout, handle);
+        return handle;
     }
+
+    RHIDescriptorLayout *MetalDevice::resolve(const RHIDescriptorLayoutHandle &handle)
+    {
+        return m_descriptorLayouts.get(handle);
+    }
+
+    void MetalDevice::destroy(const RHIDescriptorLayoutHandle &handle)
+    {
+        m_descriptorLayouts.retire(handle, retireAt());
+    }
+    DescriptorSetHandle MetalDevice::create(const RHIDescriptorLayoutHandle &layoutHandle)
+    {
+        auto *metalLayout = m_descriptorLayouts.get(layoutHandle);
+
+        assert(metalLayout && "Stale or Invalid handle");
+
+        auto handle = m_descriptorSets.add(std::make_unique<MetalDescriptorSet>(this, metalLayout));
+
+        assignHandle(*resolve(handle), handle);
+
+        return handle;
+    }
+    RHIDescriptorSet *MetalDevice::resolve(const DescriptorSetHandle &handle)
+    {
+        return m_descriptorSets.get(handle);
+    }
+
+    void MetalDevice::destroy(const DescriptorSetHandle &handle)
+    {
+        m_descriptorSets.retire(handle, retireAt());
+    }
+
     RHIRenderPass *MetalDevice::createRenderPass(const RenderPassDesc &desc)
     {
         return new MetalRenderPass(this, desc);
@@ -97,37 +167,61 @@ namespace nitro::rhi::metal
     {
         delete renderPass;
     }
-    RHIPipeline *MetalDevice::createPipeline(const PipelineDesc &desc)
+
+    PipelineHandle MetalDevice::create(const PipelineDesc &desc)
     {
-        return new MetalPipeline(this, desc);
+        auto handle = m_pipelines.add(std::make_unique<MetalPipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
     }
 
-    RHIComputePipeline *MetalDevice::createComputePipeline(const ComputePipelineDesc &desc)
+    RHIPipeline *MetalDevice::resolve(const PipelineHandle &handle)
     {
-        return new MetalComputePipeline(this, desc);
+        return m_pipelines.get(handle);
     }
 
-    void MetalDevice::destroyComputePipeline(RHIComputePipeline *pipeline)
+    void MetalDevice::destroy(const PipelineHandle &handle)
     {
-        delete pipeline;
+
+        m_pipelines.retire(handle, retireAt());
     }
+
+    ComputePipelineHandle MetalDevice::create(const ComputePipelineDesc &desc)
+    {
+        auto handle = m_computePipelines.add(std::make_unique<MetalComputePipeline>(this, desc));
+        assignHandle(*resolve(handle), handle);
+        return handle;
+    }
+
+    RHIComputePipeline *MetalDevice::resolve(const ComputePipelineHandle &handle)
+    {
+        return m_computePipelines.get(handle);
+    }
+
+    void MetalDevice::destroy(const ComputePipelineHandle &handle)
+    {
+
+        m_computePipelines.retire(handle, retireAt());
+    }
+
     RHITimer *MetalDevice::createTimer()
     {
         return new MetalTimer(this);
     }
-
-    void MetalDevice::destroyBuffer(RHIBuffer *buffer)
+    void MetalDevice::destroyTimer(RHITimer *timer)
     {
-        delete buffer;
+        if (!timer)
+            return;
+        delete timer;
+    }
+    void MetalDevice::destroy(const RHIBufferHandle &handle)
+    {
+        m_buffers.retire(handle, retireAt());
     }
 
-    void MetalDevice::destroyTexture(RHITexture *texture)
+    void MetalDevice::destroy(const RHITextureHandle &handle)
     {
-        delete texture;
-    }
-    void MetalDevice::destroyPipeline(RHIPipeline *pipeline)
-    {
-        delete pipeline;
+        m_textures.retire(handle, retireAt());
     }
 
     RHISwapchain *MetalDevice::createSwapchain(RHISurface *surface)
@@ -140,6 +234,7 @@ namespace nitro::rhi::metal
     }
     RHICommandBuffer *MetalDevice::beginFrame()
     {
+        waitForFrame();
         if (!m_swapchain)
         {
             throw std::runtime_error("Metal Swapchain not found");
@@ -149,43 +244,68 @@ namespace nitro::rhi::metal
             m_swapchain->currentDrawable->release();
         }
         m_swapchain->currentDrawable = m_swapchain->layer->nextDrawable();
+
+        collectGarbage();
+        m_uploadAllocator->reset(m_frameNumber % kMaxFramesInFlight);
+
         m_currentCommandBuffer = new MetalCommandBuffer(this, m_swapchain);
+
+        bindAllocator(*m_currentCommandBuffer);
         return m_currentCommandBuffer;
+    }
+
+    void MetalDevice::collectGarbage()
+    {
+
+        auto completed = getFrameCompleted();
+
+        m_textures.collect(completed);
+        m_buffers.collect(completed);
+        m_heaps.collect(completed);
+        m_computePipelines.collect(completed);
+        m_pipelines.collect(completed);
+        m_descriptorSets.collect(completed);
+        m_descriptorLayouts.collect(completed);
     }
     RHICommandBuffer *MetalDevice::createCommandBuffer()
     {
 
-        m_currentCommandBuffer = new MetalCommandBuffer(this);
-        return m_currentCommandBuffer;
+        return new MetalCommandBuffer(this);
     }
 
     RHISamplerHandle MetalDevice::create(const RHISamplerDesc &desc)
     {
         return RHISamplerHandle{};
     };
-    void MetalDevice::destroy(RHISamplerHandle &handle)
+    void MetalDevice::destroy(const RHISamplerHandle &handle)
     {
     }
     void MetalDevice::endFrame(RHICommandBuffer *cmd)
     {
         MetalCommandBuffer *metalCmd = reinterpret_cast<MetalCommandBuffer *>(cmd);
-
+        metalCmd->commandBuffer->encodeSignalEvent(m_frameEvent, m_frameNumber + 1);
         metalCmd->commandBuffer->commit();
+
+        m_frameNumber++;
         delete cmd;
+        m_currentCommandBuffer = nullptr;
     }
     void MetalDevice::endCommandBuffer(RHICommandBuffer *cmd)
     {
-        MetalCommandBuffer *metalCmd = reinterpret_cast<MetalCommandBuffer *>(cmd);
+        MetalCommandBuffer *metalCmd = static_cast<MetalCommandBuffer *>(cmd);
         metalCmd->endEncoders();
         metalCmd->commandBuffer->commit();
         metalCmd->commandBuffer->waitUntilCompleted();
         delete cmd;
     }
-    void MetalDevice::waitIdle() {};
+    void MetalDevice::waitIdle()
+    {
+        m_frameEvent->waitUntilSignaledValue(m_frameNumber, UINT64_MAX);
+    };
 
     uint32_t MetalDevice::getCurrentFrameIndex() const
     {
-        return 0;
+        return m_frameNumber % kMaxFramesInFlight;
     }
     void MetalDevice::beginImGuiFrame()
     {
@@ -213,9 +333,11 @@ namespace nitro::rhi::metal
         ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), metalCmd->commandBuffer, metalCmd->encoder);
     }
 
-    void *MetalDevice::getImGuiTextureRef(RHITexture *texture)
+    void *MetalDevice::getImGuiTextureRef(RHITextureHandle handle)
     {
-        auto *mtlTex = static_cast<MetalTexture *>(texture);
+        auto *mtlTex = m_textures.get(handle);
+
+        assert(mtlTex && "Stale or Invalid Texture Handle");
         return (void *)mtlTex->texture;
     }
 
@@ -234,29 +356,44 @@ namespace nitro::rhi::metal
             alignment, 0};
     }
 
-    RHIHeap *MetalDevice::createHeap(size_t sizeBytes, uint32_t memoryTypeBits)
+    RHIHeapHandle MetalDevice::create(const HeapDesc &desc)
     {
         MTL::HeapDescriptor *heapDesc = MTL::HeapDescriptor::alloc()->init();
-        heapDesc->setSize(sizeBytes);
+        heapDesc->setSize(desc.sizeBytes);
         heapDesc->setStorageMode(MTL::StorageModePrivate);
-        auto *heap = new MetalHeap();
+
+        auto handle = m_heaps.add(std::make_unique<MetalHeap>());
+        auto heap = m_heaps.get(handle);
+
+        assignHandle(*heap, handle);
         heap->heap = device->newHeap(heapDesc);
         heapDesc->release();
-        return heap;
+        return handle;
+    }
+    RHIHeap *MetalDevice::resolve(const RHIHeapHandle &handle)
+    {
+        return m_heaps.get(handle);
     }
 
-    void MetalDevice::destroyHeap(RHIHeap *heap)
+    void MetalDevice::destroy(const RHIHeapHandle &handle)
     {
-        auto *mtlHeap = static_cast<MetalHeap *>(heap);
-        mtlHeap->heap->release();
-        delete heap;
+        m_heaps.retire(handle, retireAt());
     }
 
-    RHITexture *MetalDevice::createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset)
+    RHITextureHandle MetalDevice::createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset)
     {
-        auto *mtlHeap = static_cast<MetalHeap *>(heap);
+        auto mtlHeap = m_heaps.get(heapHandle);
+        assert(mtlHeap && "Heap not found");
+
         MTL::TextureDescriptor *textureDesc = makeMTLTextureDescriptor(desc); // your shared desc-building function
         MTL::Texture *texture = mtlHeap->heap->newTexture(textureDesc, offset);
-        return new MetalTexture(this, texture, desc);
+        auto handle = m_textures.add(std::make_unique<MetalTexture>(this, texture, desc));
+        auto mtlTexture = m_textures.get(handle);
+
+        assignHandle(*mtlTexture, handle);
+        textureDesc->release();
+
+        return handle;
     }
+
 } // namespace nitro::rhi::metal

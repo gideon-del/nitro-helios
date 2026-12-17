@@ -14,6 +14,7 @@ namespace nitro::rhi::metal
         size_t getSize() const override;
         void *map() override;
         void unmap() override;
+        void *mapped() override;
         MTL::Buffer *buffer;
 
     private:

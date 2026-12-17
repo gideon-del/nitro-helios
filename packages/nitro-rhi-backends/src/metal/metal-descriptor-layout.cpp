@@ -3,8 +3,8 @@
 
 namespace nitro::rhi::metal
 {
-    MetalDescriptorLayout::MetalDescriptorLayout(MetalDevice *device, std::vector<RHIDescriptorBinding> bindings) : m_bindings(bindings),
-                                                                                                                    m_device(device)
+    MetalDescriptorLayout::MetalDescriptorLayout(MetalDevice *device, std::span<const RHIDescriptorBinding> bindings) : m_bindings(bindings.begin(), bindings.end()),
+                                                                                                                        m_device(device)
     {
         for (auto &binding : bindings)
         {

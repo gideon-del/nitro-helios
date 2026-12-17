@@ -4,10 +4,24 @@
 #include "ray.h"
 namespace nitro::geometry
 {
+
+    struct CameraBookmark
+    {
+        glm::vec3 target;
+        float theta, phi, radius;
+    };
     struct OrbitalCamera
     {
 
-        glm::vec3 getEye()
+        OrbitalCamera()
+        {
+            calculateView();
+            calculateProj();
+            calculateViewProj();
+            calculateInvViewProj();
+        }
+
+        glm::vec3 getEye() const
         {
             glm::vec3 eye;
 
@@ -18,14 +32,9 @@ namespace nitro::geometry
             return eye;
         }
 
-        glm::mat4 getView()
+        void onMouseMove(float dx, float dy, float sensitivity = 0.01f)
         {
-            return glm::lookAt(getEye(), m_target, glm::vec3(0.0f, 1.0f, 0.0f));
-        }
 
-        void onMouseMove(float dx, float dy)
-        {
-            float sensitivity = 0.01;
             m_phi -= dx * sensitivity;
             m_theta -= dy * sensitivity;
             m_theta = glm::clamp(m_theta, 0.1f, glm::pi<float>() - 0.1f);
@@ -34,9 +43,9 @@ namespace nitro::geometry
             calculateViewProj();
         }
 
-        void onScroll(float delta)
+        void onScroll(float delta, float sensitivity = 0.01f)
         {
-            float sensitivity = 0.01;
+
             m_radius -= delta * sensitivity;
             m_radius = glm::max(m_radius, 0.1f);
             calculateView();
@@ -124,7 +133,28 @@ namespace nitro::geometry
             calculateInvViewProj();
             calculateViewProj();
         }
+        CameraBookmark bookmark() const
+        {
 
+            return CameraBookmark{
+                .target = m_target,
+                .theta = m_theta,
+                .phi = m_phi,
+                .radius = m_radius};
+        }
+
+        void apply(const CameraBookmark &b)
+        {
+            m_target = b.target;
+            m_theta = b.theta;
+            m_phi = b.phi;
+            m_radius = b.radius;
+
+            calculateView();
+            calculateProj();
+            calculateViewProj();
+            calculateInvViewProj();
+        }
         Ray reconstructRayFromUV(glm::vec2 uv)
         {
             glm::vec2 ndc{uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f};
@@ -153,35 +183,43 @@ namespace nitro::geometry
             calculateViewProj();
             calculateInvViewProj();
         };
-        const float near() const
+
+        void moveUp(float amount)
+        {
+            m_target.y += amount;
+            calculateView();
+            calculateInvViewProj();
+            calculateViewProj();
+        }
+        float near() const
         {
             return m_near;
         }
-        const float far() const
+        float far() const
         {
             return m_far;
         }
-        const float fov() const
+        float fov() const
         {
             return m_fov;
         }
-        const float theta() const
+        float theta() const
         {
             return m_theta;
         }
-        const float phi() const
+        float phi() const
         {
             return m_phi;
         }
-        const float radius() const
+        float radius() const
         {
             return m_radius;
         }
-        const float width() const
+        float width() const
         {
             return m_width;
         }
-        const float height() const
+        float height() const
         {
             return m_height;
         }
@@ -201,7 +239,9 @@ namespace nitro::geometry
         {
             return m_invViewProj;
         }
+
         bool flipY() const { return m_flipY; }
+        glm::vec3 target() const { return m_target; }
 
     private:
         float m_theta = glm::radians(45.0f);
@@ -211,7 +251,7 @@ namespace nitro::geometry
         glm::vec3 m_target{0.0f, 0.0f, 0.0f};
 
         float m_width = 1.0f, m_height = 1.0f;
-        float m_fov = 60.0f;
+        float m_fov = glm::radians(60.0f);
 
         float m_near = 0.1f, m_far = 100.0f;
         glm::mat4 m_view;

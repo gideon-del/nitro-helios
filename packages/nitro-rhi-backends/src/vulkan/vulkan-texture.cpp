@@ -4,46 +4,6 @@
 #include <nitro-rhi-backends/vulkan/vulkan-buffer.h>
 namespace nitro::rhi::vulkan
 {
-    VkImageLayout convertResourceStateToImageLayout(ResourceState state)
-    {
-        switch (state)
-        {
-        case ResourceState::Undefined:
-            return VK_IMAGE_LAYOUT_UNDEFINED;
-            break;
-        case ResourceState::CopyDst:
-            return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-            break;
-        case ResourceState::CopySrc:
-            return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-            break;
-        case ResourceState::DepthRead:
-            return VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL;
-            break;
-        case ResourceState::DepthWrite:
-            return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-            break;
-        case ResourceState::Present:
-            return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-            break;
-        case ResourceState::RenderTarget:
-            return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            break;
-        case ResourceState::ShaderRead:
-            return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            break;
-        case ResourceState::ShaderWrite:
-            return VK_IMAGE_LAYOUT_GENERAL;
-            break;
-        case ResourceState::DepthReadStencilWrite:
-            return VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
-            break;
-
-        default:
-            return VK_IMAGE_LAYOUT_UNDEFINED;
-            break;
-        }
-    }
 
     VkFormat convertToFormat(TextureDesc::ImageFormat format)
     {
@@ -67,6 +27,11 @@ namespace nitro::rhi::vulkan
             return VK_FORMAT_D32_SFLOAT;
         case TextureDesc::ImageFormat::Depth32FloatStencil8:
             return VK_FORMAT_D32_SFLOAT_S8_UINT;
+        case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
+            return VK_FORMAT_B8G8R8A8_SRGB;
+        case TextureDesc::ImageFormat::Undefined:
+            assert(false && "Texture Format if required");
+            break;
         }
 
         return VK_FORMAT_R8G8B8A8_SRGB;
@@ -160,7 +125,9 @@ namespace nitro::rhi::vulkan
         imageInfo.format = convertToFormat(desc.format);
         imageInfo.imageType = convertVkImageType(desc.type);
         imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        imageInfo.mipLevels = 1 + desc.mipmaps;
+
+        assert(desc.mipmaps > 0);
+        imageInfo.mipLevels = desc.mipmaps;
         imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -179,7 +146,8 @@ namespace nitro::rhi::vulkan
     }
 
     VulkanTexture::VulkanTexture(VulkanDevice *device, const TextureDesc &desc) : m_device(device),
-                                                                                  m_isAliased(desc.isAliased)
+                                                                                  m_isAliased(desc.isAliased),
+                                                                                  m_ownerShip(ImageOwnership::Vma)
     {
 
         VkImageCreateInfo imageInfo = makeVkImageInfo(desc);
@@ -197,7 +165,7 @@ namespace nitro::rhi::vulkan
                       "Unable to create Image");
         createImageViews(desc);
     }
-    VulkanTexture::VulkanTexture(VulkanDevice *device, VkImage existingImage, uint32_t width, uint32_t height, VkFormat surfaceFormat) : m_device(device), width(width), height(height), image(existingImage), format(surfaceFormat)
+    VulkanTexture::VulkanTexture(VulkanDevice *device, VkImage existingImage, uint32_t width, uint32_t height, TextureDesc::ImageFormat surfaceFormat) : m_device(device), width(width), height(height), image(existingImage), format(convertToFormat(surfaceFormat)), m_ownerShip(ImageOwnership::External)
     {
         VkImageViewCreateInfo imageViewInfo{};
         imageViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -216,13 +184,25 @@ namespace nitro::rhi::vulkan
                           nullptr,
                           &imageView),
                       "Unable to create a image view");
+
+        m_extent = {
+            .width = width,
+            .height = height,
+            .depth = 1};
+
+        m_format = surfaceFormat;
+        imageAspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        mipmapLevels = 1;
+        totalLayers = 1;
+        m_resourceState = TextureState(1, 1);
     }
 
     VulkanTexture::VulkanTexture(VulkanDevice *device,
                                  VkImage image,
                                  const TextureDesc &desc)
         : m_device(device),
-          image(image)
+          image(image),
+          m_ownerShip(ImageOwnership::Owned)
     {
         createImageViews(desc);
     }
@@ -232,8 +212,16 @@ namespace nitro::rhi::vulkan
         format = convertToFormat(desc.format);
         width = desc.size.width;
         height = desc.size.height;
+        assert(desc.mipmaps > 0);
         mipmapLevels = desc.mipmaps;
         totalLayers = (desc.type == TextureDesc::Type::Cube) ? 6 : 1;
+
+        m_resourceState = TextureState(mipmapLevels, totalLayers);
+        m_format = desc.format;
+        m_extent = {
+            .width = desc.size.width,
+            .height = desc.size.height,
+            .depth = 1};
 
         m_isCubeMap = desc.type == rhi::TextureDesc::Type::Cube;
 
@@ -252,27 +240,43 @@ namespace nitro::rhi::vulkan
             stagingDesc.usage = BufferDesc::Usage::Staging;
             VulkanBuffer stagingBuffer(m_device, stagingDesc);
             stagingBuffer.upload(desc.initialData, stagingDesc.size);
-            m_device->copyBufferToImage(stagingBuffer.buffer, image, stagingDesc.size,
-                                        {width, height, 1});
-            currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            auto cmd = m_device->createCommandBuffer();
+            rhi::TextureBarrier barrier;
+            barrier.texture = this;
+            barrier.range = {
+                .baseMip = 0,
+                .mipCount = 1,
+                .baseLayer = 0,
+                .layerCount = 1};
+            barrier.to = rhi::ResourceState::CopyDst;
+
+            cmd->barrier({{barrier}});
+
+            rhi::BufferTextureCopy copyRegion;
+            copyRegion.imageExtent.width = width;
+            copyRegion.imageExtent.height = height;
+            copyRegion.range = {
+                .baseMip = 0,
+                .mipCount = 1,
+                .baseLayer = 0,
+                .layerCount = 1};
+
+            cmd->copyBufferToTexture(stagingBuffer, *this, {{copyRegion}});
+            barrier.to = rhi::ResourceState::ShaderRead;
+            cmd->barrier({{barrier}});
+            m_device->endCommandBuffer(cmd);
         }
 
         if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::DepthStencil))
         {
-            VkCommandBuffer cmd = m_device->beginOneTimeCommands();
+            auto cmd = m_device->createCommandBuffer();
 
-            m_device->transitionImageLayout(
-                cmd,
-                image,
-                0,
-                VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                VK_IMAGE_LAYOUT_UNDEFINED,
-                VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-                VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT,
-                imageAspect);
-            m_device->endOneTimeCommands(cmd);
-            currentLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+            rhi::TextureBarrier barrier;
+            barrier.texture = this;
+            barrier.range = TextureSubresource::all();
+            barrier.to = rhi::ResourceState::DepthWrite;
+            cmd->barrier({{barrier}});
+            m_device->endCommandBuffer(cmd);
         }
 
         VkImageViewCreateInfo imageViewInfo{};
@@ -286,7 +290,7 @@ namespace nitro::rhi::vulkan
         imageViewInfo.subresourceRange.baseMipLevel = 0;
         imageViewInfo.subresourceRange.layerCount = totalLayers;
 
-        imageViewInfo.subresourceRange.levelCount = 1 + desc.mipmaps;
+        imageViewInfo.subresourceRange.levelCount = desc.mipmaps;
         imageViewInfo.viewType = convertVkImageViewType(desc.type);
 
         checkVkResult(vkCreateImageView(
@@ -296,7 +300,7 @@ namespace nitro::rhi::vulkan
                           &imageView),
                       "Unable to create a image view");
 
-        for (int mip = 0; mip <= mipmapLevels; mip++)
+        for (int mip = 0; mip < mipmapLevels; mip++)
         {
             for (int face = 0; face < totalLayers; face++)
             {
@@ -335,13 +339,22 @@ namespace nitro::rhi::vulkan
         {
             vkDestroySampler(m_device->device, sampler, nullptr);
         }
-        if (m_isAliased && image != VK_NULL_HANDLE)
+
+        switch (m_ownerShip)
         {
-            vkDestroyImage(m_device->device, image, nullptr);
-        }
-        else if (image != VK_NULL_HANDLE && allocation != VK_NULL_HANDLE)
-        {
-            vmaDestroyImage(m_device->allocator, image, allocation);
+        case ImageOwnership::Vma:
+            if (image != VK_NULL_HANDLE && allocation != VK_NULL_HANDLE)
+            {
+                vmaDestroyImage(m_device->allocator, image, allocation);
+            }
+            break;
+        case ImageOwnership::Owned:
+            if (image != VK_NULL_HANDLE)
+            {
+                vkDestroyImage(m_device->device, image, nullptr);
+            }
+        default:
+            break;
         }
     }
 } // namespace nitro::rhi::vulkan

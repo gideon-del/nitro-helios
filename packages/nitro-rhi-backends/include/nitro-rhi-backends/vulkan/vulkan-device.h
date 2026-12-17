@@ -1,6 +1,8 @@
 #pragma once
 #include <nitro-rhi/rhi-device.h>
+#include <nitro-rhi/rhi-deffered-deletion-queue.h>
 #include <nitro-rhi/rhi-pool.h>
+#include <nitro-core/types/pool.h>
 #define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
 
@@ -9,6 +11,12 @@
 #include <vector>
 #include "vulkan-sampler.h"
 #include "vulkan-sampler-cache.h"
+#include <source_location>
+#include "nitro-rhi/resource-store.h"
+#include "nitro-rhi/rhi-pipeline.h"
+#include "nitro-rhi/rhi-compute-pipeline.h"
+#include "nitro-rhi-backends/vulkan/vulkan-descriptor-set-allocator.h"
+
 struct VmaAllocator_T;
 typedef VmaAllocator_T *VmaAllocator;
 
@@ -29,7 +37,13 @@ namespace nitro::rhi::vulkan
     class VulkanCommandBuffer;
     class VulkanSwapchain;
     class VulkanTexture;
-
+    class VulkanBuffer;
+    class VulkanHeap;
+    class VulkanFrameDescriptorAllocator;
+    class VulkanDescriptorLayout;
+    class VulkanPipeline;
+    class VulkanComputePipeline;
+    class VulkanDescriptorSet;
     class VulkanDevice : public RHIDevice
     {
 
@@ -39,32 +53,41 @@ namespace nitro::rhi::vulkan
 
         RHISwapchain *createSwapchain(RHISurface *surface) override;
 
-        RHIDescriptorLayout *createDescriptorLayout(const std::vector<RHIDescriptorBinding> bindings) override;
-        void destroyDescriptorLayout(RHIDescriptorLayout *layout) override;
+        RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
+        RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
+        void destroy(const RHIDescriptorLayoutHandle &handle) override;
 
-        RHIDescriptorSet *createDescriptorSet(RHIDescriptorLayout *layout) override;
-        void destroyDescriptorSet(RHIDescriptorSet *set) override;
+        DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override;
+        RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override;
+        void destroy(const DescriptorSetHandle &handle) override;
 
         RHITimer *createTimer() override;
+        void destroyTimer(RHITimer *timer) override;
         RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override;
         void destroyRenderPass(RHIRenderPass *renderPass) override;
-        RHIBuffer *createBuffer(const BufferDesc &desc) override;
-        void destroyBuffer(RHIBuffer *buffer) override;
 
-        RHITexture *createTexture(const TextureDesc &desc) override;
-        void destroyTexture(RHITexture *texture) override;
+        RHIBufferHandle create(const BufferDesc &desc) override;
+        RHIBuffer *resolve(const RHIBufferHandle &handle) override;
+        void destroy(const RHIBufferHandle &handle) override;
 
-        RHIPipeline *createPipeline(const PipelineDesc &desc) override;
-        void destroyPipeline(RHIPipeline *pipeline) override;
+        RHITextureHandle create(const TextureDesc &desc) override;
+        RHITexture *resolve(const RHITextureHandle &handle) override;
+        void destroy(const RHITextureHandle &handle) override;
 
-        RHIComputePipeline *createComputePipeline(const ComputePipelineDesc &desc) override;
-        void destroyComputePipeline(RHIComputePipeline *pipeline) override;
+        PipelineHandle create(const PipelineDesc &desc) override;
+        RHIPipeline *resolve(const PipelineHandle &handle) override;
+        void destroy(const PipelineHandle &handle) override;
+
+        ComputePipelineHandle create(const ComputePipelineDesc &desc) override;
+        RHIComputePipeline *resolve(const ComputePipelineHandle &handle) override;
+        void destroy(const ComputePipelineHandle &handle) override;
+
         uint32_t getCurrentFrameIndex() const override;
 
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
-        void destroy(RHISamplerHandle &handle) override;
+        void destroy(const RHISamplerHandle &handle) override;
 
-        void *getImGuiTextureRef(RHITexture *texture) override;
+        void *getImGuiTextureRef(const RHITextureHandle handle) override;
         MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) override;
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         const VulkanSampler &get(RHISamplerHandle handle) { return m_samplers.get(handle.id); }
@@ -72,18 +95,6 @@ namespace nitro::rhi::vulkan
         void endImGuiFrame() override;
         void drawImGui(RHICommandBuffer *cmd) override;
         void copyBuffer(VkBuffer src, VkBuffer dst, VkDeviceSize size);
-        void copyBufferToImage(VkBuffer &src, VkImage &image, VkDeviceSize size, VkExtent3D imageExtent);
-
-        void transitionImageLayout(
-            VkCommandBuffer &cmd,
-            VkImage image,
-            VkAccessFlags srcAccessMask,
-            VkAccessFlags dstAccessMask,
-            VkImageLayout oldLayout,
-            VkImageLayout newLayout,
-            VkPipelineStageFlags srcStage,
-            VkPipelineStageFlags dstStage,
-            VkImageAspectFlags aspectMask);
 
         VkCommandBuffer beginOneTimeCommands();
         void endOneTimeCommands(VkCommandBuffer &cmd);
@@ -93,11 +104,16 @@ namespace nitro::rhi::vulkan
         void endCommandBuffer(RHICommandBuffer *cmd) override;
         void waitIdle() override;
 
-        RHIHeap *createHeap(size_t sizeBytes, uint32_t memoryTypeBits) override;
-        void destroyHeap(RHIHeap *heap) override;
-        RHITexture *createTextureFromHeap(RHIHeap *heap, const TextureDesc &desc, size_t offset) override;
+        RHIHeapHandle create(const HeapDesc &desc) override;
+        RHIHeap *resolve(const RHIHeapHandle &handle) override;
+        void destroy(const RHIHeapHandle &handle) override;
+
+        RHITextureHandle createTextureFromHeap(const RHIHeapHandle &heapHandle, const TextureDesc &desc, size_t offset) override;
+
         VkFormat getSurfaceFormat() const;
         bool supportsSamplerComparison() const { return m_mutableComparisonSamplers; };
+
+        VulkanFrameDescriptorAllocator &frameDescriptors() { return *m_frameDescriptors; }
         VkDevice device;
         VmaAllocator allocator;
         VkCommandPool commandPool;
@@ -109,22 +125,37 @@ namespace nitro::rhi::vulkan
         VkQueryPool queryPool;
         float timestampPeriod;
 
-        static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
-
     private:
         VkInstance m_instance;
         VkDebugUtilsMessengerEXT m_messageCallback;
 
         QueueFamilyIndices m_queueFamilyIndices;
         VkFormat m_surfaceFormat;
-        std::vector<VulkanCommandBuffer *> m_frames;
+        std::vector<std::unique_ptr<VulkanCommandBuffer>> m_frames;
         uint32_t m_currentFrame = 0;
+        uint64_t m_frameNumber = 0;
         VulkanSwapchain *m_swapchain;
         RHIPool<VulkanSampler> m_samplers;
         VulkanSamplerCache m_samplerCache;
         DefaultSamplers m_defaultSamplers;
-        std::unordered_map<VulkanTexture *, VkDescriptorSet> m_imguiTextureCache;
+
+        VulkanDescriptorSetAllocator m_setAllocator;
+
+        std::unordered_map<RHITextureHandle, VkDescriptorSet, RHITextureHandleHash> m_imguiTextureCache;
         bool m_mutableComparisonSamplers = false;
-        void checkMutableComparisonSampler();
+
+        ResourceStore<VulkanTexture, RHITextureTag> m_textures;
+        ResourceStore<VulkanBuffer, RHIBufferTag> m_buffers;
+        ResourceStore<VulkanHeap, RHIHeapTag> m_heaps;
+        ResourceStore<VulkanDescriptorSet, DescriptorSetTag> m_descriptorSets;
+        ResourceStore<VulkanDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
+        ResourceStore<VulkanPipeline, PipelineTag> m_pipelines;
+        ResourceStore<VulkanComputePipeline, ComputePipelineTag> m_computePipelines;
+
+        std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
+        std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;
+
+    private:
+        void collectGarbage();
     };
 }

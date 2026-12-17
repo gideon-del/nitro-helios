@@ -4,6 +4,7 @@
 
 namespace nitro::rhi::vulkan
 {
+
     class VulkanDevice;
     class VulkanSwapchain;
     class VulkanPipeline;
@@ -13,7 +14,7 @@ namespace nitro::rhi::vulkan
     {
     public:
         VulkanCommandBuffer(VulkanDevice *device, VulkanSwapchain *swapchain,
-                            VkCommandBuffer cmd, uint32_t frameIdx);
+                            VkCommandBuffer cmd, uint32_t frameIdx, bool isOneTime = false);
         ~VulkanCommandBuffer() override;
 
         void setImageIndex(uint32_t imageIdx) { m_imageIdx = imageIdx; }
@@ -22,13 +23,17 @@ namespace nitro::rhi::vulkan
         void beginRenderPass(RHIRenderPass *renderPass) override;
         void bindComputePipeline(RHIComputePipeline *pipeline) override;
         void endRenderPass() override;
+
+        void beginRendering(const RenderingDesc &desc) override;
+        void endRendering() override;
+
         void bindPipeline(RHIPipeline *pipeline) override;
         void bindVertexBuffer(RHIBuffer *buffer) override;
         void bindIndexBuffer(RHIBuffer *buffer) override;
         void bindUniformBuffer(RHIBuffer *buffer, uint32_t binding) override;
         void bindDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override;
         void bindComputeDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override;
-        void setPushConstant(void *data, size_t size, uint32_t binding, bool isCompute = false) override;
+        void setPushConstant(const void *data, size_t size, uint32_t binding, bool isCompute = false) override;
 
         void setViewPort(const RHIViewport &viewport) override;
         void setScissor(const RHIScissor &scissor) override;
@@ -47,15 +52,21 @@ namespace nitro::rhi::vulkan
         void dispatchIndirect(RHIBuffer *indirectBuffer, size_t offset = 0) override;
         void submit() override;
         void generateMipmaps(RHITexture *texture) override;
-        void bufferBarrier(const BufferBarrier &barrier) override;
-        void textureBarrier(const TextureBarrier &barrier) override;
+
         void copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer) override;
         void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
+
         void fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value) override;
+
+        RHIDescriptorSet *allocateDescriptorSet(RHIDescriptorLayout *layout) override;
         VkCommandBuffer cmd;
-        VkFence inFlight;
-        VkSemaphore imageAvailable;
+        VkFence inFlight = VK_NULL_HANDLE;
+        VkSemaphore imageAvailable = VK_NULL_HANDLE;
         VulkanSwapchain *swapchain;
+
+    protected:
+        void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) override;
+        void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) override;
 
     private:
         VulkanDevice *m_device;
@@ -65,5 +76,8 @@ namespace nitro::rhi::vulkan
         VulkanRenderPass *m_activeRenderPass = nullptr;
         VulkanComputePipeline *m_computePipeline = nullptr;
         FrameStats m_FrameStats;
+
+        bool m_renderingActive = false;
+        bool m_isOneTime = false;
     };
 } // namespace nitro::rhi::vulkan

@@ -10,31 +10,32 @@ namespace nitro::rhi::metal
 
     MetalDescriptorSet::~MetalDescriptorSet() {}
 
-    void MetalDescriptorSet::writeBuffer(RHIBuffer *buffer, uint32_t binding)
+    void MetalDescriptorSet::writeBuffer(const BufferBinding &bufferBinding, uint32_t binding)
     {
 
-        MetalBuffer *mtBuffer = reinterpret_cast<MetalBuffer *>(buffer);
+        assert(bufferBinding.isValid() && "Invalid buffer binding");
+        MetalBuffer *mtBuffer = static_cast<MetalBuffer *>(bufferBinding.buffer);
 
         m_tempDescriptorSet.bufferBindings[mtBuffer] = binding;
     }
     void MetalDescriptorSet::writeTexture(const TextureBinding &textureBinding, uint32_t binding, ImageLayout imageLayout)
     {
 
-        MetalTexture *mtTexture = reinterpret_cast<MetalTexture *>(textureBinding.texture);
+        MetalTexture *mtTexture = static_cast<MetalTexture *>(textureBinding.texture);
 
         m_tempDescriptorSet.textureBindings[mtTexture] = binding;
     }
     void MetalDescriptorSet::writeStorageImage(RHITexture *texture, uint32_t binding, ImageLayout imageLayout, TextureSubresource subresource)
     {
 
-        MetalTexture *mtTexture = reinterpret_cast<MetalTexture *>(texture);
+        MetalTexture *mtTexture = static_cast<MetalTexture *>(texture);
 
         m_tempDescriptorSet.storageTextureBindings[mtTexture->getFace(subresource.baseLayer, subresource.baseMip)] = binding;
     }
     void MetalDescriptorSet::writeTextureMip(const TextureBinding &textureBinding, uint32_t binding, ImageLayout imageLayout, TextureSubresource subresource)
     {
 
-        MetalTexture *mtTexture = reinterpret_cast<MetalTexture *>(textureBinding.texture);
+        MetalTexture *mtTexture = static_cast<MetalTexture *>(textureBinding.texture);
 
         m_tempDescriptorSet.storageTextureBindings[mtTexture->getFace(subresource.baseLayer, subresource.baseMip)] = binding;
     }

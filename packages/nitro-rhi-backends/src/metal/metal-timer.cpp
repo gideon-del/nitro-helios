@@ -8,13 +8,20 @@ namespace nitro::rhi::metal
 
     void MetalTimer::beginFrame(RHICommandBuffer *cmd)
     {
-        m_startTimes.clear();
-        m_endTimes.clear();
+        std::vector<std::pair<std::string, float>> results;
+        {
+            std::scoped_lock lock(m_pendingMutex);
+            results.swap(m_pending);
+        }
+        if (results.empty())
+            return;
+        beginResults();
+        for (auto &[name, ms] : results)
+            record(name, ms);
     }
 
     void MetalTimer::begin(RHICommandBuffer *cmd, const std::string &name)
     {
-        m_startTimes[name] = 0.0;
     }
 
     void MetalTimer::end(RHICommandBuffer *cmd, const std::string &name)
@@ -27,7 +34,9 @@ namespace nitro::rhi::metal
             {
                 double start = buf->GPUStartTime();
                 double end = buf->GPUEndTime();
-                m_results[capName] = float((end - start) * 1000.0);
+                auto ms = float((end - start) * 1000.0);
+                std::scoped_lock lock(m_pendingMutex);
+                m_pending.emplace_back(capName, ms);
             });
     }
 
@@ -35,9 +44,4 @@ namespace nitro::rhi::metal
     {
     }
 
-    float MetalTimer::getResult(const std::string &name) const
-    {
-        auto it = m_results.find(name);
-        return it != m_results.end() ? it->second : 0.0f;
-    }
 } // namespace nitro::rhi::metal

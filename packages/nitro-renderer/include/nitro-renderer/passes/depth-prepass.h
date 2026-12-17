@@ -1,46 +1,13 @@
 #pragma once
-#include <nitro-rhi/rhi.h>
-#include <nitro-renderer/per-frame.h>
-#include <nitro-renderer/scene.h>
-#include <nitro-renderer/render-graph.h>
-#include <glm/glm.hpp>
+#include "nitro-renderer/render-context.h"
+#include "nitro-renderer/passes/mesh-compact-pass.h"
+
 namespace nitro::renderer
 {
-    struct DepthResource
+    struct DepthPrepassOutputs
     {
-        rhi::RHIBuffer *uniformBuffer;
-        rhi::RHIDescriptorSet *descriptorSet;
-
-        rhi::RHIBuffer *lastMeshInstanceBuffer = nullptr;
-        rhi::RHIBuffer *lastDrawCommandBuffer = nullptr;
-        rhi::RHIBuffer *lastDrawCountBuffer = nullptr;
+        frame::LogicalTextureHandle depth;
     };
 
-    struct DepthPrePassCamera
-    {
-        glm::mat4 view;
-        glm::mat4 proj;
-    };
-    class DepthPrepass
-    {
-    public:
-        DepthPrepass(std::shared_ptr<rhi::RHIDevice> device, uint32_t width, uint32_t height, std::string shaderDir, bool isMetal);
-        ~DepthPrepass();
-        void resize(uint32_t width, uint32_t height);
-        void execute(rhi::RHICommandBuffer *cmd, Scene &scene, rhi::RHIBuffer *drawCommandBuffer, rhi::RHIBuffer *drawCountBuffer, DepthPrePassCamera camera);
-        void bindResources(const RGResources &resource, RGTextureID depth);
-
-    private:
-        std::shared_ptr<rhi::RHIDevice>
-            m_device;
-        rhi::RHIDescriptorLayout *m_descriptorLayout;
-        rhi::RHIPipeline *m_pipeline;
-        rhi::RHIRenderPass *m_renderPass = nullptr;
-        PerFrame<DepthResource> m_resources;
-        uint32_t m_width;
-        uint32_t m_height;
-
-        bool isSceneBuffersStale(Scene &scene, DepthResource &resource);
-        void bindSceneBuffers(Scene &scene, DepthResource &resource);
-    };
+    DepthPrepassOutputs addDepthPrepass(RenderContext &ctx, const CullOutputs &cull);
 } // namespace nitro::renderer

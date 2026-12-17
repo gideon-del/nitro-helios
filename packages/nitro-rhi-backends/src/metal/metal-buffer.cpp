@@ -27,7 +27,7 @@ namespace nitro::rhi::metal
     }
     void MetalBuffer::upload(const void *data, size_t size, size_t offset)
     {
-        memcpy(static_cast<char *>(buffer->contents()) + offset, data, size);
+        memcpy(static_cast<char *>(mapped()) + offset, data, size);
     }
 
     size_t MetalBuffer::getSize() const
@@ -36,6 +36,10 @@ namespace nitro::rhi::metal
     }
 
     void *MetalBuffer::map()
+    {
+        return mapped();
+    }
+    void *MetalBuffer::mapped()
     {
         return buffer->contents();
     }

@@ -12,6 +12,13 @@ namespace nitro::renderer
         uint faceSize;
         float _pads[2];
     };
+    struct IrradiancePushConstant
+    {
+        uint face;
+        uint faceSize;
+        uint envFaceSize;
+        float _pads;
+    };
     struct BRDFPushConstant
     {
         uint faceSize;
@@ -41,7 +48,7 @@ namespace nitro::renderer
         textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
         textureDesc.initialData = raw;
 
-        rhi::RHITexture *texture = device->createTexture(textureDesc);
+        rhi::RHITexture *texture = device->resolve(device->create(textureDesc));
 
         stbi_image_free(raw);
 
@@ -55,13 +62,13 @@ namespace nitro::renderer
         cubemapTextureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
-        cubemapTextureDesc.mipmaps = 9;
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        cubemapTextureDesc.mipmaps = floor(log2(size)) + 1;
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
@@ -82,12 +89,12 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
         for (int i = 0; i < 6; i++)
         {
 
-            rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+            rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
             rhi::TextureBinding textureBinding;
             textureBinding.texture = sourceTexture;
             textureBinding.sampler = device->defaultSamplers().linearRepeat;
@@ -101,13 +108,12 @@ namespace nitro::renderer
         }
         rhi::RHICommandBuffer *cmd = device->createCommandBuffer();
         rhi::TextureSubresource initialSubResource;
-        initialSubResource.layerCount = 6;
-        rhi::TextureBarrier textureBarrier{.texture = cubemapTexture,
-                                           .before = rhi::ResourceState::Undefined,
-                                           .after = rhi::ResourceState::ShaderWrite,
-                                           .subresource = initialSubResource};
 
-        cmd->textureBarrier(textureBarrier);
+        rhi::TextureBarrier textureBarrier{.texture = cubemapTexture,
+                                           .to = rhi::ResourceState::ShaderWrite,
+                                           .range = initialSubResource};
+
+        cmd->barrier({{textureBarrier}});
 
         for (int face = 0; face < 6; face++)
         {
@@ -127,13 +133,13 @@ namespace nitro::renderer
         cmd->generateMipmaps(cubemapTexture);
 
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
@@ -147,16 +153,16 @@ namespace nitro::renderer
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
-        computePipelineDesc.pushConstantSize = sizeof(CubemapPushConstant);
+        computePipelineDesc.pushConstantSize = sizeof(IrradiancePushConstant);
         rhi::ShaderDesc shaderDesc;
         shaderDesc.stage = rhi::ShaderStage::Compute;
         std::string shaderPath = shaderDir + "/irradiance-map/irradiance-map";
@@ -173,15 +179,15 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
         for (int i = 0; i < 6; i++)
         {
             rhi::TextureBinding textureBinding;
             textureBinding.texture = environment;
-            textureBinding.sampler = device->defaultSamplers().linearRepeat;
+            textureBinding.sampler = device->defaultSamplers().linearClamp;
 
-            rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+            rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
             descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
             rhi::TextureSubresource subresource{};
             subresource.baseMip = 0;
@@ -192,13 +198,13 @@ namespace nitro::renderer
         }
         rhi::RHICommandBuffer *cmd = device->createCommandBuffer();
         rhi::TextureSubresource initialSubresource{};
-        initialSubresource.layerCount = 6;
-        rhi::TextureBarrier textureBarrier{.texture = cubemapTexture,
-                                           .before = rhi::ResourceState::Undefined,
-                                           .after = rhi::ResourceState::ShaderWrite,
-                                           .subresource = initialSubresource};
 
-        cmd->textureBarrier(textureBarrier);
+        rhi::TextureBarrier textureBarrier{.texture = cubemapTexture,
+
+                                           .to = rhi::ResourceState::ShaderWrite,
+                                           .range = initialSubresource};
+
+        cmd->barrier({{textureBarrier}});
         for (int face = 0; face < 6; face++)
         {
 
@@ -206,47 +212,48 @@ namespace nitro::renderer
 
             cmd->bindComputePipeline(computePipeline);
             cmd->bindComputeDescriptorSet(descriptorSet, 0);
-            CubemapPushConstant pc;
+            IrradiancePushConstant pc;
             pc.face = face;
             pc.faceSize = size;
-            cmd->setPushConstant(&pc, sizeof(CubemapPushConstant), 1, true);
+            pc.envFaceSize = environment->extent().width;
+            cmd->setPushConstant(&pc, sizeof(IrradiancePushConstant), 1, true);
             uint32_t groups = (size + 15) / 16;
             cmd->dispatch(groups, groups, 1);
         }
 
         rhi::TextureBarrier finalTextureBarrier{.texture = cubemapTexture,
-                                                .before = rhi::ResourceState::ShaderWrite,
-                                                .after = rhi::ResourceState::ShaderRead,
-                                                .subresource = initialSubresource};
 
-        cmd->textureBarrier(finalTextureBarrier);
+                                                .to = rhi::ResourceState::ShaderRead,
+                                                .range = initialSubresource};
+
+        cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
     rhi::RHITexture *generatePrefliteredMap(
-        std::shared_ptr<rhi::RHIDevice> device, rhi::RHITexture *environment, uint32_t size, std::string shaderDir, bool isMetal)
+        std::shared_ptr<rhi::RHIDevice> device, rhi::RHITexture *environment, uint32_t size, std::string shaderDir, bool isMetal, uint32_t mipmapCount)
     {
         rhi::TextureDesc cubemapTextureDesc;
         cubemapTextureDesc.size = {size, size};
         cubemapTextureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
         cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
-        cubemapTextureDesc.mipmaps = 4;
+        cubemapTextureDesc.mipmaps = mipmapCount;
 
-        rhi::RHITexture *cubemapTexture = device->createTexture(cubemapTextureDesc);
+        rhi::RHITexture *cubemapTexture = device->resolve(device->create(cubemapTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::Sampler, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2},
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 3}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.layouts = {descriptorLayout};
@@ -267,9 +274,9 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
         std::vector<rhi::RHIDescriptorSet *> descriptorSets;
-        for (int mip = 0; mip <= 4; mip++)
+        for (int mip = 0; mip < 5; mip++)
         {
             for (int i = 0; i < 6; i++)
             {
@@ -277,7 +284,7 @@ namespace nitro::renderer
                 rhi::TextureBinding textureBinding;
                 textureBinding.texture = environment;
                 textureBinding.sampler = device->defaultSamplers().linearRepeat;
-                rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+                rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
                 descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
                 rhi::TextureSubresource subresource{};
                 subresource.baseMip = mip;
@@ -289,16 +296,15 @@ namespace nitro::renderer
         }
         rhi::RHICommandBuffer *cmd = device->createCommandBuffer();
         rhi::TextureSubresource initialSubresource{};
-        initialSubresource.layerCount = 6;
-        initialSubresource.mipCount = 5;
+
         rhi::TextureBarrier textureBarrier{.texture = cubemapTexture,
-                                           .before = rhi::ResourceState::Undefined,
-                                           .after = rhi::ResourceState::ShaderWrite,
-                                           .subresource = initialSubresource};
 
-        cmd->textureBarrier(textureBarrier);
+                                           .to = rhi::ResourceState::ShaderWrite,
+                                           .range = initialSubresource};
 
-        for (int mip = 0; mip <= 4; mip++)
+        cmd->barrier({{textureBarrier}});
+
+        for (int mip = 0; mip < 5; mip++)
         {
             for (int face = 0; face < 6; face++)
             {
@@ -311,8 +317,8 @@ namespace nitro::renderer
                 uint32_t mipSize = std::max(1u, size >> mip);
                 pc.face = face;
                 pc.faceSize = mipSize;
-                pc.roughness = mip / 4.0;
-                pc.resolution = 512;
+                pc.roughness = mip / float(mipmapCount - 1);
+                pc.resolution = environment->extent().width;
                 cmd->setPushConstant(&pc, sizeof(PrefilterPushConstant), 1, true);
                 uint32_t groups = (mipSize + 15) / 16;
                 cmd->dispatch(groups, groups, 1);
@@ -320,19 +326,19 @@ namespace nitro::renderer
         }
 
         rhi::TextureBarrier finalTextureBarrier{.texture = cubemapTexture,
-                                                .before = rhi::ResourceState::ShaderWrite,
-                                                .after = rhi::ResourceState::ShaderRead,
-                                                .subresource = initialSubresource};
 
-        cmd->textureBarrier(finalTextureBarrier);
+                                                .to = rhi::ResourceState::ShaderRead,
+                                                .range = initialSubresource};
+
+        cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
+        device->destroy(computePipeline->getHandle());
 
         for (auto descriptorSet : descriptorSets)
         {
-            device->destroyDescriptorSet(descriptorSet);
+            device->destroy(descriptorSet->getHandle());
         }
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(descriptorLayout);
 
         return cubemapTexture;
     }
@@ -345,11 +351,11 @@ namespace nitro::renderer
         brdfLutTextureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         brdfLutTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
 
-        rhi::RHITexture *brdfLutTexture = device->createTexture(brdfLutTextureDesc);
+        rhi::RHITexture *brdfLutTexture = device->resolve(device->create(brdfLutTextureDesc));
 
         std::vector<rhi::RHIDescriptorBinding> binding{
             {rhi::RHIDescriptorBinding::Type::StorageImage, rhi::RHIDescriptorBinding::ShaderStage::Compute, 2}};
-        rhi::RHIDescriptorLayout *descriptorLayout = device->createDescriptorLayout(binding);
+        auto descriptorLayout = device->create(binding);
         rhi::ComputePipelineDesc computePipelineDesc;
         computePipelineDesc.hasPushConstant = true;
         computePipelineDesc.pushConstantSize = sizeof(BRDFPushConstant);
@@ -370,8 +376,8 @@ namespace nitro::renderer
         }
         computePipelineDesc.shader = shaderDesc;
 
-        rhi::RHIComputePipeline *computePipeline = device->createComputePipeline(computePipelineDesc);
-        rhi::RHIDescriptorSet *descriptorSet = device->createDescriptorSet(descriptorLayout);
+        rhi::RHIComputePipeline *computePipeline = device->resolve(device->create(computePipelineDesc));
+        rhi::RHIDescriptorSet *descriptorSet = device->resolve(device->create(descriptorLayout));
 
         descriptorSet->writeStorageImage(brdfLutTexture, 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
         descriptorSet->commit();
@@ -380,10 +386,10 @@ namespace nitro::renderer
         rhi::TextureSubresource initialSubresource{};
 
         rhi::TextureBarrier textureBarrier{.texture = brdfLutTexture,
-                                           .before = rhi::ResourceState::Undefined,
-                                           .after = rhi::ResourceState::ShaderWrite,
-                                           .subresource = initialSubresource};
-        cmd->textureBarrier(textureBarrier);
+
+                                           .to = rhi::ResourceState::ShaderWrite,
+                                           .range = initialSubresource};
+        cmd->barrier({{textureBarrier}});
         cmd->bindComputePipeline(computePipeline);
         cmd->bindComputeDescriptorSet(descriptorSet, 0);
         BRDFPushConstant pc;
@@ -393,15 +399,15 @@ namespace nitro::renderer
         cmd->dispatch(groups, groups, 1);
 
         rhi::TextureBarrier finalTextureBarrier{.texture = brdfLutTexture,
-                                                .before = rhi::ResourceState::ShaderWrite,
-                                                .after = rhi::ResourceState::ShaderRead,
-                                                .subresource = initialSubresource};
 
-        cmd->textureBarrier(finalTextureBarrier);
+                                                .to = rhi::ResourceState::ShaderRead,
+                                                .range = initialSubresource};
+
+        cmd->barrier({{finalTextureBarrier}});
         device->endCommandBuffer(cmd);
-        device->destroyComputePipeline(computePipeline);
-        device->destroyDescriptorSet(descriptorSet);
-        device->destroyDescriptorLayout(descriptorLayout);
+        device->destroy(computePipeline->getHandle());
+        device->destroy(descriptorSet->getHandle());
+        device->destroy(descriptorLayout);
 
         return brdfLutTexture;
     }
@@ -427,7 +433,7 @@ namespace nitro::renderer
         textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA32;
         textureDesc.usage = rhi::TextureDesc::Usage::ShaderRead;
 
-        return device->createTexture(textureDesc);
+        return device->resolve(device->create(textureDesc));
     }
 
 } // namespace nitro::renderer

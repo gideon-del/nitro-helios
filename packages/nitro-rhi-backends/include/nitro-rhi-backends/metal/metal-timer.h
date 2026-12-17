@@ -4,6 +4,7 @@
 #include <Metal/Metal.hpp>
 #include <unordered_map>
 #include <string>
+#include <mutex>
 namespace nitro::rhi::metal
 {
 
@@ -19,14 +20,12 @@ namespace nitro::rhi::metal
         void begin(RHICommandBuffer *cmd, const std::string &name) override;
         void end(RHICommandBuffer *cmd, const std::string &name) override;
         void endFrame() override;
-        float getResult(const std::string &name) const override;
-        TimerResult getAllResults() const override { return m_results; };
 
     private:
         MetalDevice *m_device;
-        std::unordered_map<std::string, double> m_startTimes;
-        std::unordered_map<std::string, double> m_endTimes;
-        TimerResult m_results;
+
+        std::mutex m_pendingMutex;
+        std::vector<std::pair<std::string, float>> m_pending;
     };
 
 } // namespace nitro::rhi::metal

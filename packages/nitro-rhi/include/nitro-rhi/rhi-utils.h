@@ -20,6 +20,9 @@ namespace nitro::rhi
         IndirectDraw,
         Present,
 
+        VertexBuffer,
+        IndexBuffer,
+        UniformBuffer
     };
     enum class ImageLayout
     {
@@ -33,6 +36,7 @@ namespace nitro::rhi
         TransferSrc,
         TransferDst,
         Present,
-        General
+        General,
+        DepthReadOnly
     };
 } // namespace nitro::rhi

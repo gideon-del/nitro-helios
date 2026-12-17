@@ -8,7 +8,8 @@
 #include <queue>
 #include <stack>
 #include <iostream>
-
+#include <string>
+#include <algorithm>
 namespace nitro
 {
     using NodeID = uint32_t;
@@ -200,7 +201,11 @@ namespace nitro
         std::vector<NodeID> topoSort()
         {
             std::unordered_map<NodeID, int> inDegree;
-            std::queue<NodeID> processedNode;
+            std::priority_queue<
+                NodeID,
+                std::vector<NodeID>,
+                std::greater<>>
+                processedNode;
             std::vector<NodeID> order;
             for (auto &[id, _] : m_adjacentList)
             {
@@ -225,7 +230,7 @@ namespace nitro
 
             while (!processedNode.empty())
             {
-                NodeID currentNode = processedNode.front();
+                NodeID currentNode = processedNode.top();
 
                 processedNode.pop();
                 order.push_back(currentNode);
@@ -415,4 +420,4 @@ namespace nitro
             inStack.erase(node);
         }
     };
-} // namespace nitro::renderer
+} // namespace nitro

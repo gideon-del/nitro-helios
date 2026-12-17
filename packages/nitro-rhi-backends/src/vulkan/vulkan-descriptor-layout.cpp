@@ -1,9 +1,11 @@
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-layout.h>
 #include <nitro-rhi-backends/vulkan/vulkan-device.h>
 #include <nitro-rhi-backends/vulkan/vulkan-utils.h>
+#include "nitro-rhi/rhi-constants.h"
 
 namespace nitro::rhi::vulkan
 {
+
     VkDescriptorType convertToDescriptorType(RHIDescriptorBinding::Type type)
     {
         switch (type)
@@ -55,17 +57,18 @@ namespace nitro::rhi::vulkan
     VkDescriptorPoolSize convertToPoolSize(const RHIDescriptorBinding &rhiBinding)
     {
         VkDescriptorPoolSize poolSize{};
-        poolSize.descriptorCount = 10000 * VulkanDevice::MAX_FRAMES_IN_FLIGHT;
+        poolSize.descriptorCount = 10000 * kMaxFramesInFlight;
         poolSize.type = convertToDescriptorType(rhiBinding.type);
 
         return poolSize;
     }
     VulkanDescriptorLayout::VulkanDescriptorLayout(
         VulkanDevice *device,
-        const std::vector<RHIDescriptorBinding> bindings)
+        std::span<const RHIDescriptorBinding> bindings)
         : m_device(device),
-          m_bindings(bindings)
+          m_bindings(bindings.begin(), bindings.end())
     {
+
         std::vector<VkDescriptorSetLayoutBinding> descriptorBindings(bindings.size());
         std::vector<VkDescriptorPoolSize> poolSizes(bindings.size());
         std::vector<VkDescriptorBindingFlags> bindingFlags(bindings.size());
@@ -102,12 +105,14 @@ namespace nitro::rhi::vulkan
             descriptorInfo.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
         checkVkResult(vkCreateDescriptorSetLayout(m_device->device, &descriptorInfo, nullptr, &descriptorSetLayout), "Failed to create descriptor layout");
 
+        if (!hasBindless)
+            return;
         VkDescriptorPoolCreateInfo descriptorPoolInfo{};
         descriptorPoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         descriptorPoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
         if (hasBindless)
             descriptorPoolInfo.flags |= VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
-        descriptorPoolInfo.maxSets = 1000 * VulkanDevice::MAX_FRAMES_IN_FLIGHT;
+        descriptorPoolInfo.maxSets = 1000 * kMaxFramesInFlight;
         descriptorPoolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
         descriptorPoolInfo.pPoolSizes = poolSizes.data();
 
@@ -116,6 +121,7 @@ namespace nitro::rhi::vulkan
 
     VulkanDescriptorLayout::~VulkanDescriptorLayout()
     {
+
         if (descriptorPool != VK_NULL_HANDLE)
             vkDestroyDescriptorPool(m_device->device, descriptorPool, nullptr);
         if (descriptorSetLayout != VK_NULL_HANDLE)
@@ -124,8 +130,7 @@ namespace nitro::rhi::vulkan
 
     VkDescriptorSet VulkanDescriptorLayout::allocateDescriptorSet()
     {
-        static uint32_t allocations = 0;
-        std::cout << "Descriptor Set #" << ++allocations << '\n';
+
         VkDescriptorSetAllocateInfo allocateInfo{};
         allocateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
         allocateInfo.descriptorPool = descriptorPool;

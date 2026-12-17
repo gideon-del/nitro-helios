@@ -15,11 +15,13 @@ namespace nitro::rhi::vulkan
         size_t getSize() const override;
         void *map() override;
         void unmap() override;
-        VmaAllocation allocation;
-        VkBuffer buffer;
+        void *mapped() override { return m_mapped; }
+        VmaAllocation allocation = VK_NULL_HANDLE;
+        VkBuffer buffer = VK_NULL_HANDLE;
 
     private:
         VulkanDevice *m_device;
         size_t m_size;
+        void *m_mapped = nullptr;
     };
 }

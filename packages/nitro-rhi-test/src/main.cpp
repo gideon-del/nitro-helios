@@ -156,14 +156,15 @@ int main()
 
     // mainScene.instanceIds.push_back(meshManager->addMeshInstances(wallInstance));
     // pbrScene.objects.push_back(RenderObject(planeRenderer));
-    addRandomSpheres(1, 10, mainScene, sphereMeshId);
+    mainScene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", device);
     // addWallTestCluster(mainScene, sphereMeshId);
     Mesh pointLightSphere = MeshGenerator::createUVSphere(1, 10, 100);
     std::shared_ptr<MeshRenderer> pointLightRenderer = std::make_shared<MeshRenderer>(pointLightSphere, device);
     OrbitalCamera camera;
+
+    camera.apply({{-16.035f, -3.515f, 1.231f}, 1.3254f, -0.0628f, 24.600f});
     // camera.radius = 10.0f;
 
-    camera.setRadius(20.0f);
     OrbitalCamera light;
     light.setRadius(200.0f);
     light.setTheta(glm::radians(30.0f));
@@ -335,10 +336,14 @@ int main()
         rendererSettings.stats.drawCalls = frameStat.drawCalls;
         rendererSettings.stats.triangles = frameStat.triangles;
         rendererSettings.stats.vertices = frameStat.vertices;
+        rendererSettings.stats.bufferBarriers = frameStat.bufferBarriers;
+        rendererSettings.stats.barrierCalls = frameStat.barrierCalls;
+        rendererSettings.stats.imageBarriers = frameStat.imageBarriers;
         rendererSettings.stats.perpassTimer = timer->getAllResults();
     }
 
     device->waitIdle();
+    device->destroyTimer(timer);
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

@@ -91,6 +91,8 @@ namespace nitro::rhi::vulkan
             return VK_SHADER_STAGE_FRAGMENT_BIT;
         case ShaderStage::Vertex:
             return VK_SHADER_STAGE_VERTEX_BIT;
+        case ShaderStage::Compute:
+            return VK_SHADER_STAGE_COMPUTE_BIT;
         }
 
         return VK_SHADER_STAGE_ALL;
@@ -311,12 +313,18 @@ namespace nitro::rhi::vulkan
         rasterizationInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
         rasterizationInfo.cullMode = convertCullMode(desc.cullMode);
         rasterizationInfo.frontFace = convertFrontFace(desc.frontFace);
-        rasterizationInfo.depthClampEnable = VK_FALSE;
-        rasterizationInfo.depthBiasClamp = 0.0f;
-        rasterizationInfo.depthBiasEnable = VK_TRUE;
+        // rasterizationInfo.depthClampEnable = VK_FALSE;
+        // rasterizationInfo.depthBiasClamp = 0.0f;
+        // rasterizationInfo.depthBiasEnable = VK_TRUE;
         rasterizationInfo.lineWidth = 1.0f;
         rasterizationInfo.polygonMode = VK_POLYGON_MODE_FILL;
         rasterizationInfo.rasterizerDiscardEnable = VK_FALSE;
+
+        rasterizationInfo.depthBiasEnable = desc.depthBias.enabled() ? VK_TRUE : VK_FALSE;
+        rasterizationInfo.depthBiasConstantFactor = desc.depthBias.constant;
+        rasterizationInfo.depthBiasSlopeFactor = desc.depthBias.slope;
+        rasterizationInfo.depthBiasClamp = desc.depthBias.clamp;
+        assert(desc.depthBias.clamp == 0.0f && "depthBiasClamp requires the device feature to be enabled");
 
         VkPipelineMultisampleStateCreateInfo multisampleInfo{};
         multisampleInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
@@ -369,10 +377,10 @@ namespace nitro::rhi::vulkan
         }
         std::vector<VkDescriptorSetLayout> descriptorLayouts;
 
-        for (auto &layout : desc.layouts)
+        for (auto &layoutHandle : desc.layouts)
         {
             VulkanDescriptorLayout *vkLayout =
-                reinterpret_cast<VulkanDescriptorLayout *>(layout);
+                static_cast<VulkanDescriptorLayout *>(m_device->resolve(layoutHandle));
             descriptorLayouts.push_back(vkLayout->descriptorSetLayout);
         }
 
@@ -415,7 +423,7 @@ namespace nitro::rhi::vulkan
         {
             colorFormats.push_back(m_device->getSurfaceFormat());
         }
-        if (desc.hasColorAttachment)
+        if (!desc.colorAttachments.empty())
         {
             renderingInfo.colorAttachmentCount = static_cast<uint32_t>(colorFormats.size());
             renderingInfo.pColorAttachmentFormats =

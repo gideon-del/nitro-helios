@@ -1,85 +1,15 @@
 #pragma once
-#include "geometry-pass.h"
-#include <nitro-rhi/rhi-render-pass.h>
-#include <nitro-rhi/rhi-texture.h>
-#include <nitro-rhi/rhi-device.h>
-#include <nitro-rhi/rhi-device.h>
-#include <nitro-rhi/rhi-descriptor-layout.h>
-#include <nitro-rhi/rhi-command-buffer.h>
-#include <nitro-renderer/scene.h>
-#include <nitro-renderer/per-frame.h>
-#include <glm/glm.hpp>
-#include <nitro-renderer/settings.h>
-#include <nitro-renderer/render-graph.h>
-#include <nitro-renderer/passes/cascade-shadow-map-pass.h>
+#include "nitro-renderer/render-context.h"
+#include "nitro-renderer/passes/gbuffer-pass.h"
+#include "nitro-renderer/shadows/cascades.h"
+#include "nitro-renderer/passes/bilateral-blur-pass.h"
+#include "nitro-renderer/passes/tile-light-cull-pass.h"
+
 namespace nitro::renderer
 {
-    struct DeferredLightingFrameData
+    struct LightingOutputs
     {
-
-        glm::vec4 cameraPosition;
-        glm::vec4 lightPosition;
-        glm::vec4 lightColor;
-
-        glm::mat4 invViewProj;
-        glm::mat4 view;
-        glm::mat4 lightViewProj[4];
-        glm::vec4 cascadeSplit;
-
-        float ambient;
-        float Ka;
-        float Kd;
-        float Ks;
-        float shininess;
-
-        float shadowBias;
-        float shadowNormalBias;
-        float showCascadeColors;
-        float debugMode;
-        float lightMode;
-        float roughness;
-        float pad;
-        PointLight pointLights[1000];
+        frame::LogicalTextureHandle sceneColor;
     };
-
-    struct DeferredLightingResource
-    {
-        rhi::RHIBuffer *uniformBuffer;
-        rhi::RHIDescriptorSet *mainDescriptorSet;
-        rhi::RHIDescriptorSet *gBufferDescriptorSet;
-        rhi::RHIDescriptorSet *shadowDescriptorSet;
-    };
-
-    struct DeferredLightingTextureIDs
-    {
-        GBuffer gBufferIds;
-        RGTextureID pointLightTextureId;
-        RGTextureID skybox;
-        std::vector<RGTextureID> cascades;
-        RGTextureID ssaoTexture;
-        rhi::RHITexture *cubeTexture;
-        rhi::RHITexture *brdfLut;
-        rhi::RHITexture *prefilteredEnv;
-        RGTextureID output;
-    };
-
-    class DeferredLightingPass
-    {
-    public:
-        DeferredLightingPass(std::shared_ptr<rhi::RHIDevice> device, uint32_t width, uint32_t height, std::string shaderDir, bool isMetal);
-        ~DeferredLightingPass();
-        void execute(rhi::RHICommandBuffer *cmd, DeferredLightingFrameData frameData);
-        void recreate(uint32_t width, uint32_t height);
-        void bindResources(const RGResources &resources, const DeferredLightingTextureIDs textures);
-
-    private:
-        std::shared_ptr<rhi::RHIDevice> m_device;
-        uint32_t m_width, m_height;
-        rhi::RHIPipeline *m_pipeline;
-        rhi::RHIDescriptorLayout *m_uniformBufferDescriptorLayout;
-        rhi::RHIDescriptorLayout *m_gBufferDescriptorLayout;
-        rhi::RHIDescriptorLayout *m_shadowDescriptorLayout;
-        PerFrame<DeferredLightingResource> m_resources;
-        rhi::RHIRenderPass *m_renderPass;
-    };
+    LightingOutputs addDeferredLightingPass(RenderContext &ctx, const GBufferOutputs &gbuf, const ShadowCascadeOutput &shadow, const BilateralBlurOutputs &ssao, const TileLightCullOutput &tileLight);
 } // namespace nitro::renderer

@@ -1,147 +1,141 @@
-#include <nitro-renderer/passes/particle-billboard-pass.h>
+#include "nitro-renderer/passes/particle-billboard-pass.h"
+
+namespace
+{
+    struct CameraUBO
+    {
+        glm::mat4 view;
+        glm::mat4 proj;
+        glm::vec4 params;
+    };
+
+    static_assert(sizeof(CameraUBO) == 144);
+} // namespace
 
 namespace nitro::renderer
 {
-    ParticleBillboardPass::ParticleBillboardPass(std::shared_ptr<rhi::RHIDevice> device, uint32_t width, uint32_t height, std::string shaderDir, bool isMetal)
-        : m_device(device),
-          m_width(width),
-          m_height(height)
+    void addParticleBillboardPass(RenderContext &ctx, ParticleBillboardInput input)
     {
 
+        rhi::BufferDesc uboDesc;
+        uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
+        uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
+
+        frame::GPUResourceOptions uboOptions;
+        uboOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+        uboOptions.scope = frame::ResourceScope::View;
+        uboOptions.viewHandle = ctx.view.handle;
+        uboOptions.instanceType = frame::ResourceInstanceType::PerFrame;
+
+        auto uboHandle = ctx.builder.createBuffer("ParticleBillboard/UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(CameraUBO)), uboOptions);
+
+        auto aliveListHandle = ctx.scene.particle.aliveList.current;
+        auto emitterHandle = ctx.scene.particle.emitters;
+        auto particleHandle = ctx.scene.particle.particles;
+        auto drawArgsHandle = ctx.scene.particle.drawArgs;
+
+        CameraUBO uboData{
+            .view = ctx.request.camera.view,
+            .proj = ctx.request.camera.proj,
+            .params = {ctx.request.camera.nearPlane, ctx.request.camera.farPlane, 0.0f, 0.0f}};
+
         std::vector<rhi::RHIDescriptorBinding> bindings{
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Vertex,
-             2},
-            {rhi::RHIDescriptorBinding::Type::UniformBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Vertex,
-             3},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Vertex,
-             4},
+            {.type = rhi::RHIDescriptorBinding::Type::UniformBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Both,
+             .binding = 0},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
+             .binding = 1},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
+             .binding = 2},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Vertex,
+             .binding = 3},
+            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+             .binding = 4},
 
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        auto layout = ctx.layouts.get(bindings);
 
         rhi::PipelineDesc pipelineDesc;
 
-        pipelineDesc.layouts = {m_descriptorLayout};
-
-        rhi::PipelineDesc::ColorAttachmentDesc colorAttachment{rhi::TextureDesc::ImageFormat::ColorRGBA16};
-        colorAttachment.blend.enabled = true;
-        pipelineDesc.colorAttachments = {colorAttachment};
+        rhi::RHIBlendDesc blendDesc;
+        blendDesc.enabled = true;
+        blendDesc.srcBlendFactor = rhi::RHIBlendDesc::BlendFactor::One;
+        blendDesc.dstBlendFactor = rhi::RHIBlendDesc::BlendFactor::One;
+        blendDesc.operation = rhi::RHIBlendDesc::BlendOp::Add;
+        pipelineDesc.colorAttachments = {{rhi::TextureDesc::ImageFormat::ColorRGBA16, blendDesc}};
         pipelineDesc.cullMode = rhi::PipelineDesc::CullMode::None;
         pipelineDesc.depthWrite = false;
-        pipelineDesc.hasDepth = false;
+        pipelineDesc.depthTest = rhi::CompareOp::LessOrEqual;
+        pipelineDesc.hasDepth = true;
+        pipelineDesc.depthAttachmentFormat = rhi::TextureDesc::ImageFormat::Depth32Float;
+        pipelineDesc.layouts = {layout->getHandle()};
+        pipelineDesc.shaders.push_back(ctx.shaders.vertex("particles-billboard"));
+        pipelineDesc.shaders.push_back(ctx.shaders.fragment("particles-billboard"));
         pipelineDesc.hasPushConstant = false;
 
-        std::string shaderPath = shaderDir + "/particle-billboard/particle-billboard";
+        auto pipeline = ctx.pipelines.get(pipelineDesc);
+        auto sampler = ctx.samplers.nearestClamp;
+        ctx.builder.addRenderPass("Particle Billboard", [=](const frame::PassContext &p)
+                                  {
+                                      auto *ubo = p.resources.get(uboHandle);
+                                      ubo->upload(&uboData, sizeof(CameraUBO));
+                                      auto *descriptorSet = p.cmd.allocateDescriptorSet(layout);
+                                      descriptorSet->writeBuffer(ubo, 0);
+                                      descriptorSet->writeBuffer(p.resources.get(aliveListHandle), 1);
+                                      descriptorSet->writeBuffer(p.resources.get(emitterHandle), 2);
+                                      descriptorSet->writeBuffer(p.resources.get(particleHandle), 3);
+auto* depthTex = p.resources.get(input.depth);
 
-        if (isMetal)
-        {
-            pipelineDesc.shaders.push_back({"vs", shaderPath + ".metallib", rhi::ShaderStage::Vertex});
-            pipelineDesc.shaders.push_back({"fs", shaderPath + ".metallib", rhi::ShaderStage::Fragment});
-        }
-        else
-        {
-            pipelineDesc.shaders.push_back({"main", shaderPath + ".vert.spv", rhi::ShaderStage::Vertex});
-            pipelineDesc.shaders.push_back({"main", shaderPath + ".frag.spv", rhi::ShaderStage::Fragment});
-        }
+rhi::TextureBinding binding;
+binding.texture = depthTex;
+binding.sampler = sampler;
 
-        m_pipeline = m_device->createPipeline(pipelineDesc);
+descriptorSet->writeTexture(binding,4,rhi::ImageLayout::DepthReadOnly);
+                                      descriptorSet->commit();
 
-        m_resources.create(
-            g_MAX_FRAMES_IN_FLIGHT,
-            [&](uint32_t frameIdx)
-            {
-                ParticleBillBoardResource resource;
+                                      rhi::RenderingDesc renderPassDesc{};
+                                      renderPassDesc.colors = {
+                                          {{.texture = p.resources.get(input.scene),
+                                            .load = rhi::LoadOp::Load,
+                                            .store = rhi::StoreOp::Store}}};
 
-                rhi::BufferDesc uboDesc;
-                uboDesc.usage = rhi::BufferDesc::Usage::Uniform;
-                uboDesc.storage = rhi::BufferDesc::StorageMode::Shared;
-                uboDesc.size = sizeof(ParticleBillboardUBO);
+                                      renderPassDesc.depth.texture = depthTex;
+                                      renderPassDesc.depth.readOnly = true;
+                                      renderPassDesc.depth.depthLoad = rhi::LoadOp::Load;
+                                      renderPassDesc.depth.depthStore = rhi::StoreOp::None;
 
-                resource.uniformBuffer = m_device->createBuffer(uboDesc);
 
-                resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
-                return resource;
-            });
-    }
+                                      p.cmd.beginRendering(renderPassDesc);
+                                     p.cmd.bindPipeline(pipeline);
+                                     p.cmd.bindDescriptorSet(descriptorSet,0);
 
-    void ParticleBillboardPass::bindResources(const RGResources &resources, const ParticleBillboardResourceIDs particleResource)
-    {
-        if (m_renderPass)
-        {
-            m_device->destroyRenderPass(m_renderPass);
-        }
+                                     rhi::RHIViewport viewport;
+                                      viewport.width = p.view().size.width;
+                                      viewport.height = p.view().size.height;
 
-        rhi::RenderPassDesc renderPassDesc;
+                                      rhi::RHIScissor scissor;
+                                      scissor.width = p.view().size.width;
+                                      scissor.height = p.view().size.height;
 
-        rhi::RenderPassDesc::Attachment colorAttachment;
+                                      p.cmd.setViewPort(viewport);
+                                      p.cmd.setScissor(scissor);
 
-        colorAttachment.texture = resources.getTexture(particleResource.outputTexture);
-        colorAttachment.load = rhi::RenderPassDesc::LoadOp::Load;
-        colorAttachment.store = rhi::RenderPassDesc::StoreOp::Store;
+                                      p.cmd.drawIndirect(p.resources.get(drawArgsHandle));
 
-        renderPassDesc.colorAttachments = {colorAttachment};
-        renderPassDesc.width = m_width;
-        renderPassDesc.height = m_height;
 
-        m_renderPass = m_device->createRenderPass(renderPassDesc);
 
-        for (auto &resource : m_resources)
-        {
-            resource.descriptorSet->writeBuffer(resources.getBuffer(particleResource.particleId), 2);
-            resource.descriptorSet->writeBuffer(resource.uniformBuffer, 3);
-            resource.descriptorSet->writeBuffer(resources.getBuffer(particleResource.aliveList), 4);
-            resource.descriptorSet->commit();
-        }
-    };
-
-    ParticleBillboardPass::~ParticleBillboardPass()
-    {
-        for (auto &resource : m_resources)
-        {
-            m_device->destroyBuffer(resource.uniformBuffer);
-            m_device->destroyDescriptorSet(resource.descriptorSet);
-        }
-
-        m_device->destroyRenderPass(m_renderPass);
-        m_device->destroyPipeline(m_pipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
-    }
-
-    void ParticleBillboardPass::resize(uint32_t width, uint32_t height)
-    {
-        m_width = width;
-        m_height = height;
-    };
-
-    void ParticleBillboardPass::execute(rhi::RHICommandBuffer *cmd, const ParticleBillboardUBO ubo, rhi::RHIBuffer *indirectDraw)
-    {
-        auto &resource = m_resources.current(m_device->getCurrentFrameIndex());
-
-        resource.uniformBuffer->upload(&ubo, sizeof(ParticleBillboardUBO));
-
-        cmd->beginRenderPass(m_renderPass);
-        cmd->bindPipeline(m_pipeline);
-        cmd->bindDescriptorSet(resource.descriptorSet, 0);
-
-        rhi::RHIViewport viewport;
-        viewport.width = m_width;
-        viewport.height = m_height;
-
-        cmd->setViewPort(viewport);
-
-        rhi::RHIScissor scissors;
-
-        scissors.width = m_width;
-        scissors.height = m_height;
-
-        cmd->setScissor(scissors);
-
-        cmd->drawIndirect(indirectDraw);
-
-        cmd->endRenderPass();
+                                      p.cmd.endRendering(); })
+            .read(drawArgsHandle, rhi::ResourceState::IndirectDraw)
+            .read(emitterHandle, rhi::ResourceState::ShaderRead)
+            .read(aliveListHandle, rhi::ResourceState::ShaderRead)
+            .read(particleHandle, rhi::ResourceState::ShaderRead)
+            .write(input.scene, rhi::ResourceState::RenderTarget)
+            .read(input.depth, rhi::ResourceState::DepthRead)
+            .write(uboHandle, rhi::ResourceState::UniformBuffer);
     }
 } // namespace nitro::renderer

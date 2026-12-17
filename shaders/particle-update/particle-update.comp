@@ -101,7 +101,7 @@ void main() {
     }else {
         float phase = rand(particleIdx * 7919u) * 2.0 * PI;
         float sway = cos(p.age * emitter.swayFrequency + phase) * emitter.swayAmplitude * emitter.swayFrequency;
-        p.velocity.x = sway;
+        p.velocity.x += sway * dt;
         p.velocity.xyz -= emitter.gravity.xyz * dt;
         p.velocity.xyz += emitter.wind.xyz * dt;
         p.velocity.xyz *= pow(emitter.drag, dt);

@@ -338,8 +338,7 @@ vec3 F0 = mix(dielectricF0, albedo, metallic);
 float D = distributionGGX(N, H,roughness);
 vec3 F = fresnelSchlick(F0, max(dot(N,V),0.0));
 float G = geometrySmith(N, L, V,roughness);
-// vec3 ambientFactor = vec3(1.0 - texture(ssaoTexture, fragUV).r);
-vec3 ambientFactor = vec3(1.0);
+vec3 ambientFactor = vec3(1.0 - texture(ssaoTexture, fragUV).r);
 vec3 ambient = diffuseIBL(N, albedo, metallic, irradianceTex) * ao * ambientFactor;
 vec3 specularIBLColor = specularIBL(N, V, roughness, F0, prefilterMap, brdfLUT) * ao * ambientFactor;
 switch(int(frameUbo.lightMode)) {

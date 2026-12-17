@@ -20,6 +20,9 @@ namespace nitro::rhi::metal
     {
         commandBuffer = m_device->commandQueue->commandBuffer();
     }
+
+    void MetalCommandBuffer::beginRendering(const RenderingDesc &) { assert(false && "beginRendering: Metal implementation lands in card 5"); }
+    void MetalCommandBuffer::endRendering() { assert(false && "endRendering: Metal implementation lands in card 5"); }
     void MetalCommandBuffer::beginRenderPass(const RHIRenderPassDesc &desc)
     {
         rpd = MTL::RenderPassDescriptor::alloc()->init();
@@ -45,7 +48,6 @@ namespace nitro::rhi::metal
         if (m_computeEncoder)
         {
             m_computeEncoder->endEncoding();
-            m_computeEncoder->release();
             m_computeEncoder = nullptr;
         }
         encoder = commandBuffer->renderCommandEncoder(metalRenderPass->renderPassDescriptor);
@@ -57,13 +59,13 @@ namespace nitro::rhi::metal
         if (m_computeEncoder)
         {
             m_computeEncoder->endEncoding();
-            m_computeEncoder->release();
+
             m_computeEncoder = nullptr;
         }
         if (encoder)
         {
             encoder->endEncoding();
-            encoder->release();
+
             encoder = nullptr;
         }
     }
@@ -99,7 +101,11 @@ namespace nitro::rhi::metal
         {
             encoder->setDepthStencilState(
                 metalPipeline->depthStencilState);
+
+            const auto &pipelineDesc = metalPipeline->getDesc();
+            encoder->setDepthBias(pipelineDesc.depthBias.constant, pipelineDesc.depthBias.slope, pipelineDesc.depthBias.clamp);
         }
+
         encoder->setCullMode(metalPipeline->cullMode);
         encoder->setFrontFacingWinding(metalPipeline->frontFace);
         m_pipeline = metalPipeline;
@@ -134,7 +140,7 @@ namespace nitro::rhi::metal
         encoder->setVertexBuffer(metalBuffer->buffer, NS::UInteger(0), NS::UInteger(binding));
     }
 
-    void MetalCommandBuffer::setPushConstant(void *data, size_t size, uint32_t binding, bool isCompute)
+    void MetalCommandBuffer::setPushConstant(const void *data, size_t size, uint32_t binding, bool isCompute)
     {
         if (isCompute && m_computeEncoder)
         {
@@ -317,7 +323,7 @@ namespace nitro::rhi::metal
     {
         m_FrameStats.vertices += count;
     }
-    void MetalCommandBuffer::bufferBarrier(const BufferBarrier &barrier) {}
+
     void MetalCommandBuffer::generateMipmaps(RHITexture *texture)
     {
         auto *metalTexture = static_cast<MetalTexture *>(texture);
@@ -332,7 +338,7 @@ namespace nitro::rhi::metal
         blitCommandEncoder->generateMipmaps(metalTexture->texture);
         blitCommandEncoder->endEncoding();
     }
-    void MetalCommandBuffer::textureBarrier(const TextureBarrier &barrier) {};
+
     void MetalCommandBuffer::endEncoders()
     {
         if (m_computeEncoder)
@@ -420,5 +426,47 @@ namespace nitro::rhi::metal
         // or a CPU readback of countBuffer each frame (reintroduces the sync stall particles avoided).
         // Decide when Metal backend actually needs GPU-driven rendering.
         throw std::runtime_error("drawIndexedIndirectCount not yet implemented on Metal backend");
+    }
+
+    void MetalCommandBuffer::emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers)
+    {
+        // TODO(card 5): heap/untracked resources need MTLFence + memoryBarrier
+    }
+
+    void MetalCommandBuffer::emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
+    {
+        endEncoders();
+        MetalBuffer &mtlBuffer = static_cast<MetalBuffer &>(src);
+        MetalTexture &mtlTexture = static_cast<MetalTexture &>(dst);
+        MTL::BlitCommandEncoder *blitEncoder = commandBuffer->blitCommandEncoder();
+
+        for (auto &r : regions)
+        {
+
+            const uint32_t bpt = getImageFormatSize(dst.format());
+            const uint32_t rowLen = r.bufferRowLength ? r.bufferRowLength : r.imageExtent.width;
+            const uint32_t rows = r.bufferImageHeight ? r.bufferImageHeight : r.imageExtent.height;
+
+            const uint64_t bytesPerRow = uint64_t(rowLen) * bpt;
+            const uint64_t bytesPerImage = bytesPerRow * rows;
+
+            auto resolved = r.range.resolve(mtlTexture.mipLevels, mtlTexture.totalLayers);
+
+            for (uint32_t i = 0; i < resolved.layerCount; ++i)
+            {
+                blitEncoder->copyFromBuffer(mtlBuffer.buffer, r.bufferOffset + i * bytesPerImage,
+                                            bytesPerRow, bytesPerImage,
+                                            MTL::Size(r.imageExtent.width, r.imageExtent.height, r.imageExtent.depth), mtlTexture.texture,
+                                            resolved.baseLayer + i, resolved.baseMip,
+                                            MTL::Origin(r.imageOffset.x, r.imageOffset.y, r.imageOffset.z));
+            }
+        }
+        blitEncoder->endEncoding();
+    }
+
+    RHIDescriptorSet *MetalCommandBuffer::allocateDescriptorSet(RHIDescriptorLayout *layout)
+    {
+        assert(false && "Not yet implemented on Metal");
+        return nullptr;
     }
 } // namespace nitro::rhi::metal

@@ -25,6 +25,11 @@ namespace nitro::rhi::metal
             return MTL::PixelFormatDepth32Float;
         case TextureDesc::ImageFormat::Depth32FloatStencil8:
             return MTL::PixelFormatDepth32Float_Stencil8;
+        case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
+            return MTL::PixelFormatBGRA8Unorm_sRGB;
+        case TextureDesc::ImageFormat::Undefined:
+            assert(false && "Texture Format if required");
+            break;
         }
         return MTL::PixelFormatRGBA8Unorm;
     }
@@ -47,7 +52,7 @@ namespace nitro::rhi::metal
             convertToPixelFormat(desc.format),
             NS::UInteger(desc.size.width),
             NS::UInteger(desc.size.height),
-            desc.mipmaps > 0);
+            false);
         MTL::TextureUsage usage = MTL::TextureUsageUnknown;
 
         if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::RenderTarget) ||
@@ -66,10 +71,7 @@ namespace nitro::rhi::metal
         }
 
         textureDesc->setUsage(usage);
-        if (desc.mipmaps > 0)
-        {
-            textureDesc->setMipmapLevelCount(1 + desc.mipmaps);
-        }
+        textureDesc->setMipmapLevelCount(desc.mipmaps);
 
         // if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::DepthStencil) &&
         //     hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
@@ -111,8 +113,16 @@ namespace nitro::rhi::metal
     void MetalTexture::createTextureFaceAndSampler(const TextureDesc &desc)
     {
         m_isCubeMap = desc.type == rhi::TextureDesc::Type::Cube;
+        assert(desc.mipmaps > 0);
         mipLevels = desc.mipmaps;
         totalLayers = m_isCubeMap ? 6 : 1;
+
+        m_resourceState = TextureState(mipLevels, totalLayers);
+        m_format = desc.format;
+        m_extent = {
+            .width = desc.size.width,
+            .height = desc.size.height,
+            .depth = 1};
 
         if (!hasTextureUsageFlag(desc.usage, TextureDesc::Usage::DepthStencil) && desc.initialData != nullptr)
         {
@@ -121,12 +131,12 @@ namespace nitro::rhi::metal
                                                      NS::UInteger(0),
                                                      NS::UInteger(width),
                                                      NS::UInteger(height));
-            size_t bytePerPixel = getImageFormatSize(desc.format);
+            auto bytePerPixel = getImageFormatSize(desc.format);
             texture->replaceRegion(region, NS::UInteger(0), desc.initialData, NS::UInteger(width * bytePerPixel));
         }
         if (!hasTextureUsageFlag(desc.usage, TextureDesc::Usage::DepthStencil))
         {
-            for (int mip = 0; mip <= mipLevels; mip++)
+            for (int mip = 0; mip < mipLevels; mip++)
             {
                 for (int face = 0; face < totalLayers; face++)
                 {

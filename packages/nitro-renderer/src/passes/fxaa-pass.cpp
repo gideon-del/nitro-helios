@@ -1,96 +1,83 @@
-#include <nitro-renderer/passes/fxaa-pass.h>
-
+#include "nitro-renderer/passes/fxaa-pass.h"
+namespace
+{
+    struct FXAAPushConstant
+    {
+        float edgeThreshold;
+        float edgeThresholdMin;
+        float subpixelQuality;
+        float _pads;
+    };
+}
 namespace nitro::renderer
 {
-    FXAAPass::FXAAPass(std::shared_ptr<rhi::RHIDevice> device,
-                       uint32_t width,
-                       uint32_t height,
-
-                       std::string shaderDir,
-                       bool isMetal)
-        : m_device(device),
-          m_width(width),
-          m_height(height)
+    frame::LogicalTextureHandle addFXAAPass(RenderContext &ctx, const frame::LogicalTextureHandle input, const frame::LogicalTextureHandle output)
     {
-        std::vector<rhi::RHIDescriptorBinding> binding{
-            {rhi::RHIDescriptorBinding::Type::Sampler,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             2},
-            {rhi::RHIDescriptorBinding::Type::StorageImage,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             3},
+        std::vector<rhi::RHIDescriptorBinding> bindings{{.type = rhi::RHIDescriptorBinding::Type::Sampler,
+                                                         .stage = rhi::RHIDescriptorBinding::ShaderStage::Fragment,
+                                                         .binding = 0}};
+
+        auto layout = ctx.layouts.get(bindings);
+
+        rhi::PipelineDesc pipelineDesc;
+        pipelineDesc.hasDepth = false;
+        pipelineDesc.cullMode = rhi::PipelineDesc::CullMode::None;
+        pipelineDesc.shaders.push_back(ctx.shaders.vertex("fxaa"));
+        pipelineDesc.shaders.push_back(ctx.shaders.fragment("fxaa"));
+
+        pipelineDesc.hasPushConstant = true;
+        pipelineDesc.pushConstantSize = sizeof(FXAAPushConstant);
+
+        pipelineDesc.colorAttachments = {{rhi::TextureDesc::ImageFormat::ColorSRGB8}};
+        pipelineDesc.layouts = {layout->getHandle()};
+
+        auto pipeline = ctx.pipelines.get(pipelineDesc);
+
+        FXAAPushConstant pc{
+            .edgeThreshold = ctx.request.postSettings.fxaa.edgeThreshold,
+            .edgeThresholdMin = ctx.request.postSettings.fxaa.edgeThresholdMin,
+            .subpixelQuality = ctx.request.postSettings.fxaa.subpixelQuality,
         };
+        auto sampler = ctx.samplers.linearClamp;
 
-        m_descriptorLayout = m_device->createDescriptorLayout(binding);
+        ctx.builder.addRenderPass("FXAA", [=](const frame::PassContext &p)
+                                  {
+                                      auto *outputTex = p.resources.get(output);
 
-        rhi::ComputePipelineDesc computePipelineDesc;
-        computePipelineDesc.layouts = {m_descriptorLayout};
-        computePipelineDesc.hasPushConstant = true;
-        computePipelineDesc.pushConstantSize = sizeof(FXAAPushConstant);
-        std::string shaderPath = shaderDir + "/fxaa/fxaa";
+                                      auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
+                                      rhi::TextureBinding binding;
+                                      binding.texture = p.resources.get(input);
+                                      binding.sampler = sampler;
 
-        if (isMetal)
-        {
-            computePipelineDesc.shader.name = "comp";
-            computePipelineDesc.shader.filePath = shaderPath + ".metallib";
-        }
-        else
-        {
-            computePipelineDesc.shader.name = "main";
-            computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
-        }
+                                      descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
+                                      descriptorSet->commit();
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+                                      rhi::RenderingDesc renderPassDesc;
 
-        m_resources.create(g_MAX_FRAMES_IN_FLIGHT,
-                           [&](uint32_t frameIdx)
-                           {
-                               SingleInputPassResource resource;
-                               resource.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
-                               return resource;
-                           });
-    }
+                                      renderPassDesc.colors = {{{.texture = outputTex,
+                                                                 .load = rhi::LoadOp::Clear,
+                                                                 .store = rhi::StoreOp::Store}}};
 
-    FXAAPass::~FXAAPass()
-    {
-        for (auto &resource : m_resources)
-        {
-            m_device->destroyDescriptorSet(resource.descriptorSet);
-        }
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
-    }
+                                      p.cmd.beginRendering(renderPassDesc);
+                                      p.cmd.bindPipeline(pipeline);
+                                      p.cmd.bindDescriptorSet(descriptorSet, 0);
+                                      p.cmd.setPushConstant(&pc, sizeof(FXAAPushConstant), 1);
+                                      rhi::RHIViewport viewport;
+                                      viewport.width = p.view().size.width;
+                                      viewport.height = p.view().size.height;
 
-    void FXAAPass::resize(uint32_t width, uint32_t height)
-    {
+                                      rhi::RHIScissor scissor;
+                                      scissor.width = p.view().size.width;
+                                      scissor.height = p.view().size.height;
 
-        m_width = width;
-        m_height = height;
-    }
+                                      p.cmd.setViewPort(viewport);
+                                      p.cmd.setScissor(scissor);
+                                      p.cmd.draw(3);
 
-    void FXAAPass::execute(rhi::RHICommandBuffer *cmd, FXAAPushConstant pc, FXAATextures textures)
-    {
+                                      p.cmd.endRendering(); })
+            .read(input, rhi::ResourceState::ShaderRead)
+            .write(output, rhi::ResourceState::RenderTarget);
 
-        auto &resource = m_resources.current(m_device->getCurrentFrameIndex());
-        if (resource.lastInputTexture != textures.ldrTexture)
-        {
-            resource.lastInputTexture = textures.ldrTexture;
-
-            rhi::TextureBinding textureBinding;
-            textureBinding.sampler = m_device->defaultSamplers().linearRepeat;
-            textureBinding.texture = textures.ldrTexture;
-            resource.descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
-            resource.descriptorSet->writeStorageImage(textures.output, 3, rhi::ImageLayout::General, rhi::TextureSubresource{});
-            resource.descriptorSet->commit();
-        }
-
-        cmd->bindComputePipeline(m_computePipeline);
-        cmd->bindComputeDescriptorSet(resource.descriptorSet, 0);
-        cmd->setPushConstant(&pc, sizeof(FXAAPushConstant), 1, true);
-
-        uint32_t groupSizeX = (m_width + 15) / 16;
-        uint32_t groupSizeY = (m_height + 15) / 16;
-
-        cmd->dispatch(groupSizeX, groupSizeY, 1);
+        return output;
     }
 } // namespace nitro::renderer

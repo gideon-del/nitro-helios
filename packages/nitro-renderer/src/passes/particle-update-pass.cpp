@@ -1,93 +1,89 @@
-#include <nitro-renderer/passes/particle-update-pass.h>
-#include <random>
+#include "nitro-renderer/passes/particle-update-pass.h"
+
+namespace
+{
+    struct PushConstant
+    {
+        float deltatTime = 0.1f;
+        float _pads[3];
+    };
+
+    static_assert(sizeof(PushConstant) == 16);
+}
 namespace nitro::renderer
 {
-    ParticleUpdatePass::ParticleUpdatePass(std::shared_ptr<rhi::RHIDevice> device, std::string shaderDir, bool isMetal)
-        : m_device(device)
+    void addParticleUpdatePass(SceneContext &ctx, const ParticleResources &res, uint32_t capacity, std::span<const EmitterGPU> emitters, float simDt)
     {
+
         std::vector<rhi::RHIDescriptorBinding> bindings{
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             2},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             3},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             4},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             5},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             6},
+
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 0},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 1},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 2},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 3},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 4},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 5},
         };
 
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        auto layout = ctx.layouts.get(bindings);
 
-        rhi::ComputePipelineDesc computePipelineDesc;
-        computePipelineDesc.hasPushConstant = true;
-        computePipelineDesc.pushConstantSize = sizeof(ParticlePushConstant);
-        computePipelineDesc.threadGroupSizeX = 64;
-        computePipelineDesc.threadGroupSizeY = 1;
-        computePipelineDesc.threadGroupSizeZ = 1;
-        computePipelineDesc.layouts = {m_descriptorLayout};
+        rhi::ComputePipelineDesc pipelineDesc;
 
-        std::string shaderPath = shaderDir + "/particle-update/particle-update";
+        pipelineDesc.hasPushConstant = true;
+        pipelineDesc.pushConstantSize = sizeof(PushConstant);
+        pipelineDesc.layouts = {layout->getHandle()};
+        pipelineDesc.shader = ctx.shaders.compute("particles-update");
+        pipelineDesc.threadGroupSizeX = 64;
+        pipelineDesc.threadGroupSizeY = 1;
+        pipelineDesc.threadGroupSizeZ = 1;
 
-        if (isMetal)
-        {
-            computePipelineDesc.shader.name = "comp";
-            computePipelineDesc.shader.filePath = shaderPath + ".metallib";
-        }
-        else
-        {
-            computePipelineDesc.shader.name = "main";
-            computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
-        }
+        auto pipeline = ctx.pipelines.get(pipelineDesc);
 
-        m_computePipeline = m_device->createComputePipeline(computePipelineDesc);
+        auto resources = res;
 
-        m_descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
-    }
+        PushConstant pc{
+            .deltatTime = simDt};
 
-    ParticleUpdatePass::~ParticleUpdatePass()
-    {
-        m_device->destroyDescriptorSet(m_descriptorSet);
-        m_device->destroyComputePipeline(m_computePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
-    }
+        std::vector<EmitterGPU> emitterData(emitters.begin(), emitters.end());
+        ctx.builder.addRenderPass("Particle Update", [=](const frame::PassContext &p)
+                                  {
+         auto descriptorSet = p.cmd.allocateDescriptorSet(layout);
+         auto* emitterBuffer = p.resources.get(resources.emitters);
 
-    void ParticleUpdatePass::uploadDeadList(const RGResources &resources, RGBufferID deadListID)
-    {
-        if (m_uploadedParticles)
-            return;
-        rhi::RHIBuffer *deadListBuffer = resources.getBuffer(deadListID);
-        uint initialCount = s_MAX_PARTICLE_COUNT;
-        std::vector<uint> initialParticles(s_MAX_PARTICLE_COUNT);
+         emitterBuffer->upload(emitterData.data(), emitterData.size() * sizeof(EmitterGPU));
+         descriptorSet->writeBuffer(emitterBuffer,0);
+         descriptorSet->writeBuffer(p.resources.get(resources.particles),1);
+         descriptorSet->writeBuffer(p.resources.get(resources.aliveList.previous),2);
+         descriptorSet->writeBuffer(p.resources.get(resources.aliveList.current),3);
+         descriptorSet->writeBuffer(p.resources.get(resources.deadList),4);
+         descriptorSet->writeBuffer(p.resources.get(resources.counters),5);
+         descriptorSet->commit();
 
-        for (uint i = 0; i < s_MAX_PARTICLE_COUNT; i++)
-        {
-            initialParticles[i] = i;
-        }
-        deadListBuffer->upload(&initialCount, sizeof(uint), 0);
-        deadListBuffer->upload(initialParticles.data(), sizeof(uint) * s_MAX_PARTICLE_COUNT, sizeof(uint));
-        m_uploadedParticles = true;
-    }
-    void ParticleUpdatePass::bindResources(const RGResources &resources, const ParticleUpdateResourceIDs ids)
-    {
-        m_descriptorSet->writeBuffer(resources.getBuffer(ids.particleId), 2);
-        m_descriptorSet->writeBuffer(resources.getBuffer(ids.aliveIndicesId), 3);
-        m_descriptorSet->writeBuffer(resources.getBuffer(ids.aliveCounterId), 4);
-        m_descriptorSet->writeBuffer(resources.getBuffer(ids.deadListId), 5);
-        m_descriptorSet->writeBuffer(resources.getBuffer(ids.emitterId), 6);
-        m_descriptorSet->commit();
-    }
-    void ParticleUpdatePass::execute(rhi::RHICommandBuffer *cmd, ParticlePushConstant pc, rhi::RHIBuffer *indirectDispatch)
-    {
-        cmd->bindComputePipeline(m_computePipeline);
-        cmd->bindComputeDescriptorSet(m_descriptorSet, 0);
-        cmd->setPushConstant(&pc, sizeof(ParticlePushConstant), 1, true);
-        cmd->dispatchIndirect(indirectDispatch);
+
+         p.cmd.bindComputePipeline(pipeline);
+         p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
+         p.cmd.setPushConstant(&pc, sizeof(PushConstant), 1, true);
+          
+         uint32_t group = (capacity + 63)/64;
+        
+         p.cmd.dispatch(group, 1,1); })
+            .read(res.emitters, rhi::ResourceState::ShaderRead)
+            .write(res.particles, rhi::ResourceState::ShaderWrite)
+            .read(res.aliveList.previous, rhi::ResourceState::ShaderRead)
+            .write(res.aliveList.current, rhi::ResourceState::ShaderWrite)
+            .write(res.deadList, rhi::ResourceState::ShaderWrite)
+            .write(res.counters, rhi::ResourceState::ShaderWrite);
     }
 } // namespace nitro::renderer

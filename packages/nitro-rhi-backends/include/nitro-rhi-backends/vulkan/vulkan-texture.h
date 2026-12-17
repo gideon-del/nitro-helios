@@ -6,6 +6,12 @@
 
 namespace nitro::rhi::vulkan
 {
+    enum class ImageOwnership
+    {
+        Vma,
+        Owned,
+        External
+    };
     class VulkanDevice;
     VkFormat convertToFormat(TextureDesc::ImageFormat format);
     VkImageType convertVkImageType(rhi::TextureDesc::Type type);
@@ -17,7 +23,7 @@ namespace nitro::rhi::vulkan
 
     public:
         VulkanTexture(VulkanDevice *device, const TextureDesc &desc);
-        VulkanTexture(VulkanDevice *device, VkImage image, uint32_t width, uint32_t height, VkFormat format);
+        VulkanTexture(VulkanDevice *device, VkImage image, uint32_t width, uint32_t height, TextureDesc::ImageFormat format);
         VulkanTexture(VulkanDevice *device, VkImage image, const TextureDesc &desc);
 
         ~VulkanTexture() override;
@@ -30,7 +36,6 @@ namespace nitro::rhi::vulkan
         VkImageView imageView = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
         VkSampler sampler = VK_NULL_HANDLE;
-        VkImageLayout currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         VkImageAspectFlags imageAspect;
         VkFormat format;
         uint32_t width;
@@ -41,6 +46,7 @@ namespace nitro::rhi::vulkan
     private:
         VulkanDevice *m_device;
         std::vector<VkImageView> m_faceMipViews;
+        ImageOwnership m_ownerShip = ImageOwnership::Vma;
         bool m_isCubeMap;
         bool m_isAliased = false;
         void createImageViews(const TextureDesc &desc);

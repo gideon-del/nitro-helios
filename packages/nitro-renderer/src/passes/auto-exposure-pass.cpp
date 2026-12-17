@@ -1,257 +1,182 @@
-#include <nitro-renderer/passes/auto-exposure-pass.h>
+#include "nitro-renderer/passes/auto-exposure-pass.h"
+
+namespace
+{
+
+    struct ExposureAdaptPushConstant
+    {
+        float minLog;
+        float maxLog;
+        float lowPercent;
+        float highPercent;
+        float minExposure;
+        float maxExposure;
+        float adaptToBright;
+        float adaptToDark;
+        float dt;
+        uint historyValid;
+        float _pads[2];
+    };
+
+    static_assert(sizeof(ExposureAdaptPushConstant) == 48);
+
+    struct LuminanceHistogramPushConstant
+    {
+        float minLog;
+        float maxLog;
+        float _pads[2];
+    };
+
+    static_assert(sizeof(LuminanceHistogramPushConstant) == 16);
+}
 
 namespace nitro::renderer
 {
-    AutoExposurePass::AutoExposurePass(std::shared_ptr<rhi::RHIDevice> device,
-                                       uint32_t width,
-                                       uint32_t height,
-                                       std::string shaderDir,
-                                       bool isMetal)
-        : m_device(device),
-          m_width(width),
-          m_height(height)
+    frame::LogicalTextureHandle addAutoExposurePass(RenderContext &ctx, frame::LogicalTextureHandle scene)
     {
-        std::vector<rhi::RHIDescriptorBinding> bindings{
-            {rhi::RHIDescriptorBinding::Type::Sampler,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             2},
-            {rhi::RHIDescriptorBinding::Type::StorageImage,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             3}};
-        m_descriptorLayout = m_device->createDescriptorLayout(bindings);
+        rhi::TextureDesc exposureDesc;
+        exposureDesc.format = rhi::TextureDesc::ImageFormat::ColorR32;
+        exposureDesc.usage = rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::Storage;
 
-        rhi::ComputePipelineDesc computePipelineDesc;
-        computePipelineDesc.layouts = {m_descriptorLayout};
-        computePipelineDesc.hasPushConstant = true;
-        computePipelineDesc.pushConstantSize = sizeof(AutoExposurePushConstant);
-        std::string shaderPath = shaderDir + "/luminance/luminance";
+        frame::GPUResourceOptions exposureOptions;
+        exposureOptions.scope = frame::ResourceScope::View;
+        exposureOptions.viewHandle = ctx.view.handle;
+        exposureOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+        exposureOptions.instanceType = frame::ResourceInstanceType::Temporal;
+        exposureOptions.historyCount = 2;
 
-        if (isMetal)
-        {
-            computePipelineDesc.shader.name = "comp";
-            computePipelineDesc.shader.filePath = shaderPath + ".metallib";
-        }
-        else
-        {
-            computePipelineDesc.shader.name = "main";
-            computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
-        }
+        auto exposureTemporal = ctx.builder.createTemporalTexture("Exposure", exposureDesc, frame::ResourceSize::textureAbsolute(1, 1), exposureOptions);
 
-        m_luminanceComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        rhi::BufferDesc globalBinDesc;
+        globalBinDesc.storage = rhi::BufferDesc::StorageMode::GPU;
+        globalBinDesc.usage = rhi::BufferDesc::Usage::Storage | rhi::BufferDesc::Usage::TransferDst;
 
-        shaderPath = shaderDir + "/luminance-downsample/luminance-downsample";
+        frame::GPUResourceOptions globalBinOptions;
 
-        if (isMetal)
-        {
-            computePipelineDesc.shader.name = "comp";
-            computePipelineDesc.shader.filePath = shaderPath + ".metallib";
-        }
-        else
-        {
-            computePipelineDesc.shader.name = "main";
-            computePipelineDesc.shader.filePath = shaderPath + ".comp.spv";
-        }
-        m_downSampleComputePipeline = m_device->createComputePipeline(computePipelineDesc);
+        globalBinOptions.scope = frame::ResourceScope::View;
+        globalBinOptions.viewHandle = ctx.view.handle;
+        globalBinOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+        globalBinOptions.instanceType = frame::ResourceInstanceType::PerFrame;
 
-        m_readbackBuffers.create(
-            g_MAX_FRAMES_IN_FLIGHT,
-            [&](uint32_t frameIdx)
-            {
-                ReadbackBuffer readbackBuffer;
-                rhi::BufferDesc bufferDesc;
-                bufferDesc.usage = rhi::BufferDesc::Usage::TransferDst;
-                bufferDesc.storage = rhi::BufferDesc::StorageMode::Shared;
-                bufferDesc.size = 16;
+        auto globalBinHandle = ctx.builder.createBuffer("Exposure Bin", globalBinDesc, frame::ResourceSize::bufferAbsolute(256 * sizeof(uint32_t)), globalBinOptions);
 
-                readbackBuffer.buffer = m_device->createBuffer(bufferDesc);
-                return readbackBuffer;
-            });
-        m_allocateMips();
-    }
+        ctx.builder.addRenderPass("Clear Global Bin", [=](const frame::PassContext &p)
+                                  { p.cmd.fillBuffer(p.resources.get(globalBinHandle), 0, 256 * sizeof(uint32_t), 0); })
+            .write(globalBinHandle, rhi::ResourceState::CopyDst);
 
-    void AutoExposurePass::m_allocateMips()
-    {
-        m_autoExposureMips.clear();
-
-        uint32_t texWidth = std::max(m_width >> 1, 1u);
-        uint32_t texHeight = std::max(m_height >> 1, 1u);
-
-        rhi::TextureDesc textureDesc;
-
-        textureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
-        textureDesc.size = {texWidth, texHeight};
-        textureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA32;
-
-        AutoExposureMips firstMip;
-        firstMip.width = texWidth;
-        firstMip.height = texHeight;
-        firstMip.mip = m_device->createTexture(textureDesc);
-        firstMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
-
-        m_autoExposureMips.push_back(firstMip);
-
-        while (texWidth > 1 || texHeight > 1)
-        {
-            int lastMip = m_autoExposureMips.size() - 1;
-            texWidth = std::max(texWidth >> 1, 1u);
-            texHeight = std::max(texHeight >> 1, 1u);
-
-            textureDesc.size = {texWidth, texHeight};
-            AutoExposureMips autoExposureMip;
-            autoExposureMip.width = texWidth;
-            autoExposureMip.height = texHeight;
-            autoExposureMip.mip = m_device->createTexture(textureDesc);
-            autoExposureMip.descriptorSet = m_device->createDescriptorSet(m_descriptorLayout);
-            rhi::TextureBinding textureBinding;
-
-            textureBinding.texture = m_autoExposureMips[lastMip].mip;
-            textureBinding.sampler = m_device->defaultSamplers().linearRepeat;
-            autoExposureMip.descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
-            autoExposureMip.descriptorSet->writeStorageImage(autoExposureMip.mip, 3, rhi::ImageLayout::General, rhi::TextureSubresource{});
-            autoExposureMip.descriptorSet->commit();
-
-            m_autoExposureMips.push_back(autoExposureMip);
-        }
-
-        rhi::RHICommandBuffer *cmd = m_device->createCommandBuffer();
-
-        for (auto &exposureMip : m_autoExposureMips)
-        {
-            rhi::TextureBarrier textureBarrier;
-            textureBarrier.before = rhi::ResourceState::Undefined;
-            textureBarrier.after = rhi::ResourceState::ShaderRead;
-            textureBarrier.texture = exposureMip.mip;
-
-            cmd->textureBarrier(textureBarrier);
-        }
-
-        m_device->endCommandBuffer(cmd);
-    };
-
-    void AutoExposurePass::m_destroyMips()
-    {
-
-        for (auto &exposureMip : m_autoExposureMips)
-        {
-            m_device->destroyTexture(exposureMip.mip);
-            m_device->destroyDescriptorSet(exposureMip.descriptorSet);
-        }
-    }
-    AutoExposurePass::~AutoExposurePass()
-    {
-        m_destroyMips();
-
-        m_device->destroyComputePipeline(m_luminanceComputePipeline);
-        m_device->destroyComputePipeline(m_downSampleComputePipeline);
-        m_device->destroyDescriptorLayout(m_descriptorLayout);
-
-        for (auto &readbackBuffer : m_readbackBuffers)
-        {
-            m_device->destroyBuffer(readbackBuffer.buffer);
-        }
-    };
-
-    void AutoExposurePass::resize(uint32_t width, uint32_t height)
-    {
-
-        m_destroyMips();
-        m_width = width;
-        m_height = height;
-        m_allocateMips();
-        m_lastInputTexture = nullptr;
-    };
-
-    float AutoExposurePass::execute(rhi::RHICommandBuffer *cmd, AutoExposurePushConstant pc, rhi::RHITexture *inputTexture, ToneMapSettings &toneMapSettings,
-                                    float deltaTime)
-    {
-
-        auto &readbackBuffer = m_readbackBuffers.current(m_device->getCurrentFrameIndex());
-        pc.outputTextureSize = glm::vec2(float(m_autoExposureMips[0].width), float(m_autoExposureMips[0].height));
-
-        rhi::TextureBarrier initialBarrier;
-        initialBarrier.before = rhi::ResourceState::ShaderRead;
-        initialBarrier.after = rhi::ResourceState::ShaderWrite;
-        initialBarrier.texture = m_autoExposureMips[0].mip;
-
-        cmd->textureBarrier(initialBarrier);
-
-        if (m_lastInputTexture != inputTexture)
-        {
-            m_lastInputTexture = inputTexture;
-
-            rhi::TextureBinding textureBinding;
-
-            textureBinding.texture = inputTexture;
-            textureBinding.sampler = m_device->defaultSamplers().linearRepeat;
-            m_autoExposureMips[0].descriptorSet->writeTexture(textureBinding, 2, rhi::ImageLayout::ShaderReadOnly);
-            m_autoExposureMips[0].descriptorSet->writeStorageImage(m_autoExposureMips[0].mip, 3, rhi::ImageLayout::General, rhi::TextureSubresource{});
-            m_autoExposureMips[0].descriptorSet->commit();
-        }
-
-        uint32_t groupSizeX = (m_autoExposureMips[0].width + 15) / 16;
-        uint32_t groupSizeY = (m_autoExposureMips[0].height + 15) / 16;
-
-        cmd->bindComputePipeline(m_luminanceComputePipeline);
-        cmd->bindComputeDescriptorSet(m_autoExposureMips[0].descriptorSet, 0);
-        cmd->setPushConstant(&pc, sizeof(AutoExposurePushConstant), 1, true);
-        cmd->dispatch(groupSizeX, groupSizeY, 1);
-        rhi::TextureBarrier finalBarrier;
-        finalBarrier.before = rhi::ResourceState::ShaderWrite;
-        finalBarrier.after = rhi::ResourceState::ShaderRead;
-        finalBarrier.texture = m_autoExposureMips[0].mip;
-
-        cmd->textureBarrier(finalBarrier);
-
-        for (int i = 1; i < m_autoExposureMips.size(); i++)
-        {
-
-            pc.outputTextureSize = glm::vec2(float(m_autoExposureMips[i].width), float(m_autoExposureMips[i].height));
-
-            initialBarrier.texture = m_autoExposureMips[i].mip;
-
-            cmd->textureBarrier(initialBarrier);
-
-            uint32_t groupSizeX = (m_autoExposureMips[i].width + 15) / 16;
-            uint32_t groupSizeY = (m_autoExposureMips[i].height + 15) / 16;
-
-            cmd->bindComputePipeline(m_downSampleComputePipeline);
-            cmd->bindComputeDescriptorSet(m_autoExposureMips[i].descriptorSet, 0);
-            cmd->setPushConstant(&pc, sizeof(AutoExposurePushConstant), 1, true);
-            cmd->dispatch(groupSizeX, groupSizeY, 1);
-
-            if (i == m_autoExposureMips.size() - 1)
-                break;
-            finalBarrier.texture = m_autoExposureMips[i].mip;
-
-            cmd->textureBarrier(finalBarrier);
+        std::vector<rhi::RHIDescriptorBinding> histogramBindings{
+            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 0},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 1},
         };
-        auto &finalMip = m_autoExposureMips.back();
 
-        rhi::TextureBarrier transferBarrier;
-        transferBarrier.texture = finalMip.mip;
-        transferBarrier.before = rhi::ResourceState::ShaderWrite;
-        transferBarrier.after = rhi::ResourceState::CopySrc;
-        cmd->textureBarrier(transferBarrier);
+        auto histogramLayout = ctx.layouts.get(histogramBindings);
 
-        cmd->copyTextureToBuffer(finalMip.mip, readbackBuffer.buffer);
-        float *bufferData = static_cast<float *>(readbackBuffer.buffer->map());
+        rhi::ComputePipelineDesc histogramPipelineDesc;
+        histogramPipelineDesc.hasPushConstant = true;
+        histogramPipelineDesc.pushConstantSize = sizeof(LuminanceHistogramPushConstant);
+        histogramPipelineDesc.layouts = {histogramLayout->getHandle()};
+        histogramPipelineDesc.shader = ctx.shaders.compute("luminance-histogram");
+        histogramPipelineDesc.threadGroupSizeX = 16;
+        histogramPipelineDesc.threadGroupSizeY = 16;
+        histogramPipelineDesc.threadGroupSizeZ = 1;
 
-        float avgLum = bufferData[0];
-        avgLum = glm::exp(avgLum);
+        auto histogramPipeline = ctx.pipelines.get(histogramPipelineDesc);
 
-        float targetExposure = 0.18f / std::max(avgLum, 0.001f);
-        readbackBuffer.buffer->unmap();
+        LuminanceHistogramPushConstant histogramPc{
+            .minLog = ctx.request.postSettings.autoExposure.minLog,
+            .maxLog = ctx.request.postSettings.autoExposure.maxLog};
 
-        const float brighteningSpeed = 2.0f;
-        const float darkeningSpeed = 1.0f;
-        float speed = (targetExposure < toneMapSettings.exposure) ? brighteningSpeed : darkeningSpeed;
+        auto sampler = ctx.samplers.nearestClamp;
+        ctx.builder.addRenderPass("Luminance Histogram", [=](const frame::PassContext &p)
+                                  {
+                                      auto descriptorSet = p.cmd.allocateDescriptorSet(histogramLayout);
+                                      auto *sceneTex = p.resources.get(scene);
+                                      rhi::TextureBinding binding;
+                                      binding.texture = sceneTex;
+                                      binding.sampler = sampler;
+                                      descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
+                                      descriptorSet->writeBuffer(p.resources.get(globalBinHandle), 1);
+                                      descriptorSet->commit();
 
-        float t = 1.0f - glm::exp(-speed * deltaTime);
-        finalBarrier.before = rhi::ResourceState::CopySrc;
-        finalBarrier.texture = finalMip.mip;
+                                      auto baseSize = sceneTex->extent();
 
-        cmd->textureBarrier(finalBarrier);
+                                      p.cmd.bindComputePipeline(histogramPipeline);
+                                      p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
+                                      p.cmd.setPushConstant(&histogramPc, sizeof(LuminanceHistogramPushConstant), 1, true);
 
-        return glm::mix(toneMapSettings.exposure, targetExposure, t);
+                                      uint32_t groupSizeX = std::max((baseSize.width + 15) / 16, 1u);
+                                      uint32_t groupSizeY = std::max((baseSize.height + 15) / 16, 1u);
+
+                                      p.cmd.dispatch(groupSizeX, groupSizeY, 1); })
+            .read(scene, rhi::ResourceState::ShaderRead)
+            .write(globalBinHandle, rhi::ResourceState::ShaderWrite);
+
+        std::vector<rhi::RHIDescriptorBinding> exposureAdaptBindings{
+            {.type = rhi::RHIDescriptorBinding::Type::Sampler,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 0},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageBuffer,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 1},
+            {.type = rhi::RHIDescriptorBinding::Type::StorageImage,
+             .stage = rhi::RHIDescriptorBinding::ShaderStage::Compute,
+             .binding = 2},
+        };
+
+        auto exposureAdaptLayout = ctx.layouts.get(exposureAdaptBindings);
+
+        rhi::ComputePipelineDesc exposureAdaptPipelineDesc;
+        exposureAdaptPipelineDesc.hasPushConstant = true;
+        exposureAdaptPipelineDesc.pushConstantSize = sizeof(ExposureAdaptPushConstant);
+        exposureAdaptPipelineDesc.layouts = {exposureAdaptLayout->getHandle()};
+        exposureAdaptPipelineDesc.shader = ctx.shaders.compute("exposure-adapt");
+        exposureAdaptPipelineDesc.threadGroupSizeX = 1;
+        exposureAdaptPipelineDesc.threadGroupSizeY = 1;
+        exposureAdaptPipelineDesc.threadGroupSizeZ = 1;
+
+        auto exposureAdaptPipeline = ctx.pipelines.get(exposureAdaptPipelineDesc);
+
+        ExposureAdaptPushConstant exposurePc{
+            .minLog = ctx.request.postSettings.autoExposure.minLog,
+            .maxLog = ctx.request.postSettings.autoExposure.maxLog,
+            .lowPercent = ctx.request.postSettings.autoExposure.lowPercent,
+            .highPercent = ctx.request.postSettings.autoExposure.highPercent,
+            .minExposure = ctx.request.postSettings.autoExposure.minExposure,
+            .maxExposure = ctx.request.postSettings.autoExposure.maxExposure,
+            .adaptToBright = ctx.request.postSettings.autoExposure.adaptToBright,
+            .adaptToDark = ctx.request.postSettings.autoExposure.adaptToDark,
+            .dt = ctx.request.deltaTime,
+        };
+
+        ctx.builder.addRenderPass("Exposure Adapt", [=](const frame::PassContext &p)
+                                  {
+
+            auto descriptorSet = p.cmd.allocateDescriptorSet(exposureAdaptLayout);
+            rhi::TextureBinding binding;
+            binding.sampler = sampler;
+            binding.texture = p.resources.get(exposureTemporal.previous);
+
+            descriptorSet->writeTexture(binding, 0, rhi::ImageLayout::ShaderReadOnly);
+            descriptorSet->writeBuffer(p.resources.get(globalBinHandle),1);
+            descriptorSet->writeStorageImage(p.resources.get(exposureTemporal.current), 2, rhi::ImageLayout::General, rhi::TextureSubresource{});
+
+            descriptorSet->commit();
+
+            auto pc = exposurePc;
+            pc.historyValid = p.view().historyValid ? 1u : 0u;
+        
+            p.cmd.bindComputePipeline(exposureAdaptPipeline);
+            p.cmd.bindComputeDescriptorSet(descriptorSet, 0);
+            p.cmd.setPushConstant(&pc, sizeof(ExposureAdaptPushConstant), 1,true);
+            p.cmd.dispatch(1,1,1); })
+            .read(globalBinHandle, rhi::ResourceState::ShaderRead)
+            .read(exposureTemporal.previous, rhi::ResourceState::ShaderRead)
+            .write(exposureTemporal.current, rhi::ResourceState::ShaderWrite);
+
+        return exposureTemporal.current;
     }
 } // namespace nitro::renderer

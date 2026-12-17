@@ -1,0 +1,43 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "color.glsl"
+#include "luminance-histogram.glsl"
+layout(local_size_x=16, local_size_y=16, local_size_z=1) in;
+
+shared uint localBins[kHistogramBins];
+
+layout(set=0, binding=0) uniform sampler2D sceneTex;
+layout(std430,set=0, binding=1) buffer GlobalBin {
+    uint globalBins[];
+};
+
+layout(push_constant) uniform PushConstant {
+    float minLog;
+    float maxLog;
+} pc;
+
+
+
+
+void main() {
+
+    ivec2 p =ivec2(gl_GlobalInvocationID.xy);
+   uint i = gl_LocalInvocationIndex;
+    
+        localBins[i] = 0;
+     
+
+     barrier();
+
+    ivec2 size =textureSize(sceneTex,0);
+    bool inBounds = all(lessThan(p, size));
+   if (inBounds) {
+        vec3 c = texelFetch(sceneTex, p, 0).rgb;
+        atomicAdd(localBins[lumToBin(luma(c), pc.minLog, pc.maxLog)], 1u);
+    }
+
+   barrier();
+
+if (localBins[i] != 0u) atomicAdd(globalBins[i], localBins[i]);
+    
+}

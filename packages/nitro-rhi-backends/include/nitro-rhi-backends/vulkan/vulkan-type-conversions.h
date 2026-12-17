@@ -16,6 +16,7 @@ namespace nitro::rhi::vulkan
         case ImageLayout::DepthReadOnlyStencilAttachment:
             return VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
         case ImageLayout::DepthStencilReadOnly:
+        case ImageLayout::DepthReadOnly:
             return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
         case ImageLayout::ShaderReadOnly:
             return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -27,6 +28,7 @@ namespace nitro::rhi::vulkan
             return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
         case ImageLayout::General:
             return VK_IMAGE_LAYOUT_GENERAL;
+
         default:
             return VK_IMAGE_LAYOUT_UNDEFINED;
         }

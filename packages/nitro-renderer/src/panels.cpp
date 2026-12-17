@@ -1,6 +1,6 @@
 #include <nitro-renderer/panels.h>
 #include <imgui.h>
-#include "nitro-renderer/editor-commands.h"
+#include "nitro-renderer/scene/editor-commands.h"
 #include <nfd.hpp>
 #include <iostream>
 namespace nitro::renderer
@@ -142,17 +142,20 @@ namespace nitro::renderer
             ImGui::Text("Draw Calls: %u", stats.drawCalls);
             ImGui::Text("Triangles: %u", stats.triangles);
             ImGui::Text("Vertices: %u", stats.vertices);
+            ImGui::Text("Barriers: %u", stats.barrierCalls);
+            ImGui::Text("Image Barriers: %u", stats.imageBarriers);
+            ImGui::Text("Buffer Barriers: %u", stats.bufferBarriers);
 
             ImGui::Separator();
 
             ImGui::Text("Render Passes");
 
-            for (auto &[passName, frameTime] : stats.perpassTimer)
+            for (auto &entry : stats.perpassTimer)
             {
-                if (passName == "frame-time")
+                if (entry.name == "frame-time")
                     continue;
 
-                ImGui::Text("%s : %.2f ms", passName.c_str(), frameTime);
+                ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
             }
         }
     }
@@ -168,6 +171,7 @@ namespace nitro::renderer
         int currentMode =
             static_cast<int>(settings.mode);
 
+        ImGui::PushID("Tonemap");
         if (ImGui::CollapsingHeader("Tonemap"))
         {
             ImGui::Checkbox("Auto Exposure", &settings.autoExposure);
@@ -186,10 +190,14 @@ namespace nitro::renderer
                 settings.mode = static_cast<ToneMapMode>(currentMode);
             }
         }
+
+        ImGui::PopID();
     }
 
     void BloomPanel::draw(BloomSettings &settings)
     {
+
+        ImGui::PushID("Bloom");
 
         if (ImGui::CollapsingHeader("Bloom"))
         {
@@ -205,10 +213,13 @@ namespace nitro::renderer
                 0.0f,
                 30.0f);
         }
+
+        ImGui::PopID();
     }
     void ColorGradingPanel::draw(ColorGradingSettings &settings)
     {
 
+        ImGui::PushID("Color Grading");
         if (ImGui::CollapsingHeader("Color Grading"))
         {
             ImGui::Checkbox("Enable", &settings.enable);
@@ -216,15 +227,19 @@ namespace nitro::renderer
             ImGui::ColorEdit3("Gain", &settings.gain.x);
             ImGui::ColorEdit3("Gamma", &settings.gamma.x);
         }
+
+        ImGui::PopID();
     }
     void SSAOPanel::draw(SSAOSettings &settings)
     {
 
+        ImGui::PushID("SSAO");
         if (ImGui::CollapsingHeader("SSAO"))
         {
             ImGui::SliderFloat("Radius", &settings.radius, 0.0f, 3.0f);
             ImGui::SliderFloat("Depth Sigma", &settings.depthSigma, 0.0f, 2.0f);
         }
+        ImGui::PopID();
     }
 
     void EmitterPanel::draw(ParticleEmitterSystem &system, rhi::RHIBuffer *emitterBuffer)
@@ -601,7 +616,7 @@ namespace nitro::renderer
 
                 if (tex)
                 {
-                    if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex),
+                    if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex->getHandle()),
                                            ImVec2(64, 64)))
                     {
                         uploadToSlot(texIndex, assetSlot, format);

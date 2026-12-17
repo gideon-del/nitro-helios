@@ -1,0 +1,42 @@
+#version 450
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 0, binding = 0) uniform sampler2D source;                 // r = value, g = linear depth (nearest sampler)
+layout(set = 0, binding = 1, rg16f) uniform writeonly image2D outputTex;
+
+layout(push_constant) uniform PC {
+    ivec2 size;
+    int   radius;     
+    float depthSigma;   
+} pc;
+
+
+void main() {
+      ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, pc.size))) return;
+
+
+    vec2 c= texelFetch(source, p,0).rg;
+    if(c.g > 1e5) {
+        imageStore(outputTex, p, vec4(1.0f, c.g, 0.0f, 0.0f));
+        return;
+    }
+float sum = 0.0, wsum = 0.0;
+
+for(int y = -pc.radius; y < pc.radius; y++){
+    for(int x = -pc.radius; x < pc.radius; x++){
+         ivec2 q = clamp(p + ivec2(x, y), ivec2(0), pc.size - 1);
+         vec2 s = texelFetch(source, q, 0).rg;
+
+         float rel = (s.g - c.g)/c.g;
+
+         float w =exp(-(rel*rel) / (2.0 * pc.depthSigma * pc.depthSigma));
+         sum += s.r * w;
+         wsum += w;
+    }
+    
+}
+
+ imageStore(outputTex, p, vec4(sum / max(wsum, 1e-4), c.g, 0, 0));
+
+}
