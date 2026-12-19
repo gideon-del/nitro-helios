@@ -29,6 +29,7 @@ namespace nitro::rhi::vulkan
         std::vector<VkFramebuffer> framebuffers;
 
         std::vector<VkFence> imagesInFlight;
+        std::vector<uint64_t> imageLastFrame;
         std::vector<VkSemaphore> renderFinished;
 
         uint32_t currentImageIdx = 0;

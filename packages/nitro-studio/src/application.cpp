@@ -7,6 +7,7 @@
 #include "nitro-renderer/utils.h"
 #include "nitro-renderer/scene-request.h"
 #include "nitro-studio/particle-presets.h"
+#include "nitro-core/timers/scoped-timer.h"
 namespace nitro::studio
 {
 
@@ -315,7 +316,6 @@ namespace nitro::studio
             m_frameClock.tick(glfwGetTime());
             m_device->beginImGuiFrame();
             handleCameraInput();
-
             handleResize();
             renderFrame();
         }
@@ -487,10 +487,14 @@ namespace nitro::studio
     void Application::renderFrame()
     {
 
-        auto *cmd = m_device->beginFrame();
+        rhi::RHICommandBuffer *cmd = m_device->beginFrame();
+
         cmd->resetFrameStats();
+
         m_rendererTimer->beginFrame(cmd);
+
         flush();
+
         frame::FrameInfo frameInfo{
             .cmd = *cmd,
             .frameIndex = m_device->getCurrentFrameIndex(),
@@ -515,6 +519,7 @@ namespace nitro::studio
             .resetParticles = std::exchange(m_resetParticlesRequested, false)};
 
         auto sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
+
         auto renderResult = m_renderer.render(m_view, request, frameInfo);
 
         rhi::RHIRenderPassDesc rpDesc{};
@@ -876,9 +881,11 @@ namespace nitro::studio
         }
 
         ImGui::End();
+
         m_device->endImGuiFrame();
         m_device->drawImGui(cmd);
         cmd->endRenderPass();
+
         m_rendererTimer->end(cmd, "frame-time");
         m_rendererTimer->endFrame();
 

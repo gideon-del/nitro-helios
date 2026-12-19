@@ -854,7 +854,6 @@ namespace nitro::rhi::vulkan
 
         m_uploadAllocator->reset(m_currentFrame);
         uint32_t imageIdx;
-
         while (true)
         {
             VkResult r = vkAcquireNextImageKHR(device, vulkanCommandBuffer->swapchain->swapchain, UINT64_MAX,
@@ -870,21 +869,23 @@ namespace nitro::rhi::vulkan
         }
 
         checkVkResult(vkResetFences(device, 1, &vulkanCommandBuffer->inFlight), "Unable to reset fence");
+
         vulkanCommandBuffer->setImageIndex(imageIdx);
-        if (vulkanCommandBuffer->swapchain->imagesInFlight[imageIdx] != VK_NULL_HANDLE)
+        auto last = m_swapchain->imageLastFrame[imageIdx];
+        if (last != UINT64_MAX && last + kMaxFramesInFlight > m_frameNumber)
         {
-            checkVkResult(vkWaitForFences(device, 1, &vulkanCommandBuffer->swapchain->imagesInFlight[imageIdx], VK_TRUE, UINT64_MAX), "Can't wait for image in flight fence");
+            VkFence f = m_frames[last % kMaxFramesInFlight]->inFlight;
+            checkVkResult(vkWaitForFences(device, 1, &f, VK_TRUE, UINT64_MAX), "Can't wait for image in flight fence");
         }
+
+        m_swapchain->imageLastFrame[imageIdx] = m_frameNumber;
 
         vulkanCommandBuffer->swapchain->imagesInFlight[imageIdx] = vulkanCommandBuffer->inFlight;
 
         vkResetCommandBuffer(vulkanCommandBuffer->cmd, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
-
         VkCommandBufferBeginInfo beginInfo{};
         beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-
         checkVkResult(vkBeginCommandBuffer(vulkanCommandBuffer->cmd, &beginInfo), "Command buffer not started");
-
         bindAllocator(*vulkanCommandBuffer);
         return vulkanCommandBuffer;
     }

@@ -14,17 +14,22 @@ namespace nitro::rhi::vulkan
         return capabilities;
     };
 
-    VkPresentModeKHR choose_present_mode(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
+    VkPresentModeKHR choose_present_mode(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface, bool vsync = true)
     {
         uint32_t presentCount;
         vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentCount, nullptr);
         std::vector<VkPresentModeKHR> presentModes(presentCount);
         vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentCount, presentModes.data());
 
-        for (const auto &mode : presentModes)
+        auto has = [&](VkPresentModeKHR m)
+        { return std::find(presentModes.begin(), presentModes.end(), m) != presentModes.end(); };
+
+        if (!vsync)
         {
-            if (mode == VK_PRESENT_MODE_MAILBOX_KHR)
-                return mode;
+            if (has(VK_PRESENT_MODE_IMMEDIATE_KHR))
+                return VK_PRESENT_MODE_IMMEDIATE_KHR;
+            if (has(VK_PRESENT_MODE_MAILBOX_KHR))
+                return VK_PRESENT_MODE_MAILBOX_KHR;
         }
         return VK_PRESENT_MODE_FIFO_KHR;
     }
@@ -82,6 +87,7 @@ namespace nitro::rhi::vulkan
 
         VkSurfaceCapabilitiesKHR capabilities = get_surface_capabilities(m_device->physicalDevice, m_device->surface->surface);
         VkPresentModeKHR presentMode = choose_present_mode(m_device->physicalDevice, m_device->surface->surface);
+
         auto swapchainFormat = choose_surface_format(m_device->physicalDevice, m_device->surface->surface);
         format = swapchainFormat.surface;
         imageFormat = swapchainFormat.format;
@@ -106,6 +112,8 @@ namespace nitro::rhi::vulkan
         {
             imageCount = capabilities.maxImageCount;
         }
+
+        imageLastFrame.resize(imageCount, UINT64_MAX);
         swapchainInfo.minImageCount = imageCount;
 
         checkVkResult(vkCreateSwapchainKHR(m_device->device, &swapchainInfo, nullptr, &swapchain), "Swapchain not created");
@@ -222,6 +230,8 @@ namespace nitro::rhi::vulkan
         format = newSwapchain->format;
         extent = newSwapchain->extent;
         imageFormat = newSwapchain->imageFormat;
+
+        imageLastFrame = newSwapchain->imageLastFrame;
 
         notifyResizeCallbacks(width, height);
         newSwapchain->swapchain = VK_NULL_HANDLE;

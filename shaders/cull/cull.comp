@@ -169,7 +169,7 @@ vec4 clip = viewProj * vec4(center,1.0);
 float ndcRadius = (projScaleY * radius)/ clip.w;
 
 for(int i=0; i < 4; i++) {
-    if(ndcRadius >= desc.lods[i].screenThreshold) {
+    if(ndcRadius <= desc.lods[i].screenThreshold) {
         return i;
     }
 }

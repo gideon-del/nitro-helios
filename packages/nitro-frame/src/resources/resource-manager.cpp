@@ -690,7 +690,7 @@ namespace nitro::frame
                 bool existed = currentHeap != oldPlan.textureToHeap.end();
                 bool moved = existed && currentHeap->second != group.id;
                 bool resized = existed &&
-                               texture->builtExtent != extent;
+                               (texture->builtExtent != extent || texture->dirty);
                 if (!existed || moved || heapChanged || resized)
                 {
                     if (existed)
