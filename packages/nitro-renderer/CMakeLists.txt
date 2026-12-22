@@ -44,6 +44,7 @@ target_link_libraries(nitro-renderer-tests PRIVATE nitro-renderer Catch2::Catch2
   catch_discover_tests(nitro-renderer-tests)
 endif()
 
+if(NITRO_BUILD_TESTS)
 
 add_library(nitro-design-check OBJECT design/headless-main.cpp)
 
@@ -57,3 +58,4 @@ target_link_libraries(nitro-design-check PRIVATE
     nitro-frame
     nitro-geometry
     nitro-core)
+endif()

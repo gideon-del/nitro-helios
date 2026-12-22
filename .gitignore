@@ -1,4 +1,5 @@
 build/
+build-libs/
 *.ppm
 *.gif
 xcode-build/

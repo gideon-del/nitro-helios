@@ -159,7 +159,6 @@ int main()
     mainScene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", device);
     // addWallTestCluster(mainScene, sphereMeshId);
     Mesh pointLightSphere = MeshGenerator::createUVSphere(1, 10, 100);
-    std::shared_ptr<MeshRenderer> pointLightRenderer = std::make_shared<MeshRenderer>(pointLightSphere, device);
     OrbitalCamera camera;
 
     camera.apply({{-16.035f, -3.515f, 1.231f}, 1.3254f, -0.0628f, 24.600f});
@@ -189,7 +188,6 @@ int main()
     renderContext.camera = &camera;
 
     rendererSettings.light.lightCamera = light;
-    rendererSettings.light.pointLightRenderer = pointLightRenderer;
 
     camera.setLens(
         60.0f,
@@ -198,8 +196,7 @@ int main()
     // helmetScene.objects = Scene::loadGltfScene("./assets/buster_drone/scene.gltf", device, materialSystem);
     // ForwardRenderer forwardRenderer = ForwardRenderer(device, swapchain, std::string(SHADER_DIR), isMetal);
     // DeferredRenderer deferredRenderer = DeferredRenderer(device, swapchain, std::string(SHADER_DIR), isMetal, materialSystem);
-
-    TiledDeferredRenderer tileDeferredRenderer = TiledDeferredRenderer(device, swapchain, std::string(SHADER_DIR), isMetal);
+    //  TiledDeferredRenderer tileDeferredRenderer = TiledDeferredRenderer(device, swapchain, std::string(SHADER_DIR), isMetal);
 
     renderContext.scene = &mainScene;
     renderContext.ssaoSamples.generate();
@@ -264,7 +261,7 @@ int main()
 
                 camera.setViewPort(rendererSettings.imGuiDockWindow.x, rendererSettings.imGuiDockWindow.y);
 
-                tileDeferredRenderer.resize(rendererSettings.imGuiDockWindow.x, rendererSettings.imGuiDockWindow.y);
+                // tileDeferredRenderer.resize(rendererSettings.imGuiDockWindow.x, rendererSettings.imGuiDockWindow.y);
 
                 currentViewport = pendingViewport;
                 resizePending = false;
@@ -302,7 +299,7 @@ int main()
 
         timer->begin(cmd, "frame-time");
 
-        tileDeferredRenderer.execute(cmd, renderContext, rendererSettings, timer);
+        // tileDeferredRenderer.execute(cmd, renderContext, rendererSettings, timer);
         // switch (rendererSettings.renderer)
         // {
         // case RendererType::Forward:

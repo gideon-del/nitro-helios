@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(NitroHelios VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -106,7 +106,8 @@ if(APPLE)
 endif()
 
 
-option(NITRO_BUILD_TESTS "Build unit tests" ON)
+option(NITRO_BUILD_STUDIO "Build Nitro Studio" ${PROJECT_IS_TOP_LEVEL})
+option(NITRO_BUILD_TESTS  "Build tests"        ${PROJECT_IS_TOP_LEVEL})
 if(NITRO_BUILD_TESTS)
 
 enable_testing()
@@ -119,22 +120,26 @@ GIT_REPOSITORY https://github.com/catchorg/Catch2.git
  FetchContent_MakeAvailable(Catch2)
  list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 endif()
-add_subdirectory(packages/nitro-core)
 if(APPLE)
     add_library(metal-cpp INTERFACE)
     target_include_directories(metal-cpp INTERFACE
-        ${CMAKE_SOURCE_DIR}/packages/nitro-rhi-backends/vendor/metal-cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/packages/nitro-rhi-backends/vendor/metal-cpp)
 endif()
 
 set(CMAKE_CATCH_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
-add_subdirectory(vendor)  
+add_subdirectory(vendor) 
+add_subdirectory(packages/nitro-core) 
 add_subdirectory(packages/nitro-assets)
 add_subdirectory(packages/nitro-math)
-add_subdirectory(packages/nitro-rasterizer)
 add_subdirectory(packages/nitro-rhi)
 add_subdirectory(packages/nitro-frame)
 add_subdirectory(packages/nitro-rhi-backends)
-add_subdirectory(packages/nitro-rhi-test)
 add_subdirectory(packages/nitro-geometry)
 add_subdirectory(packages/nitro-renderer)
+
+
+if(NITRO_BUILD_STUDIO)
+add_subdirectory(packages/nitro-rasterizer)
 add_subdirectory(packages/nitro-studio)
+add_subdirectory(packages/nitro-rhi-test)
+endif()
