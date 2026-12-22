@@ -9,7 +9,7 @@ file(GLOB_RECURSE NITRO_CORE_SOURCE CONFIGURE_DEPENDS
 
 add_library(nitro-core STATIC ${NITRO_CORE_SOURCE})
 
-target_compile_features(nitro-core INTERFACE cxx_std_23)
+target_compile_features(nitro-core PUBLIC cxx_std_23)
 target_include_directories(
    nitro-core PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/includes
 )
@@ -21,4 +21,15 @@ if(NITRO_ENABLE_TIMERS)
  target_compile_definitions(nitro-core PUBLIC 
   $<$<CONFIG:Debug,RelWithDebInfo>:NITRO_ENABLE_TIMERS>
  )
+endif()
+
+if(NITRO_BUILD_TESTS)
+file(GLOB_RECURSE NITRO_CORE_TEST_SOURCE CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.test.cpp)
+add_executable(nitro-core-tests ${NITRO_CORE_TEST_SOURCE})
+target_link_libraries(nitro-core-tests PRIVATE nitro-core Catch2::Catch2WithMain)
+target_include_directories(nitro-core-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+include(Catch)
+catch_discover_tests(nitro-core-tests)
+
 endif()

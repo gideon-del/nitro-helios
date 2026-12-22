@@ -42,11 +42,9 @@ target_link_libraries(nitro-renderer-tests PRIVATE nitro-renderer Catch2::Catch2
   target_include_directories(nitro-renderer-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   include(Catch)
   catch_discover_tests(nitro-renderer-tests)
-endif()
 
-if(NITRO_BUILD_TESTS)
 
-add_library(nitro-design-check OBJECT design/headless-main.cpp)
+  add_library(nitro-design-check OBJECT design/headless-main.cpp)
 
 target_include_directories(nitro-design-check PRIVATE
     design/include
@@ -59,3 +57,4 @@ target_link_libraries(nitro-design-check PRIVATE
     nitro-geometry
     nitro-core)
 endif()
+
