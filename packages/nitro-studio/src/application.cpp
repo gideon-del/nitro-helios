@@ -160,8 +160,8 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();
