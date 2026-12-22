@@ -601,6 +601,7 @@ namespace nitro::renderer
         m_commands.clear();
         materialManager->clear();
         meshManager->clear();
+        m_lightManager->clear();
         m_meshInstanceCount = 0;
         m_lightCount = 0;
     };
