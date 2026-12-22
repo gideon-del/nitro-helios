@@ -43,3 +43,17 @@ target_link_libraries(nitro-renderer-tests PRIVATE nitro-renderer Catch2::Catch2
   include(Catch)
   catch_discover_tests(nitro-renderer-tests)
 endif()
+
+
+add_library(nitro-design-check OBJECT design/headless-main.cpp)
+
+target_include_directories(nitro-design-check PRIVATE
+    design/include
+    include)
+
+target_link_libraries(nitro-design-check PRIVATE
+    nitro-rhi
+    nitro-rhi-backends
+    nitro-frame
+    nitro-geometry
+    nitro-core)

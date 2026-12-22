@@ -1,0 +1,121 @@
+#pragma once
+#include <glm/glm.hpp>
+#include <cstdint>
+
+namespace nitro::renderer
+{
+    struct PipelineSettings
+    {
+        struct Shadow
+        {
+
+            float lambda = 0.85f;
+            float distance = 50.0f;
+            uint32_t resolution = 2048u;
+            float casterMargin = 50.0f;
+            float biasConstant = 0.0f;
+            float biasSlope = 0.0f;
+            bool enabled = true;
+            float normalOffset = 1.5f;
+        } shadow;
+
+        struct SSAO
+        {
+            float radius = 2.0f;
+            float depthBias = 0.18f;
+            float depthSigma = 0.08f;
+            int blurRadius = 2;
+        } ssao;
+
+        enum class DebugMode : uint32_t
+        {
+            Lit,
+            Depth,
+            Albedo,
+            Normal,
+            Material,
+            Emissive,
+            WorldPosition,
+            HiZ,
+
+            GGX,
+            Fresnel,
+            Geometry,
+            Ambient,
+            Direct,
+            DiffuseIBL,
+            SpecularIBL,
+            Cascade,
+            SSAO,
+            TileLights
+        } debugMode = DebugMode::Lit;
+
+        bool lodEnabled = true;
+        bool frustumCullEnabled = true;
+        bool occlusionCullEnabled = true;
+        int32_t hizMip = 0;
+        float depthRange = 30.0f;
+
+        float emissiveScale = 1.0f;
+    };
+
+    struct PostSettings
+    {
+        struct Bloom
+        {
+            bool enabled = false;
+            float strength = 0.04f;
+            float radius = 1.0f;
+            uint32_t levels = 6;
+        } bloom;
+
+        enum class ToneMapMode
+        {
+            Linear = 0,
+            Reinhard = 1,
+            ACES = 2,
+        };
+        struct ToneMap
+        {
+            float exposure = 0.4;
+            ToneMapMode mode = ToneMapMode::ACES;
+
+        } tonemap;
+
+        struct AutoExposure
+        {
+            bool enabled = false;
+            float minLog = -10.0f;
+            float maxLog = 6.0f;
+            float lowPercent = 0.5f;
+            float highPercent = 0.95f;
+            float minExposure = 0.03f;
+            float maxExposure = 30.0f;
+            float adaptToBright = 3.0f;
+            float adaptToDark = 1.0f;
+            float compensationEV = 0.0f;
+        } autoExposure;
+
+        struct ColorGrading
+        {
+            bool enabled = false;
+            glm::vec3 lift = glm::vec3(0.0f);
+            glm::vec3 gain = glm::vec3(1.0f);
+            glm::vec3 gamma = glm::vec3(1.0f);
+
+            float saturation = 1.0f;
+            float temperature = 0.0f;
+            float tint = 0.0f;
+            float contrast = 1.0f;
+
+        } colorGrading;
+
+        struct FXAA
+        {
+            bool enabled = false;
+            float edgeThreshold = 0.166f;
+            float edgeThresholdMin = 0.0833f;
+            float subpixelQuality = 0.75f;
+        } fxaa;
+    };
+} // namespace nitro::renderer
