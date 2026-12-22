@@ -22,6 +22,8 @@
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
 #include "nitro-core/timers/scoped-timer.h"
+#include "nitro-core/logs/logs.h"
+#include "nitro-rhi-backends/vulkan/vulkan-constants.h"
 
 namespace nitro::rhi::vulkan
 {
@@ -73,22 +75,34 @@ namespace nitro::rhi::vulkan
         return instance;
     }
 
+    constexpr LogLevel toLogLevel(VkDebugUtilsMessageSeverityFlagBitsEXT severity)
+    {
+        switch (severity)
+        {
+        case VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT:
+            return LogLevel::Error;
+        case VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT:
+            return LogLevel::Warn;
+        case VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT:
+            return LogLevel::Debug;
+        default:
+            return LogLevel::Trace;
+        }
+    }
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
         VkDebugUtilsMessageSeverityFlagBitsEXT severity,
         VkDebugUtilsMessageTypeFlagsEXT type,
         const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
         void *pUserData)
     {
-        std::cerr << "validation layer: type " << std::to_string(type) << " msg: " << pCallbackData->pMessage << std::endl;
-
+        logger().log(toLogLevel(severity), kLogCategory, "{}", pCallbackData->pMessage);
         return VK_FALSE;
     }
 
     VkDebugUtilsMessengerEXT inline attach_debugger(const VkInstance &instance)
     {
         VkDebugUtilsMessageSeverityFlagsEXT severityFlags =
-            VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT |
-            VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT;
+            VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
 
         VkDebugUtilsMessageTypeFlagsEXT messageTypeFlags =
             VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT |
@@ -912,7 +926,7 @@ namespace nitro::rhi::vulkan
 
         VkResult r = vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX);
         if (r != VK_SUCCESS)
-            std::cerr << "one-time command buffer wait: " << r << "\n";
+            log::error(kLogCategory, "one-time command buffer wait: {}", std::to_string(r));
 
         vkDestroyFence(device, fence, nullptr);
 

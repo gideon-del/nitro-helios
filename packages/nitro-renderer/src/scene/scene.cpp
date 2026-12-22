@@ -5,6 +5,7 @@
 #include <unordered_set>
 #include "nitro-geometry/utils.h"
 #include "json.hpp"
+#include "nitro-core/logs/logs.h"
 namespace nitro::renderer
 {
 
