@@ -487,7 +487,12 @@ namespace nitro::studio
     void Application::renderFrame()
     {
 
-        rhi::RHICommandBuffer *cmd = m_device->beginFrame();
+        rhi::RHICommandBuffer *cmd;
+
+        {
+            NITRO_SCOPED_TIMER("Begin Frame");
+            cmd = m_device->beginFrame();
+        }
 
         cmd->resetFrameStats();
 
@@ -518,9 +523,17 @@ namespace nitro::studio
             .deltaTime = m_frameClock.dt * m_timeScale,
             .resetParticles = std::exchange(m_resetParticlesRequested, false)};
 
-        auto sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
+        renderer::SceneFrameResult sceneResult;
+        {
+            NITRO_SCOPED_TIMER("Prepare Frame");
+            sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
+        }
+        renderer::RenderResult renderResult;
 
-        auto renderResult = m_renderer.render(m_view, request, frameInfo);
+        {
+            NITRO_SCOPED_TIMER("Render View");
+            renderResult = m_renderer.render(m_view, request, frameInfo);
+        }
 
         rhi::RHIRenderPassDesc rpDesc{};
         rpDesc.clearColor[0] = 0.0f;
@@ -532,365 +545,376 @@ namespace nitro::studio
 
         cmd->beginRenderPass(rpDesc);
 
-        ImGui::DockSpaceOverViewport();
-        ImGui::Begin("Viewport");
-
-        ImVec2 size = ImGui::GetContentRegionAvail();
-
-        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
-        m_viewportHovered = ImGui::IsItemHovered();
-        m_viewportFocused = ImGui::IsWindowFocused();
-
-        float dpi = ImGui::GetWindowViewport()->DpiScale;
-        Extent2D pixels{uint32_t(size.x * dpi), uint32_t(size.y * dpi)};
-        if (pixels != m_viewportExtent && pixels.width >= 8 && pixels.height >= 8)
         {
-            m_pendingViewResize = pixels;
-            m_viewportExtent = pixels;
-        }
+            NITRO_SCOPED_TIMER("ImGui Record");
+            ImGui::DockSpaceOverViewport();
+            ImGui::Begin("Viewport");
 
-        ImGui::End();
+            ImVec2 size = ImGui::GetContentRegionAvail();
 
-        ImGui::Begin("Emitter");
-        ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
-        ImGui::SeparatorText("Particles");
-        if (sceneResult.stats.particle)
-        {
-            const auto &s = *sceneResult.stats.particle;
-            ImGui::Text("Alive: %u  Dead: %u  Sum: %u / %u", s.alive, s.dead, s.alive + s.dead, s.capacity);
-            if (s.alive + s.dead != s.capacity)
-                ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
-        }
+            ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
+            m_viewportHovered = ImGui::IsItemHovered();
+            m_viewportFocused = ImGui::IsWindowFocused();
 
-        if (ImGui::Button("Reset particles"))
-            m_resetParticlesRequested = true;
-
-        for (int i = 0; i < int(m_emitters.size()); i++)
-        {
-            ImGui::PushID(i);
-            char label[128];
-            std::snprintf(label, sizeof(label), "%d · %s", i, m_emitterNames[i].c_str());
-            if (ImGui::Selectable(label, m_selectedEmitter == i))
-                m_selectedEmitter = i;
-            ImGui::PopID();
-        }
-        if (m_selectedEmitter >= 0)
-        {
-            if (ImGui::Button("Duplicate"))
-                addEmitter(m_emitters[m_selectedEmitter], m_emitterNames[m_selectedEmitter] + " copy");
-            ImGui::SameLine();
-            if (ImGui::Button("Remove"))
-                removeEmitter(m_selectedEmitter);
-        }
-
-        if (ImGui::BeginCombo("Preset", "Apply preset..."))
-        {
-            for (const auto &preset : kEmitterPresets)
-                if (ImGui::Selectable(preset.name))
-                {
-                    auto e = preset.emitter;
-                    e.position = m_editorCamera.target();
-                    addEmitter(e, preset.name);
-                }
-            ImGui::EndCombo();
-        }
-        if (!m_emitters.empty())
-            if (ImGui::Button("Fire all bursts"))
-                for (auto &e : m_emitters)
-                    if (e.type == renderer::EmitterType::Burst)
-                        e.burstTrigger++;
-        if (!m_emitters.empty() && m_selectedEmitter >= 0)
-        {
-            auto &e = m_emitters[m_selectedEmitter];
-
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%s", m_emitterNames[m_selectedEmitter].c_str());
-            if (ImGui::InputText("Name", buf, sizeof(buf)))
-                m_emitterNames[m_selectedEmitter] = buf;
-            if (ImGui::Button("Place at camera target"))
-                e.position = m_editorCamera.target();
-            ImGui::DragFloat3("Position", &e.position.x, 0.05f);
-            ImGui::DragFloat3("Direction", &e.direction.x, 0.01f, -1.f, 1.f);
-            ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
-
-            ImGui::SeparatorText("Emission");
-
-            int type = int(e.type);
-            if (ImGui::Combo("Type", &type, "Continuous\0Burst\0"))
-                e.type = renderer::EmitterType(type);
-
-            if (e.type == renderer::EmitterType::Burst)
+            float dpi = ImGui::GetWindowViewport()->DpiScale;
+            Extent2D pixels{uint32_t(size.x * dpi), uint32_t(size.y * dpi)};
+            if (pixels != m_viewportExtent && pixels.width >= 8 && pixels.height >= 8)
             {
-                int count = int(e.burstCount);
-                if (ImGui::DragInt("Burst count", &count, 1, 0, 65536))
-                    e.burstCount = uint32_t(count);
-                if (ImGui::Button("Fire"))
-                    e.burstTrigger++;
-            }
-            else
-            {
-                ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+                m_pendingViewResize = pixels;
+                m_viewportExtent = pixels;
             }
 
-            ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
-            ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
-            ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
-            ImGui::DragFloatRange2("Lifetime", &e.minLifetime, &e.maxLifetime, 0.05f, 0.05f, 30.f);
+            ImGui::End();
 
-            ImGui::SeparatorText("Forces");
-            ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
-            ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
-            ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
-            ImGui::DragFloat("Sway Amplitude", &e.swayAmplitude, 0.005f, 0.f, 2.f);
-            ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
+            ImGui::Begin("Emitter");
+            ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
+            ImGui::SeparatorText("Particles");
+            if (sceneResult.stats.particle)
+            {
+                const auto &s = *sceneResult.stats.particle;
+                ImGui::Text("Alive: %u  Dead: %u  Sum: %u / %u", s.alive, s.dead, s.alive + s.dead, s.capacity);
+                if (s.alive + s.dead != s.capacity)
+                    ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
+            }
 
-            ImGui::SeparatorText("Look");
-            const auto hdr = ImGuiColorEditFlags_Float;
-            ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
-            ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
-            ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
-            ImGui::DragFloat("Soft distance", &e.softDistance, 0.005f, 0.f, 2.f);
-            int renderMode = int(e.renderMode);
-            if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
-                e.renderMode = renderer::ParticleRenderMode(renderMode);
-            if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
-                ImGui::DragFloat("Stretch factor", &e.stretchFactor, 0.002f, 0.f, 1.f);
-            ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
-            ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
-        }
-        ImGui::End();
-        ImGui::Begin("Camera");
-        if (ImGui::Button("Print camera"))
-        {
-            auto b = m_editorCamera.bookmark();
-            std::printf("{{%.3ff, %.3ff, %.3ff}, %.4ff, %.4ff, %.3ff}\n",
-                        b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
-        }
-        if (ImGui::Button("Benchmark camera"))
-            m_editorCamera.apply(kBenchmarkCamera);
-        ImGui::End();
-        ImGui::Begin("Settings");
+            if (ImGui::Button("Reset particles"))
+                m_resetParticlesRequested = true;
 
-        static constexpr const char *kModes[] = {
-            "Lit",
-            "Depth",
-            "Albedo",
-            "Normal",
-            "Material",
-            "Emissive",
-            "World Position",
-            "HiZ",
-            "GGX (D)",
-            "Fresnel (F)",
-            "Geometry (G)",
-            "Ambient",
-            "Direct",
-            "DiffuseIBL",
-            "SpeculaIBL",
-            "Shadow Cascade",
-            "SSAO",
-            "Tile Light",
-        };
-        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::TileLights) + 1);
-
-        int mode = static_cast<int>(m_pipelineSettings.debugMode);
-        if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
-            m_pipelineSettings.debugMode = static_cast<renderer::PipelineSettings::DebugMode>(mode);
-
-        ImGui::DragFloat("Depth Range", &m_pipelineSettings.depthRange, 0.05f, 10.0f, 1000.0f);
-        ImGui::DragInt("Hiz Mip", &m_pipelineSettings.hizMip, 1, 1, 20);
-        ImGui::DragFloat("Emission Scale", &m_pipelineSettings.emissiveScale, 0.05f, 0.04f, 20.0f);
-        ImGui::SeparatorText("Sun");
-        if (ImGui::DragFloat3("Direction", &m_sun.direction.x, 0.01f, -1.0f, 1.0f))
-            if (glm::length(m_sun.direction) > 1e-4f)
-                m_sun.direction = glm::normalize(m_sun.direction);
-        ImGui::ColorEdit3("Color", &m_sun.color.x);
-        ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
-
-        ImGui::SeparatorText("Tonemap");
-        ImGui::BeginDisabled(m_postSettings.autoExposure.enabled);
-        ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
-        ImGui::EndDisabled();
-
-        static constexpr const char *kTonemapModes[] = {
-            "Linear",
-            "Reinhard",
-            "ACES",
-        };
-
-        int tonemapMode = static_cast<int>(m_postSettings.tonemap.mode);
-        if (ImGui::Combo("Mode", &tonemapMode, kTonemapModes, IM_ARRAYSIZE(kTonemapModes)))
-            m_postSettings.tonemap.mode = static_cast<renderer::PostSettings::ToneMapMode>(tonemapMode);
-        ImGui::PushID("Auto-Exposure");
-        ImGui::SeparatorText("Auto Exposure");
-
-        ImGui::Checkbox("Enabled", &m_postSettings.autoExposure.enabled);
-        if (m_postSettings.autoExposure.enabled)
-        {
-            auto &ae = m_postSettings.autoExposure;
-            ImGui::DragFloat("Compensation (EV)", &ae.compensationEV, 0.05f, -5.0f, 5.0f);
-            ImGui::DragFloat("Min Log", &ae.minLog, 0.1f, -16.0f, ae.maxLog - 0.5f);
-            ImGui::DragFloat("Max Log", &ae.maxLog, 0.1f, ae.minLog + 0.5f, 16.0f);
-            ImGui::DragFloat("Low %", &ae.lowPercent, 0.01f, 0.0f, ae.highPercent - 0.01f);
-            ImGui::DragFloat("High %", &ae.highPercent, 0.01f, ae.lowPercent + 0.01f, 1.0f);
-            ImGui::DragFloat("Min Exposure", &ae.minExposure, 0.001f, 0.001f, ae.maxExposure - 1.0f, "%.3f",
-                             ImGuiSliderFlags_Logarithmic);
-            ImGui::DragFloat("Max Exposure", &ae.maxExposure, 1.0f, ae.minExposure + 1.0f, 1000.0f, "%.3f",
-                             ImGuiSliderFlags_Logarithmic);
-            ImGui::DragFloat("Adapt to bright", &ae.adaptToBright, 0.05f, 0.1f, 10.0f);
-            ImGui::DragFloat("Adapt to dark", &ae.adaptToDark, 0.05f, 0.1f, 10.0f);
-        }
-        ImGui::PopID();
-        ImGui::Separator();
-        if (ImGui::BeginCombo("HDR", m_hdrFiles[m_selectedHdr].stem().string().c_str()))
-        {
-            for (int i = 0; i < m_hdrFiles.size(); ++i)
-                if (ImGui::Selectable(m_hdrFiles[i].stem().string().c_str(), i == m_selectedHdr))
-                {
-                    m_selectedHdr = i;
-                    m_pendingEnvironment = true;
-                }
-            ImGui::EndCombo();
-        }
-
-        ImGui::DragFloat("Shadow Normal Bias", &m_pipelineSettings.shadow.normalOffset, 0.05f, 0.0f, 20.0f);
-        ImGui::DragFloat("Shadow Lambda", &m_pipelineSettings.shadow.lambda, 0.05f, 0.0f, 1.0f);
-        ImGui::DragFloat("Shadow Distance", &m_pipelineSettings.shadow.distance, 10.5f, 0.0f, 500.0f);
-        ImGui::DragFloat("Shadow Cater Margin", &m_pipelineSettings.shadow.casterMargin, 0.5f, 0.0f, 200.0f);
-        ImGui::DragFloat("Shadow Bias Slope", &m_pipelineSettings.shadow.biasSlope, 0.5f, 0.0f, 200.0f);
-
-        ImGui::Separator();
-        ImGui::DragFloat("Ambient Occlusion Radius", &m_pipelineSettings.ssao.radius, 0.005f, 0.0f, 20.0f);
-        ImGui::DragFloat("Ambient Occlusion Depth Bias", &m_pipelineSettings.ssao.depthBias, 0.005f, 0.0f, 2.0f);
-        ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
-        ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
-
-        ImGui::PushID("Bloom");
-        ImGui::SeparatorText("Bloom");
-
-        ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
-        ImGui::DragFloat("Radius", &m_postSettings.bloom.radius, 0.005f, 0.0f, 20.0f);
-        ImGui::DragFloat("Strength", &m_postSettings.bloom.strength, 0.005f, 0.0f, 20.0f);
-        static constexpr uint32_t kMinLevels = 1, kMaxLevels = 10;
-        ImGui::SliderScalar("Levels", ImGuiDataType_U32, &m_postSettings.bloom.levels,
-                            &kMinLevels, &kMaxLevels);
-        ImGui::PopID();
-
-        ImGui::PushID("Color Grading");
-        ImGui::SeparatorText("Color Grading");
-        auto &colorGrading = m_postSettings.colorGrading;
-        ImGui::Checkbox("Enabled", &colorGrading.enabled);
-
-        ImGui::BeginDisabled(!colorGrading.enabled);
-        const auto flags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
-        ImGui::ColorEdit3("Lift", &colorGrading.lift.r, flags);
-        ImGui::ColorEdit3("Gain", &colorGrading.gain.r, flags);
-        if (ImGui::ColorEdit3("Gamma", &colorGrading.gamma.r, flags))
-            colorGrading.gamma = glm::max(colorGrading.gamma, glm::vec3(0.1f));
-        ImGui::DragFloat("Temperature", &colorGrading.temperature, 0.05f, -1.0f, 1.0f);
-        ImGui::DragFloat("Tint", &colorGrading.tint, 0.05f, -1.0f, 1.0f);
-        ImGui::DragFloat("Saturation", &colorGrading.saturation, 0.05f, 0.0f, 2.0f);
-        ImGui::DragFloat("Contrast", &colorGrading.contrast, 0.05f, 0.5f, 2.0f);
-
-        static const renderer::PostSettings::ColorGrading kPresets[] = {m_neutral, m_warm, m_cold};
-        static const char *kPresetNames[] = {"Neutral", "Warm", "Cold"};
-        for (int i = 0; i < 3; i++)
-        {
-            if (i)
+            for (int i = 0; i < int(m_emitters.size()); i++)
+            {
+                ImGui::PushID(i);
+                char label[128];
+                std::snprintf(label, sizeof(label), "%d · %s", i, m_emitterNames[i].c_str());
+                if (ImGui::Selectable(label, m_selectedEmitter == i))
+                    m_selectedEmitter = i;
+                ImGui::PopID();
+            }
+            if (m_selectedEmitter >= 0)
+            {
+                if (ImGui::Button("Duplicate"))
+                    addEmitter(m_emitters[m_selectedEmitter], m_emitterNames[m_selectedEmitter] + " copy");
                 ImGui::SameLine();
-            if (ImGui::Button(kPresetNames[i]))
-                m_postSettings.colorGrading = kPresets[i];
+                if (ImGui::Button("Remove"))
+                    removeEmitter(m_selectedEmitter);
+            }
+
+            if (ImGui::BeginCombo("Preset", "Apply preset..."))
+            {
+                for (const auto &preset : kEmitterPresets)
+                    if (ImGui::Selectable(preset.name))
+                    {
+                        auto e = preset.emitter;
+                        e.position = m_editorCamera.target();
+                        addEmitter(e, preset.name);
+                    }
+                ImGui::EndCombo();
+            }
+            if (!m_emitters.empty())
+                if (ImGui::Button("Fire all bursts"))
+                    for (auto &e : m_emitters)
+                        if (e.type == renderer::EmitterType::Burst)
+                            e.burstTrigger++;
+            if (!m_emitters.empty() && m_selectedEmitter >= 0)
+            {
+                auto &e = m_emitters[m_selectedEmitter];
+
+                char buf[64];
+                std::snprintf(buf, sizeof(buf), "%s", m_emitterNames[m_selectedEmitter].c_str());
+                if (ImGui::InputText("Name", buf, sizeof(buf)))
+                    m_emitterNames[m_selectedEmitter] = buf;
+                if (ImGui::Button("Place at camera target"))
+                    e.position = m_editorCamera.target();
+                ImGui::DragFloat3("Position", &e.position.x, 0.05f);
+                ImGui::DragFloat3("Direction", &e.direction.x, 0.01f, -1.f, 1.f);
+                ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
+
+                ImGui::SeparatorText("Emission");
+
+                int type = int(e.type);
+                if (ImGui::Combo("Type", &type, "Continuous\0Burst\0"))
+                    e.type = renderer::EmitterType(type);
+
+                if (e.type == renderer::EmitterType::Burst)
+                {
+                    int count = int(e.burstCount);
+                    if (ImGui::DragInt("Burst count", &count, 1, 0, 65536))
+                        e.burstCount = uint32_t(count);
+                    if (ImGui::Button("Fire"))
+                        e.burstTrigger++;
+                }
+                else
+                {
+                    ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+                }
+
+                ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
+                ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
+                ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
+                ImGui::DragFloatRange2("Lifetime", &e.minLifetime, &e.maxLifetime, 0.05f, 0.05f, 30.f);
+
+                ImGui::SeparatorText("Forces");
+                ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
+                ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
+                ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
+                ImGui::DragFloat("Sway Amplitude", &e.swayAmplitude, 0.005f, 0.f, 2.f);
+                ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
+
+                ImGui::SeparatorText("Look");
+                const auto hdr = ImGuiColorEditFlags_Float;
+                ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
+                ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
+                ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
+                ImGui::DragFloat("Soft distance", &e.softDistance, 0.005f, 0.f, 2.f);
+                int renderMode = int(e.renderMode);
+                if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
+                    e.renderMode = renderer::ParticleRenderMode(renderMode);
+                if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
+                    ImGui::DragFloat("Stretch factor", &e.stretchFactor, 0.002f, 0.f, 1.f);
+                ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
+                ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
+            }
+            ImGui::End();
+            ImGui::Begin("Camera");
+            if (ImGui::Button("Print camera"))
+            {
+                auto b = m_editorCamera.bookmark();
+                std::printf("{{%.3ff, %.3ff, %.3ff}, %.4ff, %.4ff, %.3ff}\n",
+                            b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+            }
+            if (ImGui::Button("Benchmark camera"))
+                m_editorCamera.apply(kBenchmarkCamera);
+            ImGui::End();
+            ImGui::Begin("Settings");
+
+            static constexpr const char *kModes[] = {
+                "Lit",
+                "Depth",
+                "Albedo",
+                "Normal",
+                "Material",
+                "Emissive",
+                "World Position",
+                "HiZ",
+                "GGX (D)",
+                "Fresnel (F)",
+                "Geometry (G)",
+                "Ambient",
+                "Direct",
+                "DiffuseIBL",
+                "SpeculaIBL",
+                "Shadow Cascade",
+                "SSAO",
+                "Tile Light",
+            };
+            static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::TileLights) + 1);
+
+            int mode = static_cast<int>(m_pipelineSettings.debugMode);
+            if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
+                m_pipelineSettings.debugMode = static_cast<renderer::PipelineSettings::DebugMode>(mode);
+
+            ImGui::DragFloat("Depth Range", &m_pipelineSettings.depthRange, 0.05f, 10.0f, 1000.0f);
+            ImGui::DragInt("Hiz Mip", &m_pipelineSettings.hizMip, 1, 1, 20);
+            ImGui::DragFloat("Emission Scale", &m_pipelineSettings.emissiveScale, 0.05f, 0.04f, 20.0f);
+            ImGui::SeparatorText("Sun");
+            if (ImGui::DragFloat3("Direction", &m_sun.direction.x, 0.01f, -1.0f, 1.0f))
+                if (glm::length(m_sun.direction) > 1e-4f)
+                    m_sun.direction = glm::normalize(m_sun.direction);
+            ImGui::ColorEdit3("Color", &m_sun.color.x);
+            ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
+
+            ImGui::SeparatorText("Tonemap");
+            ImGui::BeginDisabled(m_postSettings.autoExposure.enabled);
+            ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
+            ImGui::EndDisabled();
+
+            static constexpr const char *kTonemapModes[] = {
+                "Linear",
+                "Reinhard",
+                "ACES",
+            };
+
+            int tonemapMode = static_cast<int>(m_postSettings.tonemap.mode);
+            if (ImGui::Combo("Mode", &tonemapMode, kTonemapModes, IM_ARRAYSIZE(kTonemapModes)))
+                m_postSettings.tonemap.mode = static_cast<renderer::PostSettings::ToneMapMode>(tonemapMode);
+            ImGui::PushID("Auto-Exposure");
+            ImGui::SeparatorText("Auto Exposure");
+
+            ImGui::Checkbox("Enabled", &m_postSettings.autoExposure.enabled);
+            if (m_postSettings.autoExposure.enabled)
+            {
+                auto &ae = m_postSettings.autoExposure;
+                ImGui::DragFloat("Compensation (EV)", &ae.compensationEV, 0.05f, -5.0f, 5.0f);
+                ImGui::DragFloat("Min Log", &ae.minLog, 0.1f, -16.0f, ae.maxLog - 0.5f);
+                ImGui::DragFloat("Max Log", &ae.maxLog, 0.1f, ae.minLog + 0.5f, 16.0f);
+                ImGui::DragFloat("Low %", &ae.lowPercent, 0.01f, 0.0f, ae.highPercent - 0.01f);
+                ImGui::DragFloat("High %", &ae.highPercent, 0.01f, ae.lowPercent + 0.01f, 1.0f);
+                ImGui::DragFloat("Min Exposure", &ae.minExposure, 0.001f, 0.001f, ae.maxExposure - 1.0f, "%.3f",
+                                 ImGuiSliderFlags_Logarithmic);
+                ImGui::DragFloat("Max Exposure", &ae.maxExposure, 1.0f, ae.minExposure + 1.0f, 1000.0f, "%.3f",
+                                 ImGuiSliderFlags_Logarithmic);
+                ImGui::DragFloat("Adapt to bright", &ae.adaptToBright, 0.05f, 0.1f, 10.0f);
+                ImGui::DragFloat("Adapt to dark", &ae.adaptToDark, 0.05f, 0.1f, 10.0f);
+            }
+            ImGui::PopID();
+            ImGui::Separator();
+            if (ImGui::BeginCombo("HDR", m_hdrFiles[m_selectedHdr].stem().string().c_str()))
+            {
+                for (int i = 0; i < m_hdrFiles.size(); ++i)
+                    if (ImGui::Selectable(m_hdrFiles[i].stem().string().c_str(), i == m_selectedHdr))
+                    {
+                        m_selectedHdr = i;
+                        m_pendingEnvironment = true;
+                    }
+                ImGui::EndCombo();
+            }
+
+            ImGui::DragFloat("Shadow Normal Bias", &m_pipelineSettings.shadow.normalOffset, 0.05f, 0.0f, 20.0f);
+            ImGui::DragFloat("Shadow Lambda", &m_pipelineSettings.shadow.lambda, 0.05f, 0.0f, 1.0f);
+            ImGui::DragFloat("Shadow Distance", &m_pipelineSettings.shadow.distance, 10.5f, 0.0f, 500.0f);
+            ImGui::DragFloat("Shadow Cater Margin", &m_pipelineSettings.shadow.casterMargin, 0.5f, 0.0f, 200.0f);
+            ImGui::DragFloat("Shadow Bias Slope", &m_pipelineSettings.shadow.biasSlope, 0.5f, 0.0f, 200.0f);
+
+            ImGui::Separator();
+            ImGui::DragFloat("Ambient Occlusion Radius", &m_pipelineSettings.ssao.radius, 0.005f, 0.0f, 20.0f);
+            ImGui::DragFloat("Ambient Occlusion Depth Bias", &m_pipelineSettings.ssao.depthBias, 0.005f, 0.0f, 2.0f);
+            ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
+            ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
+
+            ImGui::PushID("Bloom");
+            ImGui::SeparatorText("Bloom");
+
+            ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
+            ImGui::DragFloat("Radius", &m_postSettings.bloom.radius, 0.005f, 0.0f, 20.0f);
+            ImGui::DragFloat("Strength", &m_postSettings.bloom.strength, 0.005f, 0.0f, 20.0f);
+            static constexpr uint32_t kMinLevels = 1, kMaxLevels = 10;
+            ImGui::SliderScalar("Levels", ImGuiDataType_U32, &m_postSettings.bloom.levels,
+                                &kMinLevels, &kMaxLevels);
+            ImGui::PopID();
+
+            ImGui::PushID("Color Grading");
+            ImGui::SeparatorText("Color Grading");
+            auto &colorGrading = m_postSettings.colorGrading;
+            ImGui::Checkbox("Enabled", &colorGrading.enabled);
+
+            ImGui::BeginDisabled(!colorGrading.enabled);
+            const auto flags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
+            ImGui::ColorEdit3("Lift", &colorGrading.lift.r, flags);
+            ImGui::ColorEdit3("Gain", &colorGrading.gain.r, flags);
+            if (ImGui::ColorEdit3("Gamma", &colorGrading.gamma.r, flags))
+                colorGrading.gamma = glm::max(colorGrading.gamma, glm::vec3(0.1f));
+            ImGui::DragFloat("Temperature", &colorGrading.temperature, 0.05f, -1.0f, 1.0f);
+            ImGui::DragFloat("Tint", &colorGrading.tint, 0.05f, -1.0f, 1.0f);
+            ImGui::DragFloat("Saturation", &colorGrading.saturation, 0.05f, 0.0f, 2.0f);
+            ImGui::DragFloat("Contrast", &colorGrading.contrast, 0.05f, 0.5f, 2.0f);
+
+            static const renderer::PostSettings::ColorGrading kPresets[] = {m_neutral, m_warm, m_cold};
+            static const char *kPresetNames[] = {"Neutral", "Warm", "Cold"};
+            for (int i = 0; i < 3; i++)
+            {
+                if (i)
+                    ImGui::SameLine();
+                if (ImGui::Button(kPresetNames[i]))
+                    m_postSettings.colorGrading = kPresets[i];
+            }
+            ImGui::EndDisabled();
+            ImGui::PopID();
+
+            ImGui::PushID("FXAA");
+            ImGui::SeparatorText("FXAA");
+            auto &fxaa = m_postSettings.fxaa;
+            ImGui::Checkbox("Enabled", &fxaa.enabled);
+            ImGui::BeginDisabled(!fxaa.enabled);
+            ImGui::DragFloat("Edge Threshold", &fxaa.edgeThreshold, 0.001f, 0.063f, 0.333f, "%.3f");
+            ImGui::DragFloat("Edge Threshold Min", &fxaa.edgeThresholdMin, 0.001f, 0.0f, 0.0833f, "%.4f");
+            ImGui::SliderFloat("Subpixel Quality", &fxaa.subpixelQuality, 0.0f, 1.0f, "%.2f"); // once step 7 exists
+            ImGui::EndDisabled();
+            ImGui::PopID();
+            ImGui::Separator();
+
+            ImGui::Text("Frame Timers");
+
+            auto renderPassesTimes = m_rendererTimer->getAllResults();
+
+            float cpuMs = m_cpuFrameStats.median();
+            float gpuMs = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
+
+            ImGui::Text("FPS: %.1f", cpuMs > 0.0f ? 1000.0f / cpuMs : 0.0f);
+            ImGui::Text("Frame: %.2f ms (CPU)  |  GPU: %.2f ms", cpuMs, gpuMs);
+
+            ImGui::Text("Render Passes");
+
+            for (auto &entry : renderPassesTimes)
+            {
+                if (entry.name == "frame-time")
+                    continue;
+
+                ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
+            }
+
+            ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
+            ImGui::Checkbox("Occlusion Culling", &m_pipelineSettings.occlusionCullEnabled);
+
+            ImGui::SeparatorText("Culling Stats");
+            if (renderResult.stats.cull)
+            {
+                const auto &s = *renderResult.stats.cull;
+                ImGui::Text("Total Objects: %u", s.totalObjects);
+                ImGui::Text("Frustum Culled: %u", s.frustumCulled);
+                ImGui::Text("Occlusion Tested: %u", s.occlusionTested);
+                ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
+                ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
+            }
+
+            auto frameStats = cmd->getFrameStats();
+
+            ImGui::Text("Barriers Calls: %u", frameStats.barrierCalls);
+            ImGui::Text("Image Barriers: %u", frameStats.imageBarriers);
+            ImGui::Text("Buffer Barriers: %u", frameStats.bufferBarriers);
+
+            ImGui::SeparatorText("Point Lights");
+            ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);
+            ImGui::DragFloat("Light Radius", &m_lightSpawnSettings.radius, 0.05f, 0.5f, 15.0f);
+            ImGui::DragInt("Light Count", &m_lightSpawnSettings.count, 1, 1, 4096);
+
+            if (ImGui::Button("Spawn Light"))
+            {
+                spawnLight();
+            }
+
+            if (ImGui::Button("Clear Light"))
+            {
+                m_scene.clearPointLights();
+            }
+
+            static float lanternHeight = 0.45f;
+            ImGui::DragFloat("Lantern height", &lanternHeight, 0.05f, 0.0f, 10.0f);
+            if (ImGui::Button("Place lantern at target"))
+            {
+                glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
+                std::printf("{%.2ff, %.2ff, %.2ff}\n", p.x, p.y, p.z);
+                addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
+            }
+
+            ImGui::End();
+
+            m_device->endImGuiFrame();
         }
-        ImGui::EndDisabled();
-        ImGui::PopID();
-
-        ImGui::PushID("FXAA");
-        ImGui::SeparatorText("FXAA");
-        auto &fxaa = m_postSettings.fxaa;
-        ImGui::Checkbox("Enabled", &fxaa.enabled);
-        ImGui::BeginDisabled(!fxaa.enabled);
-        ImGui::DragFloat("Edge Threshold", &fxaa.edgeThreshold, 0.001f, 0.063f, 0.333f, "%.3f");
-        ImGui::DragFloat("Edge Threshold Min", &fxaa.edgeThresholdMin, 0.001f, 0.0f, 0.0833f, "%.4f");
-        ImGui::SliderFloat("Subpixel Quality", &fxaa.subpixelQuality, 0.0f, 1.0f, "%.2f"); // once step 7 exists
-        ImGui::EndDisabled();
-        ImGui::PopID();
-        ImGui::Separator();
-
-        ImGui::Text("Frame Timers");
-
-        auto renderPassesTimes = m_rendererTimer->getAllResults();
-
-        float cpuMs = m_cpuFrameStats.median();
-        float gpuMs = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
-
-        ImGui::Text("FPS: %.1f", cpuMs > 0.0f ? 1000.0f / cpuMs : 0.0f);
-        ImGui::Text("Frame: %.2f ms (CPU)  |  GPU: %.2f ms", cpuMs, gpuMs);
-
-        ImGui::Text("Render Passes");
-
-        for (auto &entry : renderPassesTimes)
         {
-            if (entry.name == "frame-time")
-                continue;
-
-            ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
+            NITRO_SCOPED_TIMER("Imgui Draw");
+            m_device->drawImGui(cmd);
         }
-
-        ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
-        ImGui::Checkbox("Occlusion Culling", &m_pipelineSettings.occlusionCullEnabled);
-
-        ImGui::SeparatorText("Culling Stats");
-        if (renderResult.stats.cull)
-        {
-            const auto &s = *renderResult.stats.cull;
-            ImGui::Text("Total Objects: %u", s.totalObjects);
-            ImGui::Text("Frustum Culled: %u", s.frustumCulled);
-            ImGui::Text("Occlusion Tested: %u", s.occlusionTested);
-            ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
-            ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
-        }
-
-        auto frameStats = cmd->getFrameStats();
-
-        ImGui::Text("Barriers Calls: %u", frameStats.barrierCalls);
-        ImGui::Text("Image Barriers: %u", frameStats.imageBarriers);
-        ImGui::Text("Buffer Barriers: %u", frameStats.bufferBarriers);
-
-        ImGui::SeparatorText("Point Lights");
-        ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);
-        ImGui::DragFloat("Light Radius", &m_lightSpawnSettings.radius, 0.05f, 0.5f, 15.0f);
-        ImGui::DragInt("Light Count", &m_lightSpawnSettings.count, 1, 1, 4096);
-
-        if (ImGui::Button("Spawn Light"))
-        {
-            spawnLight();
-        }
-
-        if (ImGui::Button("Clear Light"))
-        {
-            m_scene.clearPointLights();
-        }
-
-        static float lanternHeight = 0.45f;
-        ImGui::DragFloat("Lantern height", &lanternHeight, 0.05f, 0.0f, 10.0f);
-        if (ImGui::Button("Place lantern at target"))
-        {
-            glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
-            std::printf("{%.2ff, %.2ff, %.2ff}\n", p.x, p.y, p.z);
-            addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
-        }
-
-        ImGui::End();
-
-        m_device->endImGuiFrame();
-        m_device->drawImGui(cmd);
         cmd->endRenderPass();
 
         m_rendererTimer->end(cmd, "frame-time");
         m_rendererTimer->endFrame();
+        {
+            NITRO_SCOPED_TIMER("Present");
+            cmd->present();
+        }
 
-        cmd->present();
-
-        m_device->endFrame(cmd);
+        {
+            NITRO_SCOPED_TIMER("End Frame");
+            m_device->endFrame(cmd);
+        }
     }
 } // namespace nitro::studio

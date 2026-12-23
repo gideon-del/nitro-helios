@@ -112,9 +112,11 @@ namespace nitro::renderer
         bool success = loader.LoadASCIIFromFile(&model, &err, &warn, filePath);
 
         if (!err.empty())
-            std::cout << "Error From Tiny GLTF: " << err << std::endl;
+            log::error("renderer", "Error From Tiny GLTF: {}", err);
+
         if (!warn.empty())
-            std::cout << "Warning From Tiny GLTF: " << warn << std::endl;
+            log::warn("renderer", "Warning From Tiny GLTF: {}", warn);
+
         if (!success)
             throw std::runtime_error("Failed to load tiny gltf file at " + filePath);
 
@@ -124,7 +126,7 @@ namespace nitro::renderer
         geometry::AABB bounds;
         auto t0 = std::chrono::high_resolution_clock::now();
 
-        std::cout << "Material Started Parsing" << std::endl;
+        log::info("renderer", "Material Started Parsing");
         for (auto &gltfMaterial : model.materials)
         {
             assets::Material material;
@@ -163,7 +165,7 @@ namespace nitro::renderer
                 int specIdx = specularTextureIndex(gltfMaterial);
                 if (specIdx >= 0)
                 {
-                    std::cout << "Loaded Specular" << std::endl;
+                    log::info("renderer", "Loaded Specular");
                     material.textures.metallicRoughness = loadGltfTexture(device, model, model.textures[specIdx],
                                                                           rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
                     material.parameters.metallic = 1.0f;

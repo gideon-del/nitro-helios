@@ -1,6 +1,7 @@
 #pragma once
 #include "nitro-core/timers/stop-watch.h"
 #include "nitro-core/macros.h"
+#include "nitro-core/logs/logs.h"
 #include <print>
 namespace nitro
 {
@@ -16,7 +17,7 @@ namespace nitro
 
             double ms = m_stopwatch.elapsedMs();
 
-            std::println("{} - {:.3f} ms", m_name, ms);
+            log::debug("timer", "{} - {:.3f} ms", m_name, m_stopwatch.elapsedMs());
         }
 
     private:

@@ -10,6 +10,7 @@
 #include <nitro-rhi-backends/vulkan/vulkan-compute-pipeline.h>
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
+#include "nitro-core/logs/logs.h"
 namespace nitro::rhi::vulkan
 {
 
@@ -456,7 +457,6 @@ namespace nitro::rhi::vulkan
         barrier({{textureBarrier}});
 
         checkVkResult(vkEndCommandBuffer(cmd), "Command Buffer not ended");
-        ;
 
         VkSubmitInfo submitInfo{};
         submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -482,22 +482,6 @@ namespace nitro::rhi::vulkan
         presentInfo.pImageIndices = &m_imageIdx;
         VkResult presentResult = vkQueuePresentKHR(m_device->presentQueue, &presentInfo);
 
-        // uint64_t timestamps[2];
-
-        // vkGetQueryPoolResults(
-        //     m_device->device,
-        //     m_device->queryPool,
-        //     0,
-        //     2,
-        //     sizeof(timestamps),
-        //     timestamps,
-        //     sizeof(uint64_t),
-        //     VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT
-
-        // );
-
-        // float gpuMs = (timestamps[1] - timestamps[0]) * m_device->timestampPeriod / 1e6f;
-        // std::cout << "Main Pass: " << gpuMs << " ms" << std::endl;
         if (presentResult == VK_ERROR_OUT_OF_DATE_KHR ||
             presentResult == VK_SUBOPTIMAL_KHR)
         {

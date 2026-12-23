@@ -10,6 +10,8 @@ int main()
 
         nitro::logger().addSink(std::make_unique<nitro::ConsoleSink>());
         nitro::logger().setLevel(nitro::LogLevel::Trace);
+        nitro::logger().setLevel("vulkan", nitro::LogLevel::Warn);
+        nitro::logger().setLevel("timer", nitro::LogLevel::Info);
         nitro::studio::Application app;
         app.run();
     }
