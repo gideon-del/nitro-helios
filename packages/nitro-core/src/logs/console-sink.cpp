@@ -1,8 +1,19 @@
 #include "nitro-core/logs/console-sink.h"
 #include "nitro-core/timers/utils.h"
 #include <iostream>
+
+#include <cstdlib>
+#include <string_view>
+#include <unistd.h>
+
 namespace nitro
 {
+
+    static bool supportsColor()
+    {
+        const char *term = std::getenv("TERM");
+        return isatty(STDOUT_FILENO) && term && std::string_view(term) != "dumb";
+    }
     constexpr std::string_view colorFor(LogLevel level)
     {
         switch (level)
@@ -21,10 +32,15 @@ namespace nitro
         return "";
     }
 
+    ConsoleSink::ConsoleSink() : m_useColor(supportsColor()) {}
+
     void ConsoleSink::onWrite(const LogRecord &record)
     {
 
-        std::cout << colorFor(record.level) << formatTime(record.time) << " [" << logLevelName(record.level) << "] " << record.category << ": " << record.message << "\x1b[0m" << "\n";
+        const std::string_view color = m_useColor ? colorFor(record.level) : "";
+        const std::string_view reset = m_useColor ? "\x1b[0m" : "";
+
+        std::cout << color << formatTime(record.time) << " [" << logLevelName(record.level) << "] " << record.category << ": " << record.message << reset << "\n";
 
         if (record.level >= LogLevel::Warn)
             std::cout.flush();

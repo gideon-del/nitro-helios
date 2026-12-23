@@ -17,6 +17,7 @@
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
+#include <array>
 
 namespace nitro::studio
 {
@@ -155,5 +156,9 @@ namespace nitro::studio
         int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
         rhi::TimerStats m_cpuFrameStats;
+
+        std::array<char, 256> m_scenePath{"a.json"};
+        bool m_pendingSave = false;
+        bool m_pendingLoad = false;
     };
 } // namespace nitro::studio

@@ -727,7 +727,7 @@ namespace nitro::renderer
                 settings.currentScenePath = path;
             }
             else if (result == NFD_ERROR)
-                std::cerr << "NFD SaveDialog error: " << NFD::GetError() << std::endl;
+                log::error("renderer", "NFD SaveDialog error: {}", NFD::GetError());
         }
 
         if (ImGui::Button("Load"))
@@ -740,7 +740,7 @@ namespace nitro::renderer
             if (result == NFD_OKAY)
                 settings.pendingLoad = std::filesystem::path(outPath.get());
             else if (result == NFD_ERROR)
-                std::cerr << "NFD OpenDialog error: " << NFD::GetError() << std::endl;
+                log::error("renderer", "NFD OpenDialog error: {}", NFD::GetError());
         }
         // ImGui::Text("%zu instances", ids.size());
         // ImGui::Separator();

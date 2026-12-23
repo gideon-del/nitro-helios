@@ -6,6 +6,7 @@
 #include "nitro-geometry/utils.h"
 #include "json.hpp"
 #include "nitro-core/logs/logs.h"
+#include "nitro-core/timers/stop-watch.h"
 namespace nitro::renderer
 {
 
@@ -127,6 +128,7 @@ namespace nitro::renderer
         auto t0 = std::chrono::high_resolution_clock::now();
 
         log::info("renderer", "Material Started Parsing");
+        StopWatch stopwatch;
         for (auto &gltfMaterial : model.materials)
         {
             assets::Material material;
@@ -165,9 +167,10 @@ namespace nitro::renderer
                 int specIdx = specularTextureIndex(gltfMaterial);
                 if (specIdx >= 0)
                 {
-                    log::info("renderer", "Loaded Specular");
+
                     material.textures.metallicRoughness = loadGltfTexture(device, model, model.textures[specIdx],
                                                                           rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+
                     material.parameters.metallic = 1.0f;
                     material.parameters.roughness = 1.0f;
                 }
@@ -180,7 +183,7 @@ namespace nitro::renderer
             materialIndices.push_back(materialManager->addMaterial(materialHandle));
         }
 
-        std::cout << "Material Done Parsing" << std::endl;
+        log::info("renderer", "Loaded {} materials in {:.1f}s", model.materials.size(), stopwatch.elapsedMs() / 1000.0);
         auto t1 = std::chrono::high_resolution_clock::now();
         auto ms = [](auto a, auto b)
         {
@@ -576,6 +579,16 @@ namespace nitro::renderer
                             }
                         }
                     }
+
+                    if (entity.pointLight)
+                    {
+                        if (auto *light = m_lightManager->getPointLight(*entity.pointLight))
+                            entityJSON["pointLight"] = {
+                                {"color", {light->color.r, light->color.g, light->color.b}},
+                                {"radius", light->radius},
+                                {"intensity", light->intensity},
+                            };
+                    }
                 });
 
             m_assetManager->serialize(serializer, filepath);
@@ -590,7 +603,7 @@ namespace nitro::renderer
         }
         catch (const std::exception &e)
         {
-            std::cerr << e.what() << '\n';
+            log::error("renderer", "{}", e.what());
         }
     };
 
@@ -655,10 +668,10 @@ namespace nitro::renderer
                 auto s = t.at("scale");
                 xf.setScale({s[0], s[1], s[2]});
 
-                const auto &instance = entityJSON["meshInstance"];
-
-                if (!instance.is_null())
+                if (entityJSON.contains("meshInstance"))
                 {
+                    const auto &instance = entityJSON.at("meshInstance");
+
                     auto meshId = AssetId::parse(instance.at("mesh").get<std::string>());
                     if (!meshId)
                         continue;
@@ -683,7 +696,26 @@ namespace nitro::renderer
                     }
 
                     addMeshEntity(*entityId, gpuMesh, gpuMat, xf, name);
-                };
+                }
+
+                if (entityJSON.contains("pointLight"))
+                {
+                    const auto &pointLightJSON = entityJSON.at("pointLight");
+                    float radius = pointLightJSON.at("radius").get<float>();
+                    float intensity = pointLightJSON.at("intensity").get<float>();
+                    auto colorJSON = pointLightJSON.at("color").get<std::vector<float>>();
+
+                    addPointLightEntity(*entityId, radius, intensity, {colorJSON[0], colorJSON[1], colorJSON[2]});
+
+                    auto entityHandle = m_entityStore->find(*entityId);
+
+                    if (auto *entity = m_entityStore->get(*entityHandle))
+                    {
+                        entity->transformation = xf;
+                        entity->name = name;
+                        updateEntity(*entityHandle);
+                    }
+                }
             }
 
             meshManager->buildMegaBuffers();
@@ -692,7 +724,7 @@ namespace nitro::renderer
         }
         catch (const std::exception &e)
         {
-            std::cerr << e.what() << '\n';
+            log::error("renderer", "{}", e.what());
 
             return false;
         }
@@ -707,7 +739,7 @@ namespace nitro::renderer
     EntityHandle Scene::addMeshEntity(EntityID &id, GPUMeshHandle mesh, GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name)
     {
 
-        auto entityHandle = m_entityStore->create(name);
+        auto entityHandle = m_entityStore->createWithId(id, name);
 
         auto entity = m_entityStore->get(entityHandle);
         entity->transformation = xf;

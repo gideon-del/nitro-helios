@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iostream>
 #include <unordered_set>
+#include "nitro-core/logs/logs.h"
 
 namespace nitro::renderer
 {
@@ -99,10 +100,8 @@ namespace nitro::renderer
     {
         for (const auto &[coord, cell] : m_cells)
         {
-            std::cout
-                << "Cell (" << coord.x << ", " << coord.z << ")"
-                << " -> " << cell.entities.size()
-                << " instances\n";
+
+            log::debug("renderer", "Cell ({}, {}) -> {} instances", coord.x, coord.z, cell.entities.size());
         }
     }
 

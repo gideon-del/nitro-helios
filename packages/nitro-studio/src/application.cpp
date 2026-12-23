@@ -8,6 +8,8 @@
 #include "nitro-renderer/scene-request.h"
 #include "nitro-studio/particle-presets.h"
 #include "nitro-core/timers/scoped-timer.h"
+#include "nitro-studio/constants.h"
+#include <utility>
 namespace nitro::studio
 {
 
@@ -160,8 +162,8 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();
@@ -323,6 +325,17 @@ namespace nitro::studio
 
     void Application::flush()
     {
+
+        if (std::exchange(m_pendingLoad, false))
+        {
+            m_scene.load(std::filesystem::absolute(m_scenePath.data()));
+        }
+        if (std::exchange(m_pendingSave, false))
+        {
+            m_scene.serialize(std::filesystem::absolute(m_scenePath.data()));
+            nitro::log::info(kLogCategory, "Saved scene to {}", std::filesystem::absolute(m_scenePath.data()).string());
+        }
+
         m_meshManager->flusDirtyMeshInstances();
         m_materialManager->flush();
         m_lightManager->flush();
@@ -675,14 +688,25 @@ namespace nitro::studio
             }
             ImGui::End();
             ImGui::Begin("Camera");
-            if (ImGui::Button("Print camera"))
+            if (ImGui::Button("Copy camera"))
             {
                 auto b = m_editorCamera.bookmark();
-                std::printf("{{%.3ff, %.3ff, %.3ff}, %.4ff, %.4ff, %.3ff}\n",
-                            b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+                const auto text = std::format("{{{{{:.3f}f, {:.3f}f, {:.3f}f}}, {:.4f}f, {:.4f}f, {:.3f}f}}",
+                                              b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+                ImGui::SetClipboardText(text.c_str());
+                log::info(kLogCategory, "Camera copied to clipboard");
             }
             if (ImGui::Button("Benchmark camera"))
                 m_editorCamera.apply(kBenchmarkCamera);
+            ImGui::End();
+
+            ImGui::Begin("Toolbar");
+
+            ImGui::InputText("Scene file", m_scenePath.data(), m_scenePath.size());
+            if (ImGui::Button("Save"))
+                m_pendingSave = true;
+            if (ImGui::Button("Load"))
+                m_pendingLoad = true;
             ImGui::End();
             ImGui::Begin("Settings");
 
@@ -891,7 +915,7 @@ namespace nitro::studio
             if (ImGui::Button("Place lantern at target"))
             {
                 glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
-                std::printf("{%.2ff, %.2ff, %.2ff}\n", p.x, p.y, p.z);
+                log::info(kLogCategory, "{{{:.2f}f, {:.2f}f, {:.2f}f}}", p.x, p.y, p.z);
                 addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
             }
 

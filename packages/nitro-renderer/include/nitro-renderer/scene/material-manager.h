@@ -77,10 +77,6 @@ namespace nitro::renderer
             auto bit = 1 << frameIdx;
             bool isStale = (m_dirtMaterialTextures & bit) != 0;
 
-            if (isStale)
-            {
-                std::cout << "Frame Idx " << frameIdx << " is stale " << isStale << std::endl;
-            }
             return isStale;
         }
         void markAsNotStale()

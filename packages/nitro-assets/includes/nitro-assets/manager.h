@@ -401,7 +401,6 @@ json assetIdToJSON(const TextureHandle &handle)
 json assetIdToJSON(const MaterialAssetHandle &handle)
 {
     auto id = m_materialRegistry.idOf(handle);
-    std::cout << "Asset Material Id " << id.has_value() << std::endl;
     if (!id)
         return json(nullptr);
 

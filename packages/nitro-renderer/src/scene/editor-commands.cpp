@@ -110,7 +110,10 @@ namespace nitro::renderer
 
     void DeleteEntityCommand::OnDiscard(Scene &s)
     {
-
+        if (m_entity.meshInstance)
+            s.meshManager->reclaimInstance(*m_entity.meshInstance);
+        if (m_entity.pointLight)
+            s.lightManager()->reclaimSlot(*m_entity.pointLight);
         s.reclaimEntitySlot(m_handle);
     };
 
@@ -137,6 +140,11 @@ namespace nitro::renderer
 
     void CreateMeshInstanceCommand::OnDiscard(Scene &s)
     {
+
+        if (m_entity && (*m_entity).meshInstance)
+        {
+            s.meshManager->reclaimInstance(*m_entity->meshInstance);
+        }
         s.reclaimEntitySlot(m_handle);
     };
 
@@ -163,6 +171,11 @@ namespace nitro::renderer
 
     void CreatePointLightCommand::OnDiscard(Scene &s)
     {
+
+        if (m_entity && (*m_entity).pointLight)
+        {
+            s.lightManager()->reclaimSlot(*m_entity->pointLight);
+        }
         s.reclaimEntitySlot(m_handle);
     };
 

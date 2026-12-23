@@ -59,7 +59,7 @@ namespace nitro::renderer
 
         auto group = (capacity + 63) / 64;
 
-        std::printf("[particles] reset: %u groups (capacity %u)\n", group, capacity);
+        
     
      p.cmd.dispatch(group,1,1); })
             .write(res.deadList, rhi::ResourceState::ShaderWrite)
