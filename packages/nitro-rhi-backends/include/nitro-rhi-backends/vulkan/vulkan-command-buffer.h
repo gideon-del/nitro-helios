@@ -10,6 +10,12 @@ namespace nitro::rhi::vulkan
     class VulkanPipeline;
     class VulkanRenderPass;
     class VulkanComputePipeline;
+
+    struct PresentSync
+    {
+        VkSemaphore wait;
+        VkSemaphore signal;
+    };
     class VulkanCommandBuffer : public RHICommandBuffer
     {
     public:
@@ -63,6 +69,12 @@ namespace nitro::rhi::vulkan
         VkFence inFlight = VK_NULL_HANDLE;
         VkSemaphore imageAvailable = VK_NULL_HANDLE;
         VulkanSwapchain *swapchain;
+        bool submitted() const { return m_submitted; }
+        void submitFrame(const PresentSync *sync);
+        void reset()
+        {
+            m_submitted = false;
+        }
 
     protected:
         void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) override;
@@ -79,5 +91,6 @@ namespace nitro::rhi::vulkan
 
         bool m_renderingActive = false;
         bool m_isOneTime = false;
+        bool m_submitted = false;
     };
 } // namespace nitro::rhi::vulkan

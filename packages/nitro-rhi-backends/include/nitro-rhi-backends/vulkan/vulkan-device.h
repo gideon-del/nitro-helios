@@ -134,7 +134,7 @@ namespace nitro::rhi::vulkan
         std::vector<std::unique_ptr<VulkanCommandBuffer>> m_frames;
         uint32_t m_currentFrame = 0;
         uint64_t m_frameNumber = 0;
-        VulkanSwapchain *m_swapchain;
+        VulkanSwapchain *m_swapchain = nullptr;
         RHIPool<VulkanSampler> m_samplers;
         VulkanSamplerCache m_samplerCache;
         DefaultSamplers m_defaultSamplers;
@@ -157,5 +157,7 @@ namespace nitro::rhi::vulkan
 
     private:
         void collectGarbage();
+        bool acquireImage(VulkanCommandBuffer &cmd);
+        void createFrames();
     };
 }

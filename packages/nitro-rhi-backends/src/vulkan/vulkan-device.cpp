@@ -451,6 +451,7 @@ namespace nitro::rhi::vulkan
 
         m_frameDescriptors = std::make_unique<VulkanFrameDescriptorAllocator>(*this);
 
+        createFrames();
         // ImGUI
         float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
         IMGUI_CHECKVERSION();
@@ -497,6 +498,25 @@ namespace nitro::rhi::vulkan
         ImGui_ImplVulkan_Init(&init_info);
 
         ImNodes::CreateContext();
+    }
+
+    void VulkanDevice::createFrames()
+    {
+
+        VkCommandBufferAllocateInfo allocateInfo{};
+
+        allocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        allocateInfo.commandPool = commandPool;
+        allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        allocateInfo.commandBufferCount = kMaxFramesInFlight;
+
+        std::vector<VkCommandBuffer> cmdBuffers(kMaxFramesInFlight);
+
+        checkVkResult(vkAllocateCommandBuffers(device, &allocateInfo, cmdBuffers.data()), "Frame Command buffer not created");
+        for (int i = 0; i < kMaxFramesInFlight; i++)
+        {
+            m_frames.push_back(std::make_unique<VulkanCommandBuffer>(this, nullptr, cmdBuffers[i], i));
+        }
     }
 
     VulkanDevice::~VulkanDevice()
@@ -785,24 +805,12 @@ namespace nitro::rhi::vulkan
 
     RHISwapchain *VulkanDevice::createSwapchain(RHISurface *surface)
     {
-        VulkanSwapchain *swapchain = new VulkanSwapchain(this);
-        VkCommandBufferAllocateInfo allocateInfo{};
+        m_swapchain = new VulkanSwapchain(this);
 
-        allocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        allocateInfo.commandPool = commandPool;
-        allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        allocateInfo.commandBufferCount = kMaxFramesInFlight;
+        for (auto &frame : m_frames)
+            frame->swapchain = m_swapchain;
 
-        std::vector<VkCommandBuffer> cmdBuffers(kMaxFramesInFlight);
-
-        checkVkResult(vkAllocateCommandBuffers(device, &allocateInfo, cmdBuffers.data()), "Frame Command buffer not created");
-
-        for (int i = 0; i < kMaxFramesInFlight; i++)
-        {
-            m_frames.push_back(std::make_unique<VulkanCommandBuffer>(this, swapchain, cmdBuffers[i], i));
-        }
-        m_swapchain = swapchain;
-        return swapchain;
+        return m_swapchain;
     }
 
     RHIRenderPass *VulkanDevice::createRenderPass(const RenderPassDesc &desc)
@@ -860,6 +868,7 @@ namespace nitro::rhi::vulkan
 
         VulkanCommandBuffer *vulkanCommandBuffer = m_frames[m_currentFrame].get();
 
+        vulkanCommandBuffer->reset();
         vkWaitForFences(device, 1, &vulkanCommandBuffer->inFlight, VK_TRUE, UINT64_MAX);
 
         collectGarbage();
@@ -867,34 +876,11 @@ namespace nitro::rhi::vulkan
         m_frameDescriptors.get()->reset(m_currentFrame);
 
         m_uploadAllocator->reset(m_currentFrame);
-        uint32_t imageIdx;
-        while (true)
-        {
-            VkResult r = vkAcquireNextImageKHR(device, vulkanCommandBuffer->swapchain->swapchain, UINT64_MAX,
-                                               vulkanCommandBuffer->imageAvailable, VK_NULL_HANDLE, &imageIdx);
-            if (r == VK_ERROR_OUT_OF_DATE_KHR)
-            {
-                vulkanCommandBuffer->swapchain->resize(surface->getWidth(), surface->getHeight());
-                continue;
-            }
-            if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
-                checkVkResult(r, "Can't acquire next image");
-            break;
-        }
+
+        if (m_swapchain && !acquireImage(*vulkanCommandBuffer))
+            return nullptr;
 
         checkVkResult(vkResetFences(device, 1, &vulkanCommandBuffer->inFlight), "Unable to reset fence");
-
-        vulkanCommandBuffer->setImageIndex(imageIdx);
-        auto last = m_swapchain->imageLastFrame[imageIdx];
-        if (last != UINT64_MAX && last + kMaxFramesInFlight > m_frameNumber)
-        {
-            VkFence f = m_frames[last % kMaxFramesInFlight]->inFlight;
-            checkVkResult(vkWaitForFences(device, 1, &f, VK_TRUE, UINT64_MAX), "Can't wait for image in flight fence");
-        }
-
-        m_swapchain->imageLastFrame[imageIdx] = m_frameNumber;
-
-        vulkanCommandBuffer->swapchain->imagesInFlight[imageIdx] = vulkanCommandBuffer->inFlight;
 
         vkResetCommandBuffer(vulkanCommandBuffer->cmd, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
         VkCommandBufferBeginInfo beginInfo{};
@@ -904,8 +890,47 @@ namespace nitro::rhi::vulkan
         return vulkanCommandBuffer;
     }
 
+    bool VulkanDevice::acquireImage(VulkanCommandBuffer &cmd)
+    {
+        uint32_t imageIdx;
+        while (true)
+        {
+            VkResult r = vkAcquireNextImageKHR(device, cmd.swapchain->swapchain, UINT64_MAX,
+                                               cmd.imageAvailable, VK_NULL_HANDLE, &imageIdx);
+            if (r == VK_ERROR_OUT_OF_DATE_KHR)
+            {
+
+                if (surface->getWidth() == 0 || surface->getHeight() == 0)
+                    return false;
+                m_swapchain->resize(surface->getWidth(), surface->getHeight());
+                continue;
+            }
+            if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
+                checkVkResult(r, "Can't acquire next image");
+            break;
+        }
+
+        cmd.setImageIndex(imageIdx);
+        auto last = m_swapchain->imageLastFrame[imageIdx];
+        if (last != UINT64_MAX && last + kMaxFramesInFlight > m_frameNumber)
+        {
+            VkFence f = m_frames[last % kMaxFramesInFlight]->inFlight;
+            checkVkResult(vkWaitForFences(device, 1, &f, VK_TRUE, UINT64_MAX), "Can't wait for image in flight fence");
+        }
+
+        m_swapchain->imageLastFrame[imageIdx] = m_frameNumber;
+        m_swapchain->currentImageIdx = imageIdx;
+
+        return true;
+    }
     void VulkanDevice::endFrame(RHICommandBuffer *cmd)
     {
+        VulkanCommandBuffer *vulkanCmd = static_cast<VulkanCommandBuffer *>(cmd);
+        if (!vulkanCmd->submitted())
+        {
+            assert(!m_swapchain && "windowed frames must call present()");
+            vulkanCmd->submitFrame(nullptr);
+        }
         m_currentFrame = (m_currentFrame + 1) % kMaxFramesInFlight;
         m_frameNumber++;
     }

@@ -113,7 +113,6 @@ namespace nitro::rhi::vulkan
             imageCount = capabilities.maxImageCount;
         }
 
-        imageLastFrame.resize(imageCount, UINT64_MAX);
         swapchainInfo.minImageCount = imageCount;
 
         checkVkResult(vkCreateSwapchainKHR(m_device->device, &swapchainInfo, nullptr, &swapchain), "Swapchain not created");
@@ -128,6 +127,8 @@ namespace nitro::rhi::vulkan
         {
             backBuffers.push_back(new VulkanTexture(m_device, image, extent.width, extent.height, imageFormat));
         }
+
+        imageLastFrame.resize(images.size(), UINT64_MAX);
 
         TextureDesc depthDesc;
         depthDesc.format = TextureDesc::ImageFormat::Depth32Float;
@@ -152,7 +153,6 @@ namespace nitro::rhi::vulkan
             checkVkResult(vkCreateFramebuffer(m_device->device, &framebufferInfo, nullptr, &framebuffers[i]), "Framebuffer not created");
         }
 
-        imagesInFlight.resize(images.size(), VK_NULL_HANDLE);
         renderFinished.resize(images.size());
 
         for (int i = 0; i < images.size(); i++)
@@ -193,7 +193,6 @@ namespace nitro::rhi::vulkan
         renderFinished.clear();
         framebuffers.clear();
         backBuffers.clear();
-        imagesInFlight.clear();
 
         if (depthTexture)
         {
@@ -224,7 +223,7 @@ namespace nitro::rhi::vulkan
         swapchain = newSwapchain->swapchain;
         backBuffers = newSwapchain->backBuffers;
         framebuffers = newSwapchain->framebuffers;
-        imagesInFlight = newSwapchain->imagesInFlight;
+
         renderFinished = newSwapchain->renderFinished;
         depthTexture = newSwapchain->depthTexture;
         format = newSwapchain->format;

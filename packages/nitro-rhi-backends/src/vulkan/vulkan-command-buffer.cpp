@@ -449,6 +449,7 @@ namespace nitro::rhi::vulkan
     };
     void VulkanCommandBuffer::present()
     {
+        assert(swapchain && "present() needs a swapchain");
 
         TextureBarrier textureBarrier;
         textureBarrier.texture = swapchain->backBuffers[m_imageIdx];
@@ -456,22 +457,11 @@ namespace nitro::rhi::vulkan
 
         barrier({{textureBarrier}});
 
-        checkVkResult(vkEndCommandBuffer(cmd), "Command Buffer not ended");
+        PresentSync sync{
+            .wait = imageAvailable,
+            .signal = swapchain->renderFinished[m_imageIdx]};
+        submitFrame(&sync);
 
-        VkSubmitInfo submitInfo{};
-        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submitInfo.waitSemaphoreCount = 1;
-        submitInfo.pWaitSemaphores = &imageAvailable;
-        VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-        submitInfo.pWaitDstStageMask = waitStages;
-        submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &swapchain->renderFinished[m_imageIdx];
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers = &cmd;
-
-        checkVkResult(vkQueueSubmit(m_device->graphicsQueue, 1, &submitInfo,
-                                    inFlight),
-                      "Queue submit failed");
         VkPresentInfoKHR presentInfo{};
 
         presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -490,6 +480,34 @@ namespace nitro::rhi::vulkan
                 m_device->surface->getHeight());
         }
     }
+    void VulkanCommandBuffer::submitFrame(const PresentSync *sync)
+    {
+
+        checkVkResult(vkEndCommandBuffer(cmd), "Command Buffer not ended");
+
+        VkSubmitInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+
+        info.commandBufferCount = 1;
+        info.pCommandBuffers = &cmd;
+        VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
+
+        if (sync)
+        {
+            info.waitSemaphoreCount = 1;
+            info.pWaitSemaphores = &sync->wait;
+            info.pWaitDstStageMask = waitStages;
+            info.signalSemaphoreCount = 1;
+            info.pSignalSemaphores = &sync->signal;
+        }
+
+        checkVkResult(vkQueueSubmit(m_device->graphicsQueue, 1, &info,
+                                    inFlight),
+                      "Queue submit failed");
+
+        m_submitted = true;
+    }
+
     void VulkanCommandBuffer::bindUniformBuffer(RHIBuffer *buffer, uint32_t binding)
     {
     }
