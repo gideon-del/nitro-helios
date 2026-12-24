@@ -14,6 +14,7 @@
 #include "nitro-renderer/scene-renderer.h"
 #include "nitro-renderer/particles/particle-type.h"
 #include "nitro-studio/device-factory.h"
+#include "nitro-studio/scene-extractor.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
@@ -110,6 +111,8 @@ namespace nitro::studio
         std::shared_ptr<renderer::LightManager> m_lightManager;
 
         renderer::Scene m_scene;
+
+        SceneExtractor m_extractor;
 
         geometry::OrbitalCamera m_editorCamera;
         geometry::OrbitalCamera m_editorPrevCamera;

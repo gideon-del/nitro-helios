@@ -98,6 +98,7 @@ namespace nitro::renderer
         void buildMegaBuffers();
         MeshGpuInfo *getGPUMesh(const GPUMeshHandle &handle);
         MeshInstance *getMeshInstance(const MeshInstanceHandle handle);
+        const MeshInstance *getMeshInstance(const MeshInstanceHandle handle) const;
         void markMeshInstanceAsDirty(const MeshInstanceHandle &handle);
         void flusDirtyMeshInstances();
         size_t poolCapacity() const { return m_instances.size(); }

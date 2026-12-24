@@ -5,21 +5,12 @@
 #include "nitro-geometry/geometry.h"
 #include "spatial-grid-coord.h"
 #include "nitro-core/uuid.h"
+#include "nitro-renderer/handles.h"
 namespace nitro::renderer
 {
-    struct MeshTag
-    {
-    };
-
-    struct MaterialTag
-    {
-    };
 
     struct Entity;
 
-    using GPUMeshHandle = Handle<MeshTag>;
-    using GPUMaterialHandle = Handle<MaterialTag>;
-    using GPUMaterialHandleHash = HandleHash<MaterialTag>;
     struct MeshInstance
     {
         GPUMeshHandle mesh;

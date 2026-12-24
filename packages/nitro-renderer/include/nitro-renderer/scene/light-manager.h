@@ -30,6 +30,7 @@ namespace nitro::renderer
         void flush();
         PointLightHandle addPointLight(float radius, float intensity);
         PointLight *getPointLight(const PointLightHandle &handle);
+        const PointLight *getPointLight(const PointLightHandle &handle) const;
         void markPointLightDirty(const PointLightHandle &handle);
         void reclaimSlot(const PointLightHandle &handle);
         void deactivateSlot(const PointLightHandle &handle);

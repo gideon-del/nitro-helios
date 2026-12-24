@@ -1,0 +1,50 @@
+#include "nitro-studio/scene-extractor.h"
+
+namespace nitro::studio
+{
+    renderer::SceneSnapshot SceneExtractor::extract(const renderer::Scene &scene,
+                                                    std::span<const renderer::ParticleEmitter> emitters)
+    {
+        m_instances.clear();
+        m_pointLights.clear();
+
+        const auto &meshManager = scene.meshes();
+        const auto &lightManager = scene.lights();
+
+        scene.entities().forEach([&](const renderer::Entity &entity)
+                                 {
+                                     if (entity.meshInstance)
+                                     {
+                                         if( const auto* instance = meshManager.getMeshInstance(*entity.meshInstance)){
+                                          auto transform = entity.transformation.getTransform();
+
+                                        m_instances.push_back({
+                                            .mesh = instance->mesh,
+                                            .material = instance->material,
+                                            .modelTransform = transform.model
+                                        });
+                                      } 
+                                     }
+
+                                     if (entity.pointLight)
+                                     {
+                                        
+                                        if(const auto* light = lightManager.getPointLight(*entity.pointLight)){
+                                         
+                                            m_pointLights.push_back({
+                                                .position = glm::vec4(entity.transformation.baseTranslation(), 1.0f),
+                                                .color = light->color,
+                                                .radius = light->radius,
+                                                .intensity = light->intensity
+                                            });
+                                        }
+                                     } });
+
+        renderer::SceneSnapshot snapshot;
+        snapshot.instances = m_instances;
+        snapshot.pointLights = m_pointLights;
+        snapshot.emitters = emitters;
+
+        return snapshot;
+    }
+} // namespace nitro::studio

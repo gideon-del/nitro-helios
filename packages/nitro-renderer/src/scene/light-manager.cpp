@@ -56,6 +56,10 @@ namespace nitro::renderer
     {
         return m_pool.get(handle);
     }
+    const PointLight *LightManager::getPointLight(const PointLightHandle &handle) const
+    {
+        return m_pool.get(handle);
+    }
 
     void LightManager::markPointLightDirty(const PointLightHandle &handle)
     {

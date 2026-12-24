@@ -246,6 +246,11 @@ namespace nitro::renderer
 
         return m_instances.get(handle);
     }
+    const MeshInstance *MeshManager::getMeshInstance(const MeshInstanceHandle handle) const
+    {
+
+        return m_instances.get(handle);
+    }
 
     void MeshManager::markMeshInstanceAsDirty(const MeshInstanceHandle &handle)
     {

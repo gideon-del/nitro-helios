@@ -19,7 +19,7 @@ namespace nitro::renderer
         void reclaimSlot(EntityHandle h);
         void deactivateSlot(EntityHandle h);
         bool reactivateSlot(EntityHandle h, Entity e);
-        void forEach(std::function<void(const Entity &entity)> callback);
+        void forEach(std::function<void(const Entity &entity)> callback) const;
         void clear();
     };
 } // namespace nitro::renderer

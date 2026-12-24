@@ -111,6 +111,10 @@ namespace nitro::renderer
             m_selectedEntity = handle;
         }
 
+        const EntityStore &entities() const { return *m_entityStore; }
+        const LightManager &lights() const { return *m_lightManager; }
+        const MeshManager &meshes() const { return *meshManager; }
+
         EditorCommandStack &commands() { return m_commands; }
         std::shared_ptr<assets::AssetManager> assetManager() { return m_assetManager; }
         std::shared_ptr<EntityStore> entityStore() { return m_entityStore; }

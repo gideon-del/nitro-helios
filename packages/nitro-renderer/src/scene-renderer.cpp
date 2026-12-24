@@ -1,8 +1,16 @@
 #include "nitro-renderer/scene-renderer.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-frame/graph/render-graph-executor.h"
+#include "nitro-renderer/shader-locator.h"
+#include "nitro-renderer/renderer-defaults.h"
+#include "nitro-renderer/particles/particle-system.h"
+#include "nitro-rhi/pipeline-cache.h"
+#include "nitro-rhi/descriptor-layout-cache.h"
+#include "nitro-frame/resources/resource-manager.h"
+#include <unordered_map>
 namespace nitro::renderer
 {
 
+    using SceneBuildFn = std::function<void(frame::RenderGraphBuilder &)>;
     static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData *data)
     {
         SceneGraphResources r{};
@@ -43,22 +51,47 @@ namespace nitro::renderer
         r.particle = particleSystem.declareResources(b);
         return r;
     }
-    SceneRenderer::~SceneRenderer()
+
+    struct SceneRenderer::Impl
     {
-        for (auto &[handle, pipeline] : m_viewPipelineLookup)
+        const rhi::DefaultSamplers &defaultSamplers;
+        RendererDefaults defaults;
+        rhi::DescriptorLayoutCache layoutCache;
+        rhi::PipelineCache pipelineCache;
+        frame::ResourceManager resourceManager;
+        frame::ViewSystem viewSystem;
+
+        ShaderLocator shaderLocator;
+        frame::RenderGraphExecutor renderGraphExecutor;
+        uint64_t lastSceneFrameNumber = UINT64_MAX;
+        SceneBuildFn sceneBuild;
+        std::unordered_map<frame::RenderViewHandle, std::unique_ptr<IRenderPipeline>, frame::RenderViewHandleHash> viewPipelineLookup;
+
+        ParticleSystem particleSystem;
+        Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : defaultSamplers(device.defaultSamplers()), defaults(device), layoutCache(device), pipelineCache(device), resourceManager(device), viewSystem(resourceManager), shaderLocator(shaderDir, isMetal)
         {
-            m_viewSystem.destroyView(handle);
         }
-        m_viewPipelineLookup.clear();
-    }
+        ~Impl()
+        {
+
+            for (auto &[handle, pipeline] : viewPipelineLookup)
+            {
+                viewSystem.destroyView(handle);
+            }
+            viewPipelineLookup.clear();
+        }
+    };
+
+    SceneRenderer::SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : m_impl(std::make_unique<SceneRenderer::Impl>(device, shaderDir, isMetal)) {}
+    SceneRenderer::~SceneRenderer() = default;
 
     frame::RenderViewHandle SceneRenderer::createView(const Extent2D &extent, std::unique_ptr<IRenderPipeline> pipeline)
     {
         assert(pipeline);
 
-        auto viewHandle = m_viewSystem.createView(extent);
+        auto viewHandle = m_impl->viewSystem.createView(extent);
 
-        m_viewPipelineLookup[viewHandle] = std::move(pipeline);
+        m_impl->viewPipelineLookup[viewHandle] = std::move(pipeline);
 
         return viewHandle;
     }
@@ -66,43 +99,43 @@ namespace nitro::renderer
     void SceneRenderer::setViewPipeline(frame::RenderViewHandle view, std::unique_ptr<IRenderPipeline> pipeline)
     {
         assert(pipeline);
-        auto it = m_viewPipelineLookup.find(view);
-        if (it == m_viewPipelineLookup.end())
+        auto it = m_impl->viewPipelineLookup.find(view);
+        if (it == m_impl->viewPipelineLookup.end())
             return;
 
-        m_viewSystem.resetView(view);
+        m_impl->viewSystem.resetView(view);
 
         it->second = std::move(pipeline);
     }
 
     void SceneRenderer::resize(frame::RenderViewHandle view, const Extent2D &extent)
     {
-        m_viewSystem.resize(view, extent);
+        m_impl->viewSystem.resize(view, extent);
     }
 
     void SceneRenderer::destroyView(frame::RenderViewHandle view)
     {
-        m_viewPipelineLookup.erase(view);
-        m_viewSystem.destroyView(view);
+        m_impl->viewPipelineLookup.erase(view);
+        m_impl->viewSystem.destroyView(view);
     }
 
     SceneFrameResult SceneRenderer::prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo)
     {
-        frame::RenderGraphBuilder graphBuilder{m_resourceManager};
+        frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
 
-        assert(m_lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
         SceneContext ctx{
             .builder = graphBuilder,
-            .pipelines = m_pipelineCache,
-            .layouts = m_layoutCache,
+            .pipelines = m_impl->pipelineCache,
+            .layouts = m_impl->layoutCache,
             .request = req,
-            .shaders = m_shaderLocator,
-            .samplers = m_defaultSamplers};
-        m_particleSystem.update(req.emitters, req.deltaTime, req.resetParticles);
-        if (m_sceneBuild)
-            m_sceneBuild(graphBuilder);
+            .shaders = m_impl->shaderLocator,
+            .samplers = m_impl->defaultSamplers};
+        m_impl->particleSystem.update(req.emitters, req.deltaTime, req.resetParticles);
+        if (m_impl->sceneBuild)
+            m_impl->sceneBuild(graphBuilder);
 
-        m_particleSystem.declare(ctx);
+        m_impl->particleSystem.declare(ctx);
         frame::ResourceFrameInfo resourceFrameInfo{
             .rhiFrame = frameInfo.frameIndex,
             .viewFrame = uint32_t(frameInfo.frameNumber),
@@ -113,44 +146,44 @@ namespace nitro::renderer
             .view = nullptr,
             .frameInfo = resourceFrameInfo,
             .timer = frameInfo.timer};
-        m_renderGraphExecutor.prepare(graphBuilder, m_resourceManager, executeInfo);
-        m_renderGraphExecutor.run(graphBuilder, executeInfo);
+        m_impl->renderGraphExecutor.prepare(graphBuilder, m_impl->resourceManager, executeInfo);
+        m_impl->renderGraphExecutor.run(graphBuilder, executeInfo);
         SceneFrameResult result;
-        result.stats.particle = m_particleSystem.readback(m_resourceManager, resourceFrameInfo);
+        result.stats.particle = m_impl->particleSystem.readback(m_impl->resourceManager, resourceFrameInfo);
 
-        m_lastSceneFrameNumber = frameInfo.frameNumber;
+        m_impl->lastSceneFrameNumber = frameInfo.frameNumber;
 
         return result;
     }
     RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo)
     {
 
-        assert(m_lastSceneFrameNumber == frameInfo.frameNumber && "render() called before prepareFrame() this frame");
-        auto it = m_viewPipelineLookup.find(view);
+        assert(m_impl->lastSceneFrameNumber == frameInfo.frameNumber && "render() called before prepareFrame() this frame");
+        auto it = m_impl->viewPipelineLookup.find(view);
 
-        assert(it != m_viewPipelineLookup.end() && "View not found");
+        assert(it != m_impl->viewPipelineLookup.end() && "View not found");
 
         auto pipeline = it->second.get();
 
         RenderResult result;
-        result.output = m_viewSystem.render(view, frameInfo, [&](frame::RenderGraphBuilder &builder, const frame::RenderView &renderView)
-                                            {
+        result.output = m_impl->viewSystem.render(view, frameInfo, [&](frame::RenderGraphBuilder &builder, const frame::RenderView &renderView)
+                                                  {
          RenderContext ctx{
             .builder = builder,
             .view = renderView,
             .request = request,
-            .pipelines = m_pipelineCache,
-            .layouts = m_layoutCache,
-            .shaders = m_shaderLocator,
-            .scene = importScene(builder, m_defaults,m_particleSystem,request.sceneData),
-            .samplers = m_defaultSamplers
+            .pipelines = m_impl->pipelineCache,
+            .layouts = m_impl->layoutCache,
+            .shaders = m_impl->shaderLocator,
+            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,request.sceneData),
+            .samplers = m_impl->defaultSamplers
          };
 
          pipeline->declare(ctx);
         
 
          pipeline->readback({
-            .resources = m_resourceManager,
+            .resources = m_impl->resourceManager,
             .view = ctx.view.handle,
             .frame = {
                 .rhiFrame = frameInfo.frameIndex,

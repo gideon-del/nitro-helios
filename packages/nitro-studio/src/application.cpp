@@ -33,6 +33,7 @@ namespace nitro::studio
         {62.191f, 7.011f, 54.294f},
     };
     static const auto kEmitterPresets = emitterPresets();
+
     static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
@@ -281,6 +282,10 @@ namespace nitro::studio
         if (std::exchange(m_pendingLoad, false))
         {
             m_scene.load(std::filesystem::absolute(m_scenePath.data()));
+
+            auto snapshot = m_extractor.extract(m_scene, m_emitters);
+
+            log::info(kLogCategory, "{} instances and {}  point lights", snapshot.instances.size(), snapshot.pointLights.size());
         }
         if (std::exchange(m_pendingSave, false))
         {
@@ -292,6 +297,11 @@ namespace nitro::studio
         m_materialManager->flush();
         m_lightManager->flush();
         m_scene.flush();
+
+        auto snapshot = m_extractor.extract(m_scene, m_emitters);
+
+        assert(snapshot.instances.size() == m_scene.meshCount());
+        assert(snapshot.pointLights.size() == m_scene.lightCount());
 
         m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
         m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();

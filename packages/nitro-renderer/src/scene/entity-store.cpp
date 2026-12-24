@@ -67,7 +67,7 @@ namespace nitro::renderer
         return ok;
     }
 
-    void EntityStore::forEach(std::function<void(const Entity &entity)> callback)
+    void EntityStore::forEach(std::function<void(const Entity &entity)> callback) const
     {
         m_pool.forEach(
             [&](const EntityHandle &handle, const Entity &entity)

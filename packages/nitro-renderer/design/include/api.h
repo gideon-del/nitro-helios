@@ -31,7 +31,9 @@ namespace nitro::renderer
         rhi::RHICommandBuffer &cmd;
         uint64_t frameNumber = 0;
         float deltaTime = 0.0f;
+        float simulationDeltaTime = 0.0f;
         float time = 0.0f;
+        rhi::RHITimer *timer = nullptr;
     };
 
     struct MeshDesc
