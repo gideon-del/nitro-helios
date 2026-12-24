@@ -38,7 +38,9 @@ namespace nitro::rhi
             RenderTarget = 1 << 0,
             ShaderRead = 1 << 1,
             DepthStencil = 1 << 2,
-            Storage = 1 << 3
+            Storage = 1 << 3,
+            CopySrc = 1 << 4,
+            CopyDst = 1 << 5,
         } usage = Usage::None;
 
         struct Size

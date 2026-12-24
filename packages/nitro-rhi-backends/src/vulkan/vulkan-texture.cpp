@@ -73,6 +73,15 @@ namespace nitro::rhi::vulkan
         {
             flags |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         }
+        if (hasTextureUsageFlag(usage, TextureDesc::Usage::CopyDst))
+        {
+            flags |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
+        if (hasTextureUsageFlag(usage, TextureDesc::Usage::CopySrc))
+        {
+            flags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        }
+
         if (hasTextureUsageFlag(usage, TextureDesc::Usage::Storage))
         {
             flags |= VK_IMAGE_USAGE_STORAGE_BIT;
@@ -132,6 +141,11 @@ namespace nitro::rhi::vulkan
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
         imageInfo.usage = convertToImageUsage(desc.usage);
+
+        if (desc.initialData != nullptr)
+        {
+            imageInfo.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
 
         if (desc.isAliased)
         {
@@ -225,12 +239,9 @@ namespace nitro::rhi::vulkan
 
         m_isCubeMap = desc.type == rhi::TextureDesc::Type::Cube;
 
-        imageAspect = convertToAspectFlag(desc.usage);
-        if (desc.format == TextureDesc::ImageFormat::Depth32FloatStencil8)
-        {
-            imageAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-        if (desc.initialData != nullptr && hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
+        imageAspect = aspectFromFormat(desc.format);
+
+        if (desc.initialData != nullptr)
         {
             size_t bytePerPixel = getImageFormatSize(desc.format);
             BufferDesc stagingDesc;
@@ -262,8 +273,11 @@ namespace nitro::rhi::vulkan
                 .layerCount = 1};
 
             cmd->copyBufferToTexture(stagingBuffer, *this, {{copyRegion}});
-            barrier.to = rhi::ResourceState::ShaderRead;
-            cmd->barrier({{barrier}});
+            if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
+            {
+                barrier.to = rhi::ResourceState::ShaderRead;
+                cmd->barrier({{barrier}});
+            }
             m_device->endCommandBuffer(cmd);
         }
 
@@ -284,7 +298,7 @@ namespace nitro::rhi::vulkan
         imageViewInfo.format = format;
         imageViewInfo.image = image;
 
-        imageViewInfo.subresourceRange.aspectMask = convertToAspectFlag(desc.usage);
+        imageViewInfo.subresourceRange.aspectMask = aspectFromFormat(desc.format);
 
         imageViewInfo.subresourceRange.baseArrayLayer = 0;
         imageViewInfo.subresourceRange.baseMipLevel = 0;
