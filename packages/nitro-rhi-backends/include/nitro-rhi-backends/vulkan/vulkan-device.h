@@ -119,7 +119,7 @@ namespace nitro::rhi::vulkan
         VmaAllocator allocator;
         VkCommandPool commandPool;
         VkQueue graphicsQueue;
-        VulkanSurface *surface;
+        VulkanSurface *surface = nullptr;
         VkRenderPass defaultRenderPass;
         VkPhysicalDevice physicalDevice;
         VkQueryPool queryPool;

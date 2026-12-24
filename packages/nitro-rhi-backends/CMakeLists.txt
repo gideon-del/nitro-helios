@@ -76,6 +76,11 @@ if(APPLE)
    
 endif()
 
+if(NITRO_BUILD_TESTS)
+add_executable(nitro-rhi-backend-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/main.cpp)
+target_link_libraries(nitro-rhi-backend-test PRIVATE nitro-rhi-backends nitro-core)
+endif()
+
 target_link_libraries(nitro-rhi-backends
 PUBLIC nitro-core
 PUBLIC nitro-rhi
