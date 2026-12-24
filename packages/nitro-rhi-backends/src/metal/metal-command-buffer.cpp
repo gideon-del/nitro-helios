@@ -353,38 +353,7 @@ namespace nitro::rhi::metal
         }
     }
 
-    void MetalCommandBuffer::copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer)
-    {
-        MetalTexture *metalTexture = reinterpret_cast<MetalTexture *>(texture);
-        MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
-
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-            m_computeEncoder = nullptr;
-        }
-        if (encoder)
-        {
-            encoder->endEncoding();
-            encoder = nullptr;
-        }
-
-        MTL::BlitCommandEncoder *blitEncoder = commandBuffer->blitCommandEncoder();
-
-        blitEncoder->copyFromTexture(
-            metalTexture->texture,
-            0,
-            0,
-            MTL::Origin::Make(0, 0, 0),
-            MTL::Size::Make(metalTexture->width, metalTexture->height, 1),
-            metalBuffer->buffer,
-            0,
-            16,
-            16);
-        blitEncoder->endEncoding();
-    }
-
-    void MetalCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
+     void MetalCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
     {
         MetalBuffer *metalBuffer = static_cast<MetalBuffer *>(buffer);
         MTL::BlitCommandEncoder *blitEncoder = commandBuffer->blitCommandEncoder();
@@ -462,6 +431,10 @@ namespace nitro::rhi::metal
             }
         }
         blitEncoder->endEncoding();
+    }
+    void MetalCommandBuffer::emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions)
+    {
+        assert(false && "Not yet implemented");
     }
 
     RHIDescriptorSet *MetalCommandBuffer::allocateDescriptorSet(RHIDescriptorLayout *layout)

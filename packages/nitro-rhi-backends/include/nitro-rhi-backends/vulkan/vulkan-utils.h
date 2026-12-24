@@ -83,6 +83,8 @@ namespace nitro::rhi::vulkan
             return VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT;
         case ResourceState::IndexBuffer:
             return VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
+        case ResourceState::HostRead:
+            return VK_PIPELINE_STAGE_2_HOST_BIT;
         case ResourceState::UniformBuffer:
             return VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         }
@@ -133,6 +135,8 @@ namespace nitro::rhi::vulkan
             return VK_ACCESS_2_UNIFORM_READ_BIT;
         case ResourceState::IndexBuffer:
             return VK_ACCESS_2_INDEX_READ_BIT;
+        case ResourceState::HostRead:
+            return VK_ACCESS_2_HOST_READ_BIT;
         }
 
         assert(false && "unhandled ResourceState");
@@ -185,6 +189,7 @@ namespace nitro::rhi::vulkan
         case ResourceState::VertexBuffer:
         case ResourceState::IndexBuffer:
         case ResourceState::UniformBuffer:
+        case ResourceState::HostRead:
             assert(false && "buffer-only state used on an image");
             return VK_IMAGE_LAYOUT_UNDEFINED;
         }

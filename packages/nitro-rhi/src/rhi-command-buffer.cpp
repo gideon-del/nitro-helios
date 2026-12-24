@@ -1,41 +1,55 @@
 #include "nitro-rhi/rhi-command-buffer.h"
-#include <type_traits>
-#include <cstring>
+#include <algorithm>
+#include <cassert>
 namespace nitro::rhi
 {
+
+    static void checkCopyRegion(const RHITexture &texture, const RHIBuffer &buffer,
+                                const BufferTextureCopy &region, ResourceState expected)
+    {
+        auto extent = texture.extent();
+
+        const auto &state = texture.state();
+
+        auto resolvedRange = region.range.resolve(state.mipCount(), state.layerCount());
+
+        assert(state.isRangeIn(expected, resolvedRange.baseMip, resolvedRange.mipCount, resolvedRange.baseLayer, resolvedRange.layerCount) && "Texture is in wrong state");
+
+        assert(resolvedRange.mipCount == 1 && "Only one mip per region");
+        assert(region.bufferRowLength == 0 || region.bufferRowLength >= region.imageExtent.width);
+        assert(region.bufferImageHeight == 0 || region.bufferImageHeight >= region.imageExtent.height);
+        assert(region.imageExtent.width && region.imageExtent.height && region.imageExtent.depth && "Must be greater than 0");
+
+        auto mipWidth = std::max(1u, extent.width >> resolvedRange.baseMip);
+        auto mipHeight = std::max(1u, extent.height >> resolvedRange.baseMip);
+
+        assert(region.imageOffset.x >= 0 && region.imageOffset.y >= 0);
+        assert(region.imageExtent.width + region.imageOffset.x <= mipWidth && "Out of bound copy");
+        assert(region.imageExtent.height + region.imageOffset.y <= mipHeight && "Out of bound copy");
+
+        const uint32_t bpt = getImageFormatSize(texture.format());
+        const uint32_t rowLen = region.bufferRowLength ? region.bufferRowLength : region.imageExtent.width;
+        const uint32_t rows = region.bufferImageHeight ? region.bufferImageHeight : region.imageExtent.height;
+
+        const uint64_t bytesPerRow = uint64_t(rowLen) * bpt;
+        const uint64_t bytesPerImage = bytesPerRow * rows;
+
+        uint64_t lastByte = region.bufferOffset + (resolvedRange.layerCount - 1) * bytesPerImage + (region.imageExtent.height - 1) * bytesPerRow + uint64_t(region.imageExtent.width) * bpt;
+        assert(lastByte <= buffer.getSize() && "copy reads past the end of the staging buffer");
+    }
     void RHICommandBuffer::copyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
     {
-        auto extent = dst.extent();
-
-        for (auto &region : regions)
-        {
-            auto state = dst.state();
-            auto resolvedRange = region.range.resolve(state.mipCount(), state.layerCount());
-            assert(resolvedRange.mipCount == 1 && "Only one mip per region");
-            assert(state.isRangeIn(ResourceState::CopyDst, resolvedRange.baseMip, resolvedRange.mipCount, resolvedRange.baseLayer, resolvedRange.layerCount) && "barrier to CopyDst first");
-            assert(region.bufferRowLength == 0 || region.bufferRowLength >= region.imageExtent.width);
-            assert(region.bufferImageHeight == 0 || region.bufferImageHeight >= region.imageExtent.height);
-            assert(region.imageExtent.width && region.imageExtent.height && region.imageExtent.depth && "Must be greater than 0");
-
-            auto mipWidth = std::max(1u, extent.width >> resolvedRange.baseMip);
-            auto mipHeight = std::max(1u, extent.height >> resolvedRange.baseMip);
-
-            assert(region.imageOffset.x >= 0 && region.imageOffset.y >= 0);
-            assert(region.imageExtent.width + region.imageOffset.x <= mipWidth && "Out of bound copy");
-            assert(region.imageExtent.height + region.imageOffset.y <= mipHeight && "Out of bound copy");
-
-            const uint32_t bpt = getImageFormatSize(dst.format());
-            const uint32_t rowLen = region.bufferRowLength ? region.bufferRowLength : region.imageExtent.width;
-            const uint32_t rows = region.bufferImageHeight ? region.bufferImageHeight : region.imageExtent.height;
-
-            const uint64_t bytesPerRow = uint64_t(rowLen) * bpt;
-            const uint64_t bytesPerImage = bytesPerRow * rows;
-
-            auto resolved = region.range.resolve(state.mipCount(), state.layerCount());
-            uint64_t lastByte = region.bufferOffset + (resolved.layerCount - 1) * bytesPerImage + (region.imageExtent.height - 1) * bytesPerRow + uint64_t(region.imageExtent.width) * bpt;
-            assert(lastByte <= src.getSize() && "copy reads past the end of the staging buffer");
-        }
+        for (const auto &region : regions)
+            checkCopyRegion(dst, src, region, ResourceState::CopyDst);
         emitCopyBufferToTexture(src, dst, regions);
+    }
+
+    void RHICommandBuffer::copyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions)
+    {
+        assert(dst.state() == ResourceState::CopyDst);
+        for (const auto &region : regions)
+            checkCopyRegion(src, dst, region, ResourceState::CopySrc);
+        emitCopyTextureToBuffer(src, dst, regions);
     }
     void RHICommandBuffer::barrier(std::span<const TextureBarrier> textures, std::span<const BufferBarrier> buffers)
     {

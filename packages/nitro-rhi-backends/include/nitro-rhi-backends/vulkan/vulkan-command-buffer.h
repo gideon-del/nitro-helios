@@ -59,7 +59,6 @@ namespace nitro::rhi::vulkan
         void submit() override;
         void generateMipmaps(RHITexture *texture) override;
 
-        void copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer) override;
         void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
 
         void fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value) override;
@@ -79,6 +78,7 @@ namespace nitro::rhi::vulkan
     protected:
         void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) override;
         void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) override;
+        void emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions) override;
 
     private:
         VulkanDevice *m_device;

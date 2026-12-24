@@ -8,7 +8,9 @@
 #include "nitro-core/types/size.h"
 #include "nitro-rhi/rhi-descriptor-layout.h"
 #include "frame-upload-allocator.h"
-
+#include <type_traits>
+#include <cstring>
+#include <vector>
 namespace nitro::rhi
 {
     struct FrameStats
@@ -192,7 +194,6 @@ namespace nitro::rhi
         virtual void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) = 0;
         virtual void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1) = 0;
 
-        virtual void copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer) = 0;
         virtual void copyTextureToTexture(RHITexture *src, RHITexture *dst) = 0;
         virtual FrameStats getFrameStats() = 0;
         virtual void resetFrameStats() = 0;
@@ -204,6 +205,7 @@ namespace nitro::rhi
         virtual RHIDescriptorSet *allocateDescriptorSet(RHIDescriptorLayout *layout) = 0;
 
         void copyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions);
+        void copyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions);
         void barrier(std::span<const TextureBarrier> textures, std::span<const BufferBarrier> buffers = {});
         void discard(RHITexture &texture) { mutableState(texture).discardPending = true; }
 
@@ -223,6 +225,7 @@ namespace nitro::rhi
         static ResourceState &mutableState(RHIBuffer &buffer) { return buffer.m_state; }
         virtual void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) = 0;
         virtual void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) = 0;
+        virtual void emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions) = 0;
 
     protected:
         friend class RHIDevice;

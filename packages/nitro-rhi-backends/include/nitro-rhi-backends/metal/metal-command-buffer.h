@@ -48,8 +48,7 @@ namespace nitro::rhi::metal
         void updateVertexCount(uint32_t count) override;
         void generateMipmaps(RHITexture *texture) override;
 
-        void copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer) override;
-        void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
+           void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
         void fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value) override;
         void drawIndexedIndirect(RHIBuffer *indirectBuffer, size_t offset, uint32_t drawCount, uint32_t stride) override;
         void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) override;
@@ -63,6 +62,7 @@ namespace nitro::rhi::metal
     protected:
         void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) override;
         void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) override;
+        void emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions) override;
 
     private:
         MetalDevice *m_device;

@@ -7,7 +7,7 @@ using namespace nitro;
 int main()
 {
 
-    rhi::vulkan::VulkanDevice device{nullptr};
+    rhi::vulkan::VulkanDevice device;
 
     renderer::SceneRenderer renderer{device, renderer::RendererDesc{
                                                  .shaderDir = "",
@@ -68,7 +68,7 @@ int main()
 
     auto result = renderer.render(view, request, frameParams);
 
-    cmd->copyTextureToBuffer(device.resolve(result.output), device.resolve(readbackBuffer)); // ?
+    cmd->copyTextureToBuffer(*device.resolve(result.output), *device.resolve(readbackBuffer), {}); // ?
     device.endFrame(cmd);
     device.waitIdle();
 

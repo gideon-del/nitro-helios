@@ -655,35 +655,6 @@ namespace nitro::rhi::vulkan
         barrier({{textureBarrier}});
     }
 
-    void VulkanCommandBuffer::copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer)
-    {
-        VulkanBuffer *vulkanBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
-
-        VkBufferImageCopy2 region{};
-        region.sType = VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2;
-        region.bufferImageHeight = vulkanTexture->height;
-        region.bufferOffset = 0;
-        region.bufferRowLength = 0;
-        region.imageExtent = {1, 1, 1};
-        region.imageSubresource.aspectMask = vulkanTexture->imageAspect;
-        region.imageSubresource.baseArrayLayer = 0;
-        region.imageSubresource.layerCount = 1;
-        region.imageSubresource.mipLevel = 0;
-
-        VkCopyImageToBufferInfo2 bufferInfo{};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2;
-        bufferInfo.srcImage = vulkanTexture->image;
-        bufferInfo.srcImageLayout = convertResourceStateToImageLayout(ResourceState::CopySrc);
-        bufferInfo.regionCount = 1;
-        bufferInfo.pRegions = &region;
-        bufferInfo.dstBuffer = vulkanBuffer->buffer;
-
-        vkCmdCopyImageToBuffer2(
-            cmd,
-            &bufferInfo);
-    }
-
     void VulkanCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
     {
         VulkanBuffer *vulkanBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
@@ -824,17 +795,14 @@ namespace nitro::rhi::vulkan
         vkCmdPipelineBarrier2(cmd, &dependencyInfo);
     }
 
-    void VulkanCommandBuffer::emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
+    static std::vector<VkBufferImageCopy2> toVkCopies(const VulkanTexture &texture, std::span<const BufferTextureCopy> regions)
     {
-        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(dst);
-        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(src);
+
         std::vector<VkBufferImageCopy2> bufferImageCopies;
-
         bufferImageCopies.reserve(regions.size());
-
         for (auto &region : regions)
         {
-            auto resolvedRange = region.range.resolve(vkTexture.mipmapLevels, vkTexture.totalLayers);
+            auto resolvedRange = region.range.resolve(texture.mipmapLevels, texture.totalLayers);
 
             VkBufferImageCopy2 bufferImageCopy{};
 
@@ -844,13 +812,21 @@ namespace nitro::rhi::vulkan
             bufferImageCopy.bufferOffset = region.bufferOffset;
             bufferImageCopy.imageExtent = convertToVkExtent3D(region.imageExtent);
             bufferImageCopy.imageOffset = convertToVkOffset3D(region.imageOffset);
-            bufferImageCopy.imageSubresource.aspectMask = vkTexture.imageAspect;
+            bufferImageCopy.imageSubresource.aspectMask = texture.imageAspect;
             bufferImageCopy.imageSubresource.mipLevel = resolvedRange.baseMip;
             bufferImageCopy.imageSubresource.baseArrayLayer = resolvedRange.baseLayer;
             bufferImageCopy.imageSubresource.layerCount = resolvedRange.layerCount;
 
             bufferImageCopies.push_back(bufferImageCopy);
         }
+
+        return bufferImageCopies;
+    }
+    void VulkanCommandBuffer::emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
+    {
+        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(dst);
+        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(src);
+        std::vector<VkBufferImageCopy2> bufferImageCopies = toVkCopies(vkTexture, regions);
 
         VkCopyBufferToImageInfo2 copyInfo{};
 
@@ -862,6 +838,23 @@ namespace nitro::rhi::vulkan
         copyInfo.dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 
         vkCmdCopyBufferToImage2(cmd, &copyInfo);
+    }
+    void VulkanCommandBuffer::emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions)
+    {
+        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(src);
+        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(dst);
+        std::vector<VkBufferImageCopy2> bufferImageCopies = toVkCopies(vkTexture, regions);
+
+        VkCopyImageToBufferInfo2 copyInfo{};
+
+        copyInfo.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2;
+        copyInfo.srcImage = vkTexture.image;
+        copyInfo.dstBuffer = vkBuffer.buffer;
+        copyInfo.regionCount = static_cast<uint32_t>(bufferImageCopies.size());
+        copyInfo.pRegions = bufferImageCopies.data();
+        copyInfo.srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+
+        vkCmdCopyImageToBuffer2(cmd, &copyInfo);
     }
 
     RHIDescriptorSet *VulkanCommandBuffer::allocateDescriptorSet(RHIDescriptorLayout *layout)
