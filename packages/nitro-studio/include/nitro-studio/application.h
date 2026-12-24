@@ -79,7 +79,7 @@ namespace nitro::studio
         void handleInput();
         void handleResize();
         void renderFrame();
-        void flush();
+        renderer::SceneSnapshot flush();
         void handleCameraInput();
         void scanEnvironments();
 

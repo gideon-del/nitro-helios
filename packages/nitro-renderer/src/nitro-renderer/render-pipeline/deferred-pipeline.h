@@ -3,6 +3,7 @@
 #include <array>
 #include "nitro-rhi/rhi-constants.h"
 #include <bitset>
+#include "nitro-renderer/render-result.h"
 namespace nitro::renderer
 {
     class DeferredPipeline : public IRenderPipeline

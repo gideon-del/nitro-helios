@@ -1,7 +1,7 @@
 #pragma once
 #include "nitro-renderer/particles/particle-resources.h"
 #include "nitro-renderer/scene-context.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-result.h"
 #include "nitro-frame/resources/resource-manager.h"
 #include "nitro-rhi/rhi-constants.h"
 #include <span>

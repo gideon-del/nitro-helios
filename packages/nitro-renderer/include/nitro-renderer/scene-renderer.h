@@ -1,30 +1,49 @@
 #pragma once
-#include "nitro-renderer/render-pipeline/render-pipeline.h"
-#include "nitro-renderer/render-context.h"
-#include "nitro-frame/view/view-system.h"
-#include "nitro-rhi/rhi-device.h"
-#include "nitro-renderer/scene-request.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-request.h"
+#include "nitro-frame/view/render-view.h"
+#include "nitro-renderer/render-result.h"
+#include "nitro-renderer/scene-snapshot.h"
 #include <memory>
 
+namespace nitro::rhi
+{
+    class RHIDevice;
+    class RHICommandBuffer;
+    class RHITimer;
+}
 namespace nitro::renderer
 {
+    enum class PipelineKind
+    {
+        Deferred
+    };
 
+    struct FrameParams
+    {
+        rhi::RHICommandBuffer &cmd;
+        uint64_t frameNumber = 0;
+        float deltaTime = 0.0f;
+        float simulationDeltaTime = 0.0f;
+        double time = 0.0f;
+        rhi::RHITimer *timer = nullptr;
+    };
     class SceneRenderer
     {
     public:
         explicit SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal);
         ~SceneRenderer();
 
-        frame::RenderViewHandle createView(const Extent2D &extent, std::unique_ptr<IRenderPipeline> pipeline);
-        void setViewPipeline(frame::RenderViewHandle view, std::unique_ptr<IRenderPipeline> pipeline);
+        frame::RenderViewHandle createView(const Extent2D &extent, PipelineKind pipeline = PipelineKind::Deferred);
+        void setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline);
         void resize(frame::RenderViewHandle view, const Extent2D &extent);
 
         void destroyView(frame::RenderViewHandle view);
 
-        SceneFrameResult prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo);
-        RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
+        SceneFrameResult prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo);
+        RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const FrameParams &frameInfo);
 
+        // TEMP: goes when the renderer owns all its buffers
+        void setLegacySceneData(const SceneRenderData &data);
         SceneRenderer(const SceneRenderer &) = delete;
         SceneRenderer &operator=(const SceneRenderer &) = delete;
 

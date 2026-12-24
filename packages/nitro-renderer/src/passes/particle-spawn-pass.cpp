@@ -52,7 +52,7 @@ namespace nitro::renderer
 
         PushConstant pc{
             .simStep = simStep,
-            .emitterCount = uint32_t(ctx.request.emitters.size())};
+            .emitterCount = uint32_t(ctx.snapshot.emitters.size())};
 
         ctx.builder.addRenderPass("Particle Spawn", [=](const frame::PassContext &p)
                                   {

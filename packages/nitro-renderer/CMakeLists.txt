@@ -12,6 +12,9 @@ find_package(glm REQUIRED)
 
 target_include_directories(nitro-renderer
 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+ PRIVATE 
+ ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 

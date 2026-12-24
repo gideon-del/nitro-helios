@@ -1,11 +1,9 @@
 #include "nitro-studio/application.h"
 #include "nitro-studio/device-factory.h"
 #include <random>
-#include "nitro-renderer/render-pipeline/deferred-pipeline.h"
 #include <string>
 #include <ranges>
 #include "nitro-renderer/utils.h"
-#include "nitro-renderer/scene-request.h"
 #include "nitro-studio/particle-presets.h"
 #include "nitro-core/timers/scoped-timer.h"
 #include "nitro-studio/constants.h"
@@ -155,7 +153,7 @@ namespace nitro::studio
         m_surface = m_device->createSurface(makeSurfaceDesc(m_window.get()));
         m_swapchain = m_device->createSwapchain(*m_surface);
         m_device->imguiInit(*m_surface);
-        m_view = m_renderer.createView({800, 600}, std::make_unique<renderer::DeferredPipeline>());
+        m_view = m_renderer.createView({800, 600});
         m_viewportExtent = {800, 600};
 
         int w, h;
@@ -276,7 +274,7 @@ namespace nitro::studio
         }
     }
 
-    void Application::flush()
+    renderer::SceneSnapshot Application::flush()
     {
 
         if (std::exchange(m_pendingLoad, false))
@@ -297,11 +295,6 @@ namespace nitro::studio
         m_materialManager->flush();
         m_lightManager->flush();
         m_scene.flush();
-
-        auto snapshot = m_extractor.extract(m_scene, m_emitters);
-
-        assert(snapshot.instances.size() == m_scene.meshCount());
-        assert(snapshot.pointLights.size() == m_scene.lightCount());
 
         m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
         m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();
@@ -328,6 +321,11 @@ namespace nitro::studio
             m_pendingEnvironment = false;
         }
         m_sceneData.environment = m_environment;
+
+        auto snapshot = m_extractor.extract(m_scene, m_emitters);
+
+        snapshot.resetParticles = std::exchange(m_resetParticlesRequested, false);
+        return snapshot;
     }
 
     void Application::handleCameraInput()
@@ -477,35 +475,31 @@ namespace nitro::studio
 
         m_rendererTimer->beginFrame(cmd);
 
-        flush();
+        const auto snapshot = flush();
 
-        frame::FrameInfo frameInfo{
+        renderer::FrameParams frameInfo{
             .cmd = *cmd,
-            .frameIndex = m_device->getCurrentFrameIndex(),
             .frameNumber = m_frameClock.frameNumber,
-            .timer = m_rendererTimer};
+            .deltaTime = m_frameClock.dt,
+            .simulationDeltaTime = m_frameClock.dt * m_timeScale,
+            .time = m_frameClock.time,
+            .timer = m_rendererTimer,
+        };
 
         m_cpuFrameStats.push(m_frameClock.dt * 1000.0f);
         m_rendererTimer->begin(cmd, "frame-time");
         renderer::RenderRequest request{};
 
-        request.sceneData = &m_sceneData;
+        m_renderer.setLegacySceneData(m_sceneData);
         request.camera = toCameraData(m_editorCamera);
         request.prevCamera = toCameraData(m_editorPrevCamera);
         request.pipelineSettings = m_pipelineSettings;
         request.postSettings = m_postSettings;
-        request.deltaTime = m_frameClock.dt;
-        request.time = m_frameClock.time;
-
-        renderer::SceneRequest sceneRequest{
-            .emitters = m_emitters,
-            .deltaTime = m_frameClock.dt * m_timeScale,
-            .resetParticles = std::exchange(m_resetParticlesRequested, false)};
 
         renderer::SceneFrameResult sceneResult;
         {
             NITRO_SCOPED_TIMER("Prepare Frame");
-            sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
+            sceneResult = m_renderer.prepareFrame(snapshot, frameInfo);
         }
         renderer::RenderResult renderResult;
 

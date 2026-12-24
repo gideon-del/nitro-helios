@@ -5,7 +5,7 @@
 #include "nitro-renderer/passes/particle-spawn-pass.h"
 #include "nitro-renderer/passes/particle-args-pass.h"
 #include "nitro-rhi/rhi-command-buffer.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-result.h"
 
 #include <cmath>
 #include <algorithm>

@@ -1,6 +1,6 @@
 #pragma once
 #include "nitro-renderer/render-context.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-result.h"
 namespace nitro::renderer
 {
     struct ReadbackContext

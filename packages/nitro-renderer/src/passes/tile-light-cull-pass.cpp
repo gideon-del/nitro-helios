@@ -67,7 +67,7 @@ namespace nitro::renderer
             .farPlane = ctx.request.camera.farPlane,
             .numTilesX = (ctx.view.size.width + kTileSize - 1) / kTileSize,
             .numTilesY = (ctx.view.size.height + kTileSize - 1) / kTileSize,
-            .totalLightCount = static_cast<uint32_t>(ctx.request.sceneData->lightCount)};
+            .totalLightCount = static_cast<uint32_t>(ctx.sceneData.lightCount)};
 
         std::vector<rhi::RHIDescriptorBinding> bindings{
             {

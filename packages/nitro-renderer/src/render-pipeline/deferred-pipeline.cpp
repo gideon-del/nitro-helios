@@ -183,7 +183,7 @@ namespace nitro::renderer
 
         auto cascadeData = computeCascades(
             ctx.request.camera,
-            ctx.request.sceneData->directionalLight.direction,
+            ctx.sceneData.directionalLight.direction,
             ctx.request.pipelineSettings.shadow);
         ShadowCascadeOutput shadowOutput;
         shadowOutput.data = cascadeData;

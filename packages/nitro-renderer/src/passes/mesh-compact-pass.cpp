@@ -1,6 +1,6 @@
 #include "nitro-renderer/passes/mesh-compact-pass.h"
 #include "nitro-renderer/passes/pass-constants.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-result.h"
 namespace
 {
     struct CullParamsUBO
@@ -83,7 +83,7 @@ namespace nitro::renderer
         passCtx.cmd.fillBuffer(drawCountBuffer, 0, 4, 0); })
             .write(drawCountHandle, rhi::ResourceState::CopyDst);
 
-        assert(ctx.request.sceneData && ctx.request.sceneData->meshInstanceCount <= kMaxDrawCommands && "raise kMaxDrawCommands or add growth");
+        assert(ctx.sceneData.meshInstanceCount <= kMaxDrawCommands && "raise kMaxDrawCommands or add growth");
 
         rhi::BufferDesc drawCommandDesc;
         drawCommandDesc.storage = rhi::BufferDesc::StorageMode::GPU;
@@ -128,7 +128,7 @@ namespace nitro::renderer
 
         CullParamsUBO pc;
 
-        pc.objectCount = ctx.request.sceneData->meshInstanceCount;
+        pc.objectCount = ctx.sceneData.meshInstanceCount;
         pc.frustumCullEnabled = params.frustumCull ? 1 : 0;
         pc.lodEnabled = params.lodEnabled ? 1 : 0;
         pc.occlusionCullEnabled = params.occlusion ? 1 : 0;
@@ -200,7 +200,7 @@ namespace nitro::renderer
             .drawCount = drawCountHandle,
             .cullStatHandle = ctx.builder.get(cullHandle)->physicalHandle};
 
-        output.maxDrawCount = ctx.request.sceneData->meshInstanceCount;
+        output.maxDrawCount = ctx.sceneData.meshInstanceCount;
 
         return output;
     }
