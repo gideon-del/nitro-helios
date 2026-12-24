@@ -50,8 +50,9 @@ namespace nitro::rhi
     public:
         virtual ~RHIDevice() = default;
 
-        virtual RHISwapchain *createSwapchain(RHISurface *surface) = 0;
-
+        virtual RHISurface *createSurface(const NativeSurfaceDesc &desc) = 0;
+        virtual RHISwapchain *createSwapchain(RHISurface &surface) = 0;
+        virtual void imguiInit(RHISurface &surface) = 0;
         virtual RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) = 0;
         virtual RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) = 0;
         virtual void destroy(const RHIDescriptorLayoutHandle &handle) = 0;
@@ -95,7 +96,7 @@ namespace nitro::rhi
         virtual void endFrame(RHICommandBuffer *cmd) = 0;
         virtual void endCommandBuffer(RHICommandBuffer *cmd) = 0;
         virtual void beginImGuiFrame() = 0;
-        virtual void endImGuiFrame() = 0;
+
         virtual void drawImGui(RHICommandBuffer *cmd) = 0;
 
         virtual RHIHeapHandle create(const HeapDesc &desc) = 0;

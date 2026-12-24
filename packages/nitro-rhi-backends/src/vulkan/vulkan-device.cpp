@@ -14,7 +14,6 @@
 #include <vk_mem_alloc.h>
 #include <imgui.h>
 #include <imgui_impl_vulkan.h>
-#include <imgui_impl_glfw.h>
 #include <imnodes.h>
 #include <vector>
 #include <set>
@@ -27,10 +26,75 @@
 
 namespace nitro::rhi::vulkan
 {
-    VkInstance create_instance()
+
+    struct ExtensionList
     {
-        uint32_t glfwExtensionCount = 0;
-        auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
+        std::vector<VkExtensionProperties> available;
+        std::vector<const char *> enabled;
+
+        bool has(std::string_view name) const
+        {
+            return std::ranges::any_of(available, [&](const auto &e)
+                                       { return name == e.extensionName; });
+        };
+        bool isEnabled(std::string_view name) const
+        {
+            return std::ranges::any_of(enabled, [&](const auto &e)
+                                       { return name == e; });
+        };
+        bool addIfAvailable(const char *name)
+        {
+            if (!has(name))
+                return false;
+            enabled.push_back(name);
+            return true;
+        };
+    };
+
+    ExtensionList instanceExtensions()
+    {
+
+        ExtensionList list;
+
+        uint32_t count = 0;
+
+        vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> available(count);
+        vkEnumerateInstanceExtensionProperties(nullptr, &count, available.data());
+
+        list.available = available;
+
+        list.addIfAvailable("VK_KHR_surface");
+
+        // TODO: per platform
+        list.addIfAvailable("VK_EXT_metal_surface");
+        list.addIfAvailable(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+        list.addIfAvailable(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+
+        return list;
+    }
+    ExtensionList deviceExtensions(VkPhysicalDevice device, bool canPresent)
+    {
+        ExtensionList list;
+        uint32_t count = 0;
+
+        vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> available(count);
+        vkEnumerateDeviceExtensionProperties(device, nullptr, &count, available.data());
+
+        list.available = available;
+
+        if (canPresent)
+        {
+            list.addIfAvailable(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        }
+        list.addIfAvailable("VK_KHR_portability_subset");
+
+        return list;
+    };
+    VkInstance create_instance(const ExtensionList &extensions)
+    {
+
         VkApplicationInfo appInfo{};
         const std::vector<const char *> validationLayers{
             "VK_LAYER_KHRONOS_validation"};
@@ -43,15 +107,11 @@ namespace nitro::rhi::vulkan
 
         VkInstanceCreateInfo createInfo{};
 
-        std::vector<const char *> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
-
-        extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
         createInfo.pApplicationInfo = &appInfo;
         createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-        createInfo.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
-        createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
-        createInfo.ppEnabledExtensionNames = extensions.data();
+        createInfo.flags = extensions.isEnabled(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) ? VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR : 0;
+        createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.enabled.size());
+        createInfo.ppEnabledExtensionNames = extensions.enabled.data();
 
 #ifndef NDEBUG
         createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
@@ -101,6 +161,7 @@ namespace nitro::rhi::vulkan
 
     VkDebugUtilsMessengerEXT inline attach_debugger(const VkInstance &instance)
     {
+
         VkDebugUtilsMessageSeverityFlagsEXT severityFlags =
             VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
 
@@ -148,10 +209,9 @@ namespace nitro::rhi::vulkan
         {
             throw std::runtime_error("No Physical Device Found");
         }
-        std::vector<VkPhysicalDevice> candidateDevices;
 
-        std::vector<const char *> deviceExtensions = {
-            VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+        VkPhysicalDevice best = VK_NULL_HANDLE;
+        int bestScore = -1;
         for (auto device : devices)
         {
             VkPhysicalDeviceProperties props;
@@ -163,42 +223,32 @@ namespace nitro::rhi::vulkan
             std::vector<VkExtensionProperties> allExtensions(extensionCount);
             vkEnumerateDeviceExtensionProperties(device, nullptr, &extensionCount, allExtensions.data());
 
-            std::set<std::string> requiredExtensions(
-                deviceExtensions.begin(),
-                deviceExtensions.end());
+            ExtensionList list;
+            list.available = allExtensions;
+            list.addIfAvailable(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
-            for (auto extension : allExtensions)
+            int score = 0;
+            if (list.has(VK_KHR_SWAPCHAIN_EXTENSION_NAME))
+                score += 100;
+            if (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+                score += 10;
+
+            if (bestScore < score)
             {
-
-                requiredExtensions.erase(extension.extensionName);
-            }
-
-            if (requiredExtensions.empty())
-            {
-
-                candidateDevices.push_back(device);
-
-                if (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
-                {
-                    std::rotate(
-                        candidateDevices.begin(),
-                        candidateDevices.end() - 1,
-                        candidateDevices.end());
-                }
+                best = device;
+                bestScore = score;
             }
         }
 
-        if (candidateDevices.empty())
+        if (best == VK_NULL_HANDLE)
         {
             throw std::runtime_error("No gpu meets the minimum requirement");
         }
 
-        VkPhysicalDevice device = candidateDevices[0];
-
-        return device;
+        return best;
     }
 
-    QueueFamilyIndices find_queue_families(const VkSurfaceKHR &surface, const VkPhysicalDevice &device)
+    QueueFamilyIndices find_queue_families(const VkPhysicalDevice &device)
     {
         uint32_t queueFamilyCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
@@ -209,42 +259,39 @@ namespace nitro::rhi::vulkan
         for (int i = 0; i < queueFamilies.size(); i++)
         {
 
-            if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+            if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT && queueFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT)
             {
                 indices.graphicsFamily = i;
-            }
-
-            VkBool32 presentSupported = false;
-            vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &presentSupported);
-
-            if (presentSupported)
-            {
-                indices.presentFamily = i;
+                break;
             }
         }
 
-        if (!indices.isComplete())
+        if (!indices.graphicsFamily)
         {
-            throw std::runtime_error("No Queue Family present that satisfies graphic and present");
+            throw std::runtime_error("No Queue Family present that satisfies graphic");
         }
 
         return indices;
     }
 
-    VkDevice create_logical_device(const VkPhysicalDevice &physicalDevice, const QueueFamilyIndices &queueIndices, VkPhysicalDevicePortabilitySubsetFeaturesKHR &portability)
+    bool presentSupportedInQueue(const VkPhysicalDevice &device, uint32_t queueFamilyIndex, const VkSurfaceKHR &surface)
+    {
+
+        VkBool32 presentSupported = false;
+        vkGetPhysicalDeviceSurfaceSupportKHR(device, queueFamilyIndex, surface, &presentSupported);
+        return presentSupported;
+    }
+
+    VkDevice create_logical_device(const VkPhysicalDevice &physicalDevice, const uint32_t queueFamilyIndex, VkPhysicalDevicePortabilitySubsetFeaturesKHR &portability, const ExtensionList &extensions)
     {
         float queuePriorities = 1.0f;
+
         VkDeviceQueueCreateInfo queueInfo{};
 
         queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-        queueInfo.queueFamilyIndex = queueIndices.graphicsFamily.value();
+        queueInfo.queueFamilyIndex = queueFamilyIndex;
         queueInfo.queueCount = 1;
         queueInfo.pQueuePriorities = &queuePriorities;
-
-        std::vector<const char *> deviceExtensions = {
-            VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-            "VK_KHR_portability_subset",
-            VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME};
 
         VkPhysicalDeviceVulkan12Features vulkan12Features{};
         vulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
@@ -270,8 +317,8 @@ namespace nitro::rhi::vulkan
         deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
         deviceInfo.queueCreateInfoCount = 1;
         deviceInfo.pQueueCreateInfos = &queueInfo;
-        deviceInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
-        deviceInfo.ppEnabledExtensionNames = deviceExtensions.data();
+        deviceInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.enabled.size());
+        deviceInfo.ppEnabledExtensionNames = extensions.enabled.data();
         VkPhysicalDeviceFeatures deviceFeatures{};
         deviceFeatures.multiDrawIndirect = VK_TRUE;
         deviceFeatures.samplerAnisotropy = VK_TRUE;
@@ -310,106 +357,19 @@ namespace nitro::rhi::vulkan
 
         return commandPool;
     }
-    VkFormat query_device_format(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
+
+    VulkanDevice::VulkanDevice() : m_setAllocator(*this)
     {
 
-        uint32_t formatCount;
-        vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
-        std::vector<VkSurfaceFormatKHR> formats(formatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, formats.data());
+        auto instanceExtentionList = instanceExtensions();
+        bool surfaceExtensionsEnabled = instanceExtentionList.isEnabled("VK_KHR_surface") && instanceExtentionList.isEnabled("VK_EXT_metal_surface");
+        m_instance = create_instance(instanceExtentionList);
 
-        for (const auto &format : formats)
+        if (instanceExtentionList.isEnabled(VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
         {
-
-            if (format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR && format.format == VK_FORMAT_B8G8R8A8_SRGB)
-            {
-                return format.format;
-            }
+            m_messageCallback = attach_debugger(m_instance);
         }
 
-        return formats[0].format;
-    }
-    VkRenderPass create_render_pass(const VkDevice &device, const VkFormat &format)
-    {
-
-        VkAttachmentDescription colorAttachment{};
-        colorAttachment.format = format;
-        colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-        VkAttachmentDescription depthAttachment{};
-
-        depthAttachment.format = VK_FORMAT_D32_SFLOAT;
-        depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-        depthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        VkAttachmentReference colorAttachmentRef{};
-        colorAttachmentRef.attachment = 0;
-        colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        VkAttachmentReference depthAttachmentRef{};
-        depthAttachmentRef.attachment = 1;
-        depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-
-        VkSubpassDescription subpassDescription{};
-
-        subpassDescription.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpassDescription.colorAttachmentCount = 1;
-        subpassDescription.pColorAttachments = &colorAttachmentRef;
-        subpassDescription.pDepthStencilAttachment = &depthAttachmentRef;
-
-        std::array<VkAttachmentDescription, 2> attachmentRefs = {colorAttachment, depthAttachment};
-        VkSubpassDependency colorDependency{};
-        colorDependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-        colorDependency.dstSubpass = 0;
-        colorDependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        colorDependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        colorDependency.srcAccessMask = 0;
-        colorDependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
-        VkSubpassDependency depthDependency{};
-        depthDependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-        depthDependency.dstSubpass = 0;
-        depthDependency.srcStageMask = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        depthDependency.dstStageMask = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        depthDependency.srcAccessMask = 0;
-        depthDependency.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-
-        std::array<VkSubpassDependency, 2> dependency = {colorDependency, depthDependency};
-        VkRenderPassCreateInfo createInfo{};
-        createInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        createInfo.attachmentCount = 2;
-        createInfo.pAttachments = attachmentRefs.data();
-        createInfo.subpassCount = 1;
-        createInfo.pSubpasses = &subpassDescription;
-        createInfo.dependencyCount = 2;
-        createInfo.pDependencies = dependency.data();
-
-        VkRenderPass renderPass;
-
-        if (vkCreateRenderPass(device, &createInfo, nullptr, &renderPass) != VK_SUCCESS)
-        {
-            throw std::runtime_error("Render Pass not created");
-        }
-
-        return renderPass;
-    }
-
-    VulkanDevice::VulkanDevice(void *window) : m_setAllocator(*this)
-    {
-
-        m_instance = create_instance();
-        m_messageCallback = attach_debugger(m_instance);
-        surface = new VulkanSurface(m_instance, window);
         physicalDevice = select_physical_device(m_instance);
 
         VkPhysicalDeviceProperties props{};
@@ -422,23 +382,22 @@ namespace nitro::rhi::vulkan
         m_deviceLimits.maxUniformBufferRange = l.maxUniformBufferRange;
         m_deviceLimits.maxStorageBufferRange = l.maxStorageBufferRange;
         m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
-        m_queueFamilyIndices = find_queue_families(surface->surface, physicalDevice);
+        m_queueFamilyIndices = find_queue_families(physicalDevice);
 
         VkPhysicalDevicePortabilitySubsetFeaturesKHR portability{
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR};
         VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &portability};
         vkGetPhysicalDeviceFeatures2(physicalDevice, &query);
         m_mutableComparisonSamplers = portability.mutableComparisonSamplers == VK_TRUE;
-
-        device = create_logical_device(physicalDevice, m_queueFamilyIndices, portability);
+        auto deviceExtensionList = deviceExtensions(physicalDevice, surfaceExtensionsEnabled);
+        device = create_logical_device(physicalDevice, m_queueFamilyIndices.graphicsFamily.value(), portability, deviceExtensionList);
 
         vkGetDeviceQueue(device, m_queueFamilyIndices.graphicsFamily.value(), 0, &graphicsQueue);
-        vkGetDeviceQueue(device, m_queueFamilyIndices.presentFamily.value(), 0, &presentQueue);
+
+        m_canPresent = deviceExtensionList.has(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
         allocator = create_allocator(m_instance, physicalDevice, device);
         commandPool = create_command_pool(device, m_queueFamilyIndices);
-        m_surfaceFormat = query_device_format(physicalDevice, surface->surface);
-        defaultRenderPass = create_render_pass(device, m_surfaceFormat);
 
         timestampPeriod = l.timestampPeriod;
 
@@ -452,24 +411,13 @@ namespace nitro::rhi::vulkan
         m_frameDescriptors = std::make_unique<VulkanFrameDescriptorAllocator>(*this);
 
         createFrames();
-        // ImGUI
-        float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
-        IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
-        ImGuiIO &io = ImGui::GetIO();
-        (void)io;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    }
 
-        ImGui::StyleColorsDark();
+    void VulkanDevice::imguiInit(RHISurface &surface)
+    {
 
-        ImGuiStyle &style = ImGui::GetStyle();
-        style.ScaleAllSizes(main_scale);
-        style.FontScaleDpi = main_scale;
-
-        GLFWwindow *glfwWindow = reinterpret_cast<GLFWwindow *>(window);
-        ImGui_ImplGlfw_InitForVulkan(glfwWindow, true);
+        assert(!m_initializeImGui && "Already initialized Vulkan ImGui");
+        auto &vkSurface = static_cast<VulkanSurface &>(surface);
         ImGui_ImplVulkan_InitInfo init_info = {};
         init_info.Instance = m_instance;
         init_info.Device = device;
@@ -488,7 +436,7 @@ namespace nitro::rhi::vulkan
         pipelineInfo.colorAttachmentCount = 1;
         pipelineInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
 
-        VkFormat colorFormat = m_surfaceFormat;
+        VkFormat colorFormat = vkSurface.format;
 
         pipelineInfo.pColorAttachmentFormats =
             &colorFormat;
@@ -496,10 +444,8 @@ namespace nitro::rhi::vulkan
         init_info.PipelineInfoMain.PipelineRenderingCreateInfo = pipelineInfo;
 
         ImGui_ImplVulkan_Init(&init_info);
-
-        ImNodes::CreateContext();
+        m_initializeImGui = true;
     }
-
     void VulkanDevice::createFrames()
     {
 
@@ -543,6 +489,17 @@ namespace nitro::rhi::vulkan
                 ImGui_ImplVulkan_RemoveTexture(ds);
             m_imguiSetGraveyard.clear();
         }
+
+        if (m_swapchain)
+        {
+            delete m_swapchain;
+        }
+
+        if (surface)
+        {
+            delete surface;
+        }
+
         {
             NITRO_SCOPED_TIMER("shutdown: textures");
             m_textures.clear();
@@ -592,24 +549,18 @@ namespace nitro::rhi::vulkan
             destroy(m_defaultSamplers.shadow);
         }
 
-        vkQueueWaitIdle(presentQueue);
         vkDestroyCommandPool(device, commandPool, nullptr);
+        if (m_initializeImGui)
         {
-            NITRO_SCOPED_TIMER("shutdown: imgui/imnodes");
-            ImNodes::DestroyContext();
             ImGui_ImplVulkan_Shutdown();
-            ImGui_ImplGlfw_Shutdown();
-            ImGui::DestroyContext();
         }
 
         {
 
             NITRO_SCOPED_TIMER("shutdown: vma + device");
             vmaDestroyAllocator(allocator);
-            vkDestroyRenderPass(device, defaultRenderPass, nullptr);
             vkDestroyDevice(device, nullptr);
         }
-        delete surface;
 
         {
             NITRO_SCOPED_TIMER("shutdown: instance");
@@ -800,12 +751,14 @@ namespace nitro::rhi::vulkan
     }
     VkFormat VulkanDevice::getSurfaceFormat() const
     {
-        return m_surfaceFormat;
+        assert(surface && "This device has no surface yet");
+        return surface->format;
     }
 
-    RHISwapchain *VulkanDevice::createSwapchain(RHISurface *surface)
+    RHISwapchain *VulkanDevice::createSwapchain(RHISurface &surface)
     {
-        m_swapchain = new VulkanSwapchain(this);
+
+        m_swapchain = new VulkanSwapchain(this, static_cast<VulkanSurface &>(surface));
 
         for (auto &frame : m_frames)
             frame->swapchain = m_swapchain;
@@ -895,14 +848,15 @@ namespace nitro::rhi::vulkan
         uint32_t imageIdx;
         while (true)
         {
+            bool recreated = m_swapchain->recreate();
+
+            if (!recreated)
+                return false;
             VkResult r = vkAcquireNextImageKHR(device, cmd.swapchain->swapchain, UINT64_MAX,
                                                cmd.imageAvailable, VK_NULL_HANDLE, &imageIdx);
             if (r == VK_ERROR_OUT_OF_DATE_KHR)
             {
-
-                if (surface->getWidth() == 0 || surface->getHeight() == 0)
-                    return false;
-                m_swapchain->resize(surface->getWidth(), surface->getHeight());
+                m_swapchain->requestResize(surface->getWidth(), surface->getHeight());
                 continue;
             }
             if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
@@ -993,14 +947,6 @@ namespace nitro::rhi::vulkan
     void VulkanDevice::beginImGuiFrame()
     {
         ImGui_ImplVulkan_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-        ImGuizmo::BeginFrame();
-    }
-
-    void VulkanDevice::endImGuiFrame()
-    {
-        ImGui::Render();
     }
 
     void VulkanDevice::drawImGui(RHICommandBuffer *cmd)
@@ -1047,6 +993,23 @@ namespace nitro::rhi::vulkan
             (uint64_t)requirements.alignment,
             (uint32_t)requirements.memoryTypeBits};
     };
+    RHISurface *VulkanDevice::createSurface(const NativeSurfaceDesc &desc)
+    {
+
+        if (!m_canPresent)
+        {
+            throw std::runtime_error("This device can not create a surface");
+        }
+
+        surface = new VulkanSurface(m_instance, desc, physicalDevice);
+
+        if (!presentSupportedInQueue(physicalDevice, m_queueFamilyIndices.graphicsFamily.value(), surface->surface))
+        {
+            throw std::runtime_error("This device does not have support for a preset queue");
+        }
+
+        return surface;
+    }
 
     RHIHeapHandle VulkanDevice::create(const HeapDesc &desc)
     {

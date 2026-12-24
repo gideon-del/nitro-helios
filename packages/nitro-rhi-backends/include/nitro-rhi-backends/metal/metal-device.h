@@ -23,7 +23,9 @@ namespace nitro::rhi::metal
     public:
         MetalDevice(void *window);
         ~MetalDevice() override;
-        RHISwapchain *createSwapchain(RHISurface *surface) override;
+        RHISurface *createSurface(const NativeSurfaceDesc &desc) override;
+        RHISwapchain *createSwapchain(RHISurface &surface) override;
+        void imguiInit(RHISurface &surface) override;
 
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
@@ -63,7 +65,7 @@ namespace nitro::rhi::metal
         void endFrame(RHICommandBuffer *cmd) override;
         uint32_t getCurrentFrameIndex() const override;
         void beginImGuiFrame() override;
-        void endImGuiFrame() override;
+
         void drawImGui(RHICommandBuffer *cmd) override;
         RHICommandBuffer *createCommandBuffer() override;
         void endCommandBuffer(RHICommandBuffer *cmd) override;
@@ -118,5 +120,7 @@ namespace nitro::rhi::metal
         ResourceStore<MetalDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
         ResourceStore<MetalPipeline, PipelineTag> m_pipelines;
         ResourceStore<MetalComputePipeline, ComputePipelineTag> m_computePipelines;
+
+        bool m_imguiInitialized = false;
     };
 } // namespace nitro::rhi::metal

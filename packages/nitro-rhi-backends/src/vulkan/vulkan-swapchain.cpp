@@ -33,17 +33,14 @@ namespace nitro::rhi::vulkan
         }
         return VK_PRESENT_MODE_FIFO_KHR;
     }
-    VkExtent2D choose_swap_extent(VkSurfaceCapabilitiesKHR &capabilities, VulkanSurface *surface)
+    VkExtent2D choose_swap_extent(VkSurfaceCapabilitiesKHR &capabilities, Extent2D size)
     {
         if (capabilities.currentExtent.width != UINT32_MAX)
         {
             return capabilities.currentExtent;
         }
 
-        VkExtent2D extent = {
-            surface->getWidth(),
-            surface->getHeight(),
-        };
+        VkExtent2D extent = convertToVkExtent2D(size);
 
         extent.width = std::clamp(extent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
         extent.height = std::clamp(extent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
@@ -82,16 +79,17 @@ namespace nitro::rhi::vulkan
 
         return {kSwapchainPreference[0], formats[0]};
     }
-    VulkanSwapchain::VulkanSwapchain(VulkanDevice *device) : m_device(device)
+    VulkanSwapchain::VulkanSwapchain(VulkanDevice *device, VulkanSurface &surface) : m_device(device), m_surface(surface)
     {
 
-        VkSurfaceCapabilitiesKHR capabilities = get_surface_capabilities(m_device->physicalDevice, m_device->surface->surface);
-        VkPresentModeKHR presentMode = choose_present_mode(m_device->physicalDevice, m_device->surface->surface);
+        VkSurfaceCapabilitiesKHR capabilities = get_surface_capabilities(m_device->physicalDevice, m_surface.surface);
+        VkPresentModeKHR presentMode = choose_present_mode(m_device->physicalDevice, m_surface.surface);
 
-        auto swapchainFormat = choose_surface_format(m_device->physicalDevice, m_device->surface->surface);
+        Extent2D size = {surface.getWidth(), surface.getHeight()};
+        auto swapchainFormat = choose_surface_format(m_device->physicalDevice, m_surface.surface);
         format = swapchainFormat.surface;
         imageFormat = swapchainFormat.format;
-        extent = choose_swap_extent(capabilities, m_device->surface);
+        extent = choose_swap_extent(capabilities, size);
 
         VkSwapchainCreateInfoKHR swapchainInfo{};
 
@@ -105,7 +103,7 @@ namespace nitro::rhi::vulkan
         swapchainInfo.clipped = VK_TRUE;
         swapchainInfo.preTransform = capabilities.currentTransform;
         swapchainInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-        swapchainInfo.surface = m_device->surface->surface;
+        swapchainInfo.surface = m_surface.surface;
         uint32_t imageCount = capabilities.minImageCount + 1;
 
         if (capabilities.maxImageCount > 0 && imageCount > capabilities.maxImageCount)
@@ -135,23 +133,6 @@ namespace nitro::rhi::vulkan
         depthDesc.size = {.width = extent.width, .height = extent.height};
         depthDesc.usage = TextureDesc::Usage::DepthStencil;
         depthTexture = static_cast<VulkanTexture *>(m_device->resolve(m_device->create(depthDesc)));
-        framebuffers.resize(images.size());
-
-        for (int i = 0; i < backBuffers.size(); i++)
-        {
-            VkFramebufferCreateInfo framebufferInfo{};
-
-            VkImageView attachments[] = {backBuffers[i]->imageView, depthTexture->imageView};
-            framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-            framebufferInfo.renderPass = m_device->defaultRenderPass;
-            framebufferInfo.pAttachments = attachments;
-            framebufferInfo.attachmentCount = 2;
-            framebufferInfo.width = extent.width;
-            framebufferInfo.height = extent.height;
-            framebufferInfo.layers = 1;
-
-            checkVkResult(vkCreateFramebuffer(m_device->device, &framebufferInfo, nullptr, &framebuffers[i]), "Framebuffer not created");
-        }
 
         renderFinished.resize(images.size());
 
@@ -180,10 +161,6 @@ namespace nitro::rhi::vulkan
             vkDestroySemaphore(m_device->device, renderSemaphore, nullptr);
         }
 
-        for (auto &framebuffer : framebuffers)
-        {
-            vkDestroyFramebuffer(m_device->device, framebuffer, nullptr);
-        }
         for (auto &backBuffer : backBuffers)
         {
             delete backBuffer;
@@ -191,7 +168,7 @@ namespace nitro::rhi::vulkan
 
         vkDestroySwapchainKHR(m_device->device, swapchain, nullptr);
         renderFinished.clear();
-        framebuffers.clear();
+
         backBuffers.clear();
 
         if (depthTexture)
@@ -211,18 +188,26 @@ namespace nitro::rhi::vulkan
         return backBuffers[currentImageIdx];
     }
 
-    void VulkanSwapchain::resize(uint32_t width, uint32_t height)
+    void VulkanSwapchain::requestResize(uint32_t width, uint32_t height)
     {
 
-        if (width == 0 || height == 0)
-            return;
+        m_pendingResize = {width, height};
+        m_surface.setSize(*m_pendingResize);
+    }
+    bool VulkanSwapchain::recreate()
+    {
+
+        if (!m_pendingResize)
+            return true;
+
+        if (m_pendingResize->width == 0 || m_pendingResize->height == 0)
+            return false;
         m_device->waitIdle();
         cleanup();
-        VulkanSwapchain *newSwapchain = new VulkanSwapchain(m_device);
+        VulkanSwapchain *newSwapchain = new VulkanSwapchain(m_device, m_surface);
 
         swapchain = newSwapchain->swapchain;
         backBuffers = newSwapchain->backBuffers;
-        framebuffers = newSwapchain->framebuffers;
 
         renderFinished = newSwapchain->renderFinished;
         depthTexture = newSwapchain->depthTexture;
@@ -232,13 +217,15 @@ namespace nitro::rhi::vulkan
 
         imageLastFrame = newSwapchain->imageLastFrame;
 
-        notifyResizeCallbacks(width, height);
         newSwapchain->swapchain = VK_NULL_HANDLE;
         newSwapchain->depthTexture = nullptr;
         newSwapchain->backBuffers.clear();
-        newSwapchain->framebuffers.clear();
+
         newSwapchain->renderFinished.clear();
 
+        m_pendingResize = std::nullopt;
         delete newSwapchain;
+
+        return true;
     }
 }

@@ -202,6 +202,14 @@ namespace nitro::rhi::vulkan
 
         return vkExtent;
     }
+    VkExtent2D inline convertToVkExtent2D(const Extent2D &extent)
+    {
+        VkExtent2D vkExtent{};
+        vkExtent.width = extent.width;
+        vkExtent.height = extent.height;
+
+        return vkExtent;
+    }
     VkOffset3D inline convertToVkOffset3D(const Offset3D &offset)
     {
         VkOffset3D vkOffset{};

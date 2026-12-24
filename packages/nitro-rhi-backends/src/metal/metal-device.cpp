@@ -40,26 +40,14 @@ namespace nitro::rhi::metal
         m_defaultSamplers.nearestClamp = create(RHISamplerDesc::NearestClamp());
         m_defaultSamplers.nearestRepeat = create(RHISamplerDesc::NearestRepeat());
         m_defaultSamplers.shadow = create(RHISamplerDesc::Shadow());
+    }
 
-        float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
-        IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
-        ImGuiIO &io = ImGui::GetIO();
-        (void)io;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-
-        ImGui::StyleColorsDark();
-
-        ImGuiStyle &style = ImGui::GetStyle();
-        style.ScaleAllSizes(main_scale);
-        style.FontScaleDpi = main_scale;
-
-        GLFWwindow *glfwWindow = reinterpret_cast<GLFWwindow *>(window);
-        ImGui_ImplGlfw_InitForOther(glfwWindow, true);
+    void MetalDevice::imguiInit(RHISurface &surface)
+    {
+        assert(!m_imguiInitialized && "Already initialized ImGui for Metal");
         ImGui_ImplMetal_Init(device);
-        ImNodes::CreateContext();
+
+        m_imguiInitialized = true;
     }
     MetalDevice::~MetalDevice()
     {
@@ -77,10 +65,10 @@ namespace nitro::rhi::metal
         m_descriptorSets.clear();
         m_descriptorLayouts.clear();
 
-        ImNodes::DestroyContext();
-        ImGui_ImplMetal_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
+        if (m_imguiInitialized)
+        {
+            ImGui_ImplMetal_Shutdown();
+        }
 
         commandQueue->release();
         m_frameEvent->release();
@@ -224,13 +212,17 @@ namespace nitro::rhi::metal
         m_textures.retire(handle, retireAt());
     }
 
-    RHISwapchain *MetalDevice::createSwapchain(RHISurface *surface)
+    RHISurface *MetalDevice::createSurface(const NativeSurfaceDesc &desc)
     {
-        MetalSwapchain *swapchain = new MetalSwapchain(this, m_window);
+        assert(false && "Need implementation");
+        return nullptr;
+    }
 
-        m_swapchain = swapchain;
+    RHISwapchain *MetalDevice::createSwapchain(RHISurface &surface)
+    {
+        m_swapchain = new MetalSwapchain(this, m_window);
 
-        return swapchain;
+        return m_swapchain;
     }
     RHICommandBuffer *MetalDevice::beginFrame()
     {
@@ -322,10 +314,7 @@ namespace nitro::rhi::metal
         ImGui::NewFrame();
         ImGuizmo::BeginFrame();
     }
-    void MetalDevice::endImGuiFrame()
-    {
-        ImGui::Render();
-    }
+
     void MetalDevice::drawImGui(RHICommandBuffer *cmd)
     {
         MetalCommandBuffer *metalCmd = reinterpret_cast<MetalCommandBuffer *>(cmd);

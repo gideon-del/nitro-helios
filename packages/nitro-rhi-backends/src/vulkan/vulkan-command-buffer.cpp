@@ -470,12 +470,12 @@ namespace nitro::rhi::vulkan
         presentInfo.pWaitSemaphores = &swapchain->renderFinished[m_imageIdx];
         presentInfo.waitSemaphoreCount = 1;
         presentInfo.pImageIndices = &m_imageIdx;
-        VkResult presentResult = vkQueuePresentKHR(m_device->presentQueue, &presentInfo);
+        VkResult presentResult = vkQueuePresentKHR(m_device->graphicsQueue, &presentInfo);
 
         if (presentResult == VK_ERROR_OUT_OF_DATE_KHR ||
             presentResult == VK_SUBOPTIMAL_KHR)
         {
-            swapchain->resize(
+            swapchain->requestResize(
                 m_device->surface->getWidth(),
                 m_device->surface->getHeight());
         }

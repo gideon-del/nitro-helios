@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 #include "vulkan-texture.h"
 #include <vector>
+#include <optional>
 namespace nitro::rhi::vulkan
 {
 
@@ -13,20 +14,20 @@ namespace nitro::rhi::vulkan
     };
 
     class VulkanDevice;
+    class VulkanSurface;
     class VulkanSwapchain : public RHISwapchain
     {
     public:
         ~VulkanSwapchain() override;
-        VulkanSwapchain(VulkanDevice *device);
+        VulkanSwapchain(VulkanDevice *device, VulkanSurface &surface);
         RHITexture *getCurrentBackbuffer() override;
-        void resize(uint32_t width, uint32_t height) override;
+        void requestResize(uint32_t width, uint32_t height) override;
         uint32_t getWidth() override;
         uint32_t getHeight() override;
         RHIViewScale getViewScale() override { return m_viewScale; }
         void cleanup();
         VkSwapchainKHR swapchain;
         std::vector<VulkanTexture *> backBuffers;
-        std::vector<VkFramebuffer> framebuffers;
 
         std::vector<uint64_t> imageLastFrame;
         std::vector<VkSemaphore> renderFinished;
@@ -37,10 +38,13 @@ namespace nitro::rhi::vulkan
         VkSurfaceFormatKHR format;
         VkExtent2D extent;
         TextureDesc::ImageFormat imageFormat;
+        bool recreate();
 
     private:
         VulkanDevice *m_device;
         RHIViewScale m_viewScale{1.0f, 1.0f};
+        std::optional<Extent2D> m_pendingResize{std::nullopt};
+        VulkanSurface &m_surface;
     };
 
 }

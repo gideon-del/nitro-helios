@@ -30,4 +30,6 @@ target_link_libraries(nitro-studio PRIVATE
 )
 if(APPLE)
     target_link_libraries(nitro-studio PRIVATE nitro-rhi-metal)
+    target_sources(nitro-studio PRIVATE  ${CMAKE_CURRENT_SOURCE_DIR}/src/native-surface-mac.mm)
+      target_link_libraries(nitro-studio PRIVATE "-framework Cocoa" "-framework QuartzCore")
 endif()

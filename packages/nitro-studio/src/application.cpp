@@ -10,6 +10,11 @@
 #include "nitro-core/timers/scoped-timer.h"
 #include "nitro-studio/constants.h"
 #include <utility>
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imnodes.h"
+#include "nitro-studio/native-surface.h"
+
 namespace nitro::studio
 {
 
@@ -103,12 +108,37 @@ namespace nitro::studio
         }
     }
 
+    ImGuiContextOwner::ImGuiContextOwner()
+    {
+        float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGuiIO &io = ImGui::GetIO();
+        (void)io;
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+        ImGui::StyleColorsDark();
+
+        ImGuiStyle &style = ImGui::GetStyle();
+        style.ScaleAllSizes(main_scale);
+        style.FontScaleDpi = main_scale;
+        ImNodes::CreateContext();
+    }
+
+    ImGuiContextOwner::~ImGuiContextOwner()
+    {
+        ImNodes::DestroyContext();
+
+        ImGui::DestroyContext();
+    }
+
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
           m_device(createDevice(m_backend, m_window.get())),
           m_renderer(*m_device.get(), std::string(SHADER_DIR), m_backend == Backend::Metal),
-          m_swapchain(m_device->createSwapchain(nullptr)),
           m_assetManager(std::make_shared<assets::AssetManager>()),
           m_entityStore(std::make_shared<renderer::EntityStore>()),
           m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
@@ -119,11 +149,17 @@ namespace nitro::studio
 
     {
 
+        ImGui_ImplGlfw_InitForVulkan(m_window.get(), true);
+
+        m_surface = m_device->createSurface(makeSurfaceDesc(m_window.get()));
+        m_swapchain = m_device->createSwapchain(*m_surface);
+        m_device->imguiInit(*m_surface);
         m_view = m_renderer.createView({800, 600}, std::make_unique<renderer::DeferredPipeline>());
         m_viewportExtent = {800, 600};
-        int w, h;
-        glfwGetFramebufferSize(m_window.get(), &w, &h);
 
+        int w, h;
+
+        glfwGetFramebufferSize(m_window.get(), &w, &h);
         m_swapchainExtent = {(uint32_t)w, (uint32_t)h};
         m_frameClock.time = glfwGetTime();
 
@@ -176,93 +212,6 @@ namespace nitro::studio
 
             m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
             m_lanternMesh = m_meshManager->addMesh(sphere);
-
-            // renderer::ParticleEmitter embers{};
-            // embers.spawnRate = 25;
-            // embers.initialSpeed = 0.2f;
-            // embers.spreadDegrees = 20;
-            // embers.spawnAreaExtent = {0.1f, 0, 0.1f};
-            // embers.minLifetime = 2;
-            // embers.maxLifetime = 4;
-            // embers.gravity = {0, 0.3f, 0};
-            // embers.velocityRetention = 0.6f;
-            // embers.swayAmplitude = 0.05f;
-            // embers.swayFrequency = 0.8f;
-            // embers.intensity = 10.0f;
-            // embers.startColor = {1.0f, 0.4f, 0.067f, 1.0f};
-            // embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
-            // embers.startSize = 0.015f;
-            // embers.endSize = 0.02f;
-            // for (int i = 0; i < 10; i++)
-            // {
-            //     addLanternLight(m_scene, *m_entityStore.get(), kLanterns[i]);
-
-            //     if (i > 6)
-            //     {
-            //         embers.position = kLanterns[i] + glm::vec3(0, 0.3f, 0);
-            //         addEmitter(embers, "Embers");
-            //     }
-            // }
-
-            // renderer::ParticleEmitter fireflies{};
-            // fireflies.spawnAreaExtent = {5.65, 0.5, 5.65};
-            // fireflies.spawnRate = 10;
-            // fireflies.initialSpeed = 0.1f;
-            // fireflies.spreadDegrees = 180;
-            // fireflies.minLifetime = 4;
-            // fireflies.maxLifetime = 6;
-            // fireflies.gravity = {0, 0, 0};
-            // fireflies.velocityRetention = 0.3f;
-            // fireflies.swayAmplitude = 0.3f;
-            // fireflies.swayFrequency = 0.3f;
-            // fireflies.intensity = 5.0f;
-            // fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
-            // fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
-            // fireflies.startSize = fireflies.endSize = 0.02f;
-
-            // fireflies.position = {71.784f, 2.0f, 39.615f};
-
-            // addEmitter(fireflies, "FireFlies");
-
-            // renderer::ParticleEmitter firework{};
-            // firework.type = renderer::EmitterType::Burst;
-            // firework.burstCount = 600;
-            // firework.direction = {0, 1, 0};
-            // firework.spreadDegrees = 180;
-            // firework.initialSpeed = 6.0f;
-            // firework.speedVariance = 1.0f;
-            // firework.minLifetime = 1.5f;
-            // firework.maxLifetime = 2.5f;
-            // firework.gravity = {0, -9.8f, 0};
-            // firework.velocityRetention = 0.7f;
-
-            // firework.startSize = 0.012f;
-            // firework.endSize = 0.004f;
-            // firework.renderMode = renderer::ParticleRenderMode::VelocityStretched;
-            // firework.stretchFactor = 0.08f;
-            // firework.intensity = 3.0f;
-            // firework.softDistance = 0.0f;
-
-            // firework.position = {71.8f, 25.0f, 39.6f};
-
-            // firework.startColor = {1.f, 0.5f, 0.1f, 1.0f};
-            // firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
-
-            // firework.position = {68.3f, 27.0f, 42.1f};
-
-            // firework.startColor = {1.f, 0.15f, 0.1f, 1.0f};
-            // firework.endColor = {0.3f, 0.0f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
-
-            // firework.position = {75.3f, 26.0f, 37.1f};
-
-            // firework.startColor = {0.3f, 1.f, 0.2f, 1.0f};
-            // firework.endColor = {0.0f, 0.2f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
         }
 
         m_warm = {
@@ -306,6 +255,7 @@ namespace nitro::studio
         m_device->waitIdle();
         m_device->destroyTimer(m_rendererTimer);
         destroyEnvironment();
+        ImGui_ImplGlfw_Shutdown();
     }
 
     void Application::run()
@@ -316,7 +266,9 @@ namespace nitro::studio
             glfwPollEvents();
 
             m_frameClock.tick(glfwGetTime());
+            ImGui_ImplGlfw_NewFrame();
             m_device->beginImGuiFrame();
+            ImGui::NewFrame();
             handleCameraInput();
             handleResize();
             renderFrame();
@@ -473,15 +425,13 @@ namespace nitro::studio
         int w, h;
         glfwGetFramebufferSize(m_window.get(), &w, &h);
 
-        if (w == 0 || h == 0)
-            return;
         Extent2D extent{uint32_t(w), uint32_t(h)};
 
         if (extent == m_swapchainExtent)
             return;
 
-        m_device->waitIdle();
-        m_swapchain->resize(extent.width, extent.height);
+        updateSurfaceScale(m_window.get());
+        m_swapchain->requestResize(extent.width, extent.height);
         m_swapchainExtent = extent;
     }
     void Application::addEmitter(const renderer::ParticleEmitter &e, std::string name)
@@ -500,13 +450,19 @@ namespace nitro::studio
     void Application::renderFrame()
     {
 
-        rhi::RHICommandBuffer *cmd;
+        rhi::RHICommandBuffer *cmd = nullptr;
 
         {
             NITRO_SCOPED_TIMER("Begin Frame");
             cmd = m_device->beginFrame();
         }
 
+        if (!cmd)
+        {
+            ImGui::EndFrame();
+            glfwWaitEventsTimeout(0.1);
+            return;
+        }
         cmd->resetFrameStats();
 
         m_rendererTimer->beginFrame(cmd);
@@ -920,8 +876,7 @@ namespace nitro::studio
             }
 
             ImGui::End();
-
-            m_device->endImGuiFrame();
+            ImGui::Render();
         }
         {
             NITRO_SCOPED_TIMER("Imgui Draw");

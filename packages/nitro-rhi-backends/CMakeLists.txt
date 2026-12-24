@@ -65,7 +65,7 @@ if(APPLE)
     PUBLIC metal-cpp
        PUBLIC nitro-core
         PUBLIC nitro-rhi
-        PUBLIC glfw
+        PRIVATE glfw
         PUBLIC imgui-backend-metal
         PUBLIC imnodes
         PUBLIC imguizmo
@@ -80,7 +80,6 @@ target_link_libraries(nitro-rhi-backends
 PUBLIC nitro-core
 PUBLIC nitro-rhi
 PUBLIC Vulkan::Vulkan
-PUBLIC glfw
 PUBLIC glm::glm
  PUBLIC imgui-core
 PUBLIC imgui-backend-glfw

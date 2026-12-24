@@ -49,10 +49,11 @@ namespace nitro::rhi::vulkan
 
     public:
         ~VulkanDevice();
-        VulkanDevice(void *window);
+        VulkanDevice();
 
-        RHISwapchain *createSwapchain(RHISurface *surface) override;
-
+        RHISurface *createSurface(const NativeSurfaceDesc &desc) override;
+        RHISwapchain *createSwapchain(RHISurface &surface) override;
+        void imguiInit(RHISurface &surface) override;
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
         void destroy(const RHIDescriptorLayoutHandle &handle) override;
@@ -92,7 +93,7 @@ namespace nitro::rhi::vulkan
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         const VulkanSampler &get(RHISamplerHandle handle) { return m_samplers.get(handle.id); }
         void beginImGuiFrame() override;
-        void endImGuiFrame() override;
+
         void drawImGui(RHICommandBuffer *cmd) override;
         void copyBuffer(VkBuffer src, VkBuffer dst, VkDeviceSize size);
 
@@ -118,7 +119,6 @@ namespace nitro::rhi::vulkan
         VmaAllocator allocator;
         VkCommandPool commandPool;
         VkQueue graphicsQueue;
-        VkQueue presentQueue;
         VulkanSurface *surface;
         VkRenderPass defaultRenderPass;
         VkPhysicalDevice physicalDevice;
@@ -130,7 +130,7 @@ namespace nitro::rhi::vulkan
         VkDebugUtilsMessengerEXT m_messageCallback;
 
         QueueFamilyIndices m_queueFamilyIndices;
-        VkFormat m_surfaceFormat;
+
         std::vector<std::unique_ptr<VulkanCommandBuffer>> m_frames;
         uint32_t m_currentFrame = 0;
         uint64_t m_frameNumber = 0;
@@ -154,6 +154,10 @@ namespace nitro::rhi::vulkan
 
         std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
         std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;
+
+        bool m_initializeImGui = false;
+        // This flag is to know if the gpu device extensions has the swapchain and surface extension
+        bool m_canPresent = false;
 
     private:
         void collectGarbage();

@@ -49,6 +49,11 @@ namespace nitro::studio
         }
     };
 
+    struct ImGuiContextOwner
+    {
+        ImGuiContextOwner();
+        ~ImGuiContextOwner();
+    };
     struct LightSpawnSettings
     {
         float radius = 2.0f;
@@ -90,10 +95,11 @@ namespace nitro::studio
         std::unique_ptr<GLFWwindow, WindowDeleter> m_window;
 
         const Backend m_backend;
-
+        ImGuiContextOwner m_imgui;
         std::shared_ptr<rhi::RHIDevice> m_device;
         renderer::SceneRenderer m_renderer;
-        std::shared_ptr<rhi::RHISwapchain> m_swapchain;
+        rhi::RHISurface *m_surface = nullptr;
+        rhi::RHISwapchain *m_swapchain = nullptr;
 
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<renderer::EntityStore> m_entityStore;
