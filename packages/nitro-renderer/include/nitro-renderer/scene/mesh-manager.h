@@ -45,15 +45,6 @@ namespace nitro::renderer
         MeshLODDescriptor lod[MESH_LOD_COUT];
     };
 
-    struct alignas(16) MeshInstanceDesc
-    {
-        uint32_t meshId;
-        uint32_t materialId = INVALID_MATERIAL_INDEX;
-        uint32_t _pad0[2] = {0, 0};
-        glm::mat4 modelTransform = glm::mat4(1.0f);
-        glm::mat4 normalTransform = glm::mat4(1.0f);
-    };
-
     struct MeshGpuInfo
     {
 
@@ -69,12 +60,10 @@ namespace nitro::renderer
 
     struct MeshManagerResource
     {
-        rhi::RHIBuffer *instanceBuffer = nullptr;
         rhi::RHIBuffer *descriptorBuffer = nullptr;
         rhi::RHIBuffer *vertexBuffer = nullptr;
         rhi::RHIBuffer *indexBuffer = nullptr;
 
-        size_t instanceCapacity = 1024;
         size_t meshCapacity = 1024;
     };
 
@@ -92,21 +81,19 @@ namespace nitro::renderer
         bool reactivateMeshInstance(MeshInstanceHandle &handle, MeshInstance &instance);
         rhi::RHIBuffer *getVertexMegaBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).vertexBuffer; }
         rhi::RHIBuffer *getIndexMegaBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).indexBuffer; }
-        rhi::RHIBuffer *instanceBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).instanceBuffer; }
         rhi::RHIBuffer *descriptorBuffer() { return m_resources.current(m_device->getCurrentFrameIndex()).descriptorBuffer; }
         uint32_t instanceCount() { return static_cast<uint32_t>(m_instances.size()); }
         void buildMegaBuffers();
         MeshGpuInfo *getGPUMesh(const GPUMeshHandle &handle);
         MeshInstance *getMeshInstance(const MeshInstanceHandle handle);
         const MeshInstance *getMeshInstance(const MeshInstanceHandle handle) const;
-        void markMeshInstanceAsDirty(const MeshInstanceHandle &handle);
+
         void flusDirtyMeshInstances();
         size_t poolCapacity() const { return m_instances.size(); }
         void clear();
 
     private:
         std::shared_ptr<rhi::RHIDevice> m_device;
-        // std::unordered_map<MeshAssetHandle, MeshGpuInfo, MeshAssetHandleHash> m_gpuMeshes;
         std::vector<MeshGpuInfo> m_gpuMeshes;
         std::unordered_map<MeshAssetHandle, GPUMeshHandle, MeshAssetHandleHash> m_assetHandleToGPUHandle;
 
@@ -114,25 +101,14 @@ namespace nitro::renderer
         PerFrame<MeshManagerResource> m_resources;
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
-        uint8_t m_dirtyInstanceBufferMask = 0;
         uint8_t m_dirtyDescriptorBufferMask = 0;
 
-        std::vector<MeshInstanceHandle> m_dirtyInstances;
-
-        void updateMeshInstanceBuffer(MeshInstance &instance, uint32_t id, uint32_t frameIdx);
-
-        MeshInstanceDesc createInstanceDesc(MeshInstance &instance);
-        void rebuildFrameInstanceBuffer(uint32_t frameIdx);
         void buildMeshDescriptorBuffer(uint32_t frameIdx);
         void buildMegaVertexBuffer(uint32_t frameidx);
         void buildMegaIndexBuffer(uint32_t frameidx);
         void markMeshDescriptorDirty()
         {
             m_dirtyDescriptorBufferMask = (1 << kMaxFramesInFlight) - 1;
-        }
-        void markMeshInstanceBufferDirty()
-        {
-            m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
         }
     };
 } // namespace nitro::renderer

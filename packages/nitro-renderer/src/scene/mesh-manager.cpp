@@ -54,10 +54,7 @@ namespace nitro::renderer
 
         for (auto &resource : m_resources)
         {
-            if (resource.instanceBuffer)
-            {
-                m_device->destroy(resource.instanceBuffer->getHandle());
-            }
+
             if (resource.descriptorBuffer)
             {
                 m_device->destroy(resource.descriptorBuffer->getHandle());
@@ -130,11 +127,10 @@ namespace nitro::renderer
 
         auto gpuMesh = getGPUMesh(instance.mesh);
         assert(gpuMesh != nullptr);
-        auto mesh = m_assetManager->getAsset(gpuMesh->meshHandle);
+        m_assetManager->getAsset(gpuMesh->meshHandle);
 
-        auto entity = m_entityStore->get(instance.entity);
+        m_entityStore->get(instance.entity);
 
-        markMeshInstanceBufferDirty();
         return m_instances.emplace(std::move(instance));
     }
 
@@ -221,14 +217,13 @@ namespace nitro::renderer
 
         for (uint32_t i = 0; i < kMaxFramesInFlight; i++)
         {
-            rebuildFrameInstanceBuffer(i);
+
             buildMegaVertexBuffer(i);
             buildMegaIndexBuffer(i);
             buildMeshDescriptorBuffer(i);
         }
 
         m_dirtyDescriptorBufferMask = 0;
-        m_dirtyInstanceBufferMask = 0;
     }
 
     MeshGpuInfo *MeshManager::getGPUMesh(const GPUMeshHandle &handle)
@@ -252,18 +247,7 @@ namespace nitro::renderer
         return m_instances.get(handle);
     }
 
-    void MeshManager::markMeshInstanceAsDirty(const MeshInstanceHandle &handle)
-    {
-        auto instance = getMeshInstance(handle);
-        if (!instance)
-            return;
-
-        if (instance->dirtyMask == 0)
-            m_dirtyInstances.push_back(handle);
-        instance->dirtyMask = (1 << kMaxFramesInFlight) - 1;
-    }
-
-    void MeshManager::flusDirtyMeshInstances()
+        void MeshManager::flusDirtyMeshInstances()
     {
         auto frameIdx = m_device->getCurrentFrameIndex();
         const uint8_t bit = 1 << frameIdx;
@@ -275,95 +259,8 @@ namespace nitro::renderer
             buildMeshDescriptorBuffer(frameIdx);
             m_dirtyDescriptorBufferMask &= ~bit;
         }
-        if (m_dirtyInstanceBufferMask & bit)
-        {
-            rebuildFrameInstanceBuffer(frameIdx);
-            m_dirtyInstanceBufferMask &= ~bit;
-        }
-        uint write = 0;
-        for (auto &h : m_dirtyInstances)
-        {
-            auto instance = getMeshInstance(h);
-
-            if (!instance)
-                continue;
-
-            if (instance->dirtyMask & bit)
-            {
-
-                instance->dirtyMask &= ~bit;
-                updateMeshInstanceBuffer(*instance, h.index, frameIdx);
-            }
-
-            if (instance->dirtyMask != 0)
-            {
-                m_dirtyInstances[write++] = h;
-            }
-        }
-
-        m_dirtyInstances.resize(write);
     }
 
-    MeshInstanceDesc MeshManager::createInstanceDesc(MeshInstance &instance)
-    {
-        MeshInstanceDesc desc;
-
-        desc.meshId = instance.mesh.index;
-
-        desc.materialId = instance.material.isValid() ? instance.material.index : INVALID_MATERIAL_INDEX;
-        auto entity = m_entityStore->get(instance.entity);
-
-        if (entity)
-        {
-            auto pc = entity->transformation.getTransform();
-            desc.modelTransform = pc.model;
-            desc.normalTransform = pc.normalMatrix;
-        }
-
-        return desc;
-    }
-
-    void MeshManager::updateMeshInstanceBuffer(MeshInstance &instance, uint32_t id, uint32_t frameIdx)
-    {
-
-        MeshInstanceDesc desc = createInstanceDesc(instance);
-
-        auto &resource = m_resources.current(frameIdx);
-
-        resource.instanceBuffer->upload(
-            &desc,
-            sizeof(MeshInstanceDesc),
-            static_cast<size_t>(id) * sizeof(MeshInstanceDesc));
-    }
-
-    void MeshManager::rebuildFrameInstanceBuffer(uint32_t frameIdx)
-    {
-        auto &resource = m_resources.current(frameIdx);
-        const size_t needed = m_instances.capacity();
-
-        if (!resource.instanceBuffer || needed > resource.instanceCapacity)
-        {
-            m_device->waitIdle();
-            if (resource.instanceBuffer)
-                m_device->destroy(resource.instanceBuffer->getHandle());
-
-            if (needed > resource.instanceCapacity)
-                resource.instanceCapacity = std::max(needed * 2, size_t(1024));
-
-            rhi::BufferDesc desc;
-            desc.size = sizeof(MeshInstanceDesc) * resource.instanceCapacity;
-            desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
-            desc.usage = rhi::BufferDesc::Usage::Storage;
-            resource.instanceBuffer = m_device->resolve(m_device->create(desc));
-        }
-
-        std::vector<MeshInstanceDesc> descs(resource.instanceCapacity);
-        m_instances.forEach([&](MeshInstanceHandle h, MeshInstance &inst)
-                            { descs[h.index] = createInstanceDesc(inst); });
-
-        resource.instanceBuffer->upload(descs.data(),
-                                        sizeof(MeshInstanceDesc) * resource.instanceCapacity, 0);
-    };
     void MeshManager::buildMeshDescriptorBuffer(uint32_t frameIdx)
     {
         auto &resource = m_resources.current(frameIdx);
@@ -423,19 +320,16 @@ namespace nitro::renderer
     void MeshManager::deactivateMeshInstance(const MeshInstanceHandle &handle)
     {
         m_instances.deactivate(handle);
-        m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
     };
     void MeshManager::destroy(const MeshInstanceHandle &handle)
     {
         m_instances.free(handle);
-        m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
     };
     bool MeshManager::reactivateMeshInstance(MeshInstanceHandle &handle, MeshInstance &instance)
     {
         MeshInstance copied = instance;
         bool ok = m_instances.reactivate(handle, std::move(copied));
-        if (ok)
-            m_dirtyInstanceBufferMask = (1 << kMaxFramesInFlight) - 1;
+
         return ok;
     }
 
@@ -444,7 +338,6 @@ namespace nitro::renderer
         m_gpuMeshes.clear();
         m_assetHandleToGPUHandle.clear();
         m_instances.clear();
-        m_dirtyInstances.clear();
     };
 
 } // namespace nitro::renderer

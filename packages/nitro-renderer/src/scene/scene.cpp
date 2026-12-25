@@ -388,7 +388,6 @@ namespace nitro::renderer
         if (entity->pointLight)
         {
             calculatePointLightAABB(*entity);
-            m_lightManager->markPointLightDirty(*entity->pointLight);
         }
 
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
@@ -417,7 +416,6 @@ namespace nitro::renderer
         if (entity->meshInstance)
         {
             meshManager->deactivateMeshInstance(*entity->meshInstance);
-            markInstanceIdBuffersDirty();
             decreaseMeshInstanceCount();
         }
         if (entity->pointLight)
@@ -444,7 +442,6 @@ namespace nitro::renderer
         {
             meshManager->reactivateMeshInstance(*ent->meshInstance, *meshInstance);
             increaseMeshInstanceCount();
-            markInstanceIdBuffersDirty();
         }
 
         if (ent->pointLight && pointLight)
@@ -454,62 +451,6 @@ namespace nitro::renderer
         }
 
         m_grid.addEntity(handle, ent->cells);
-    }
-
-    void Scene::flush()
-    {
-        auto frameIdx = m_device->getCurrentFrameIndex();
-        uint8_t bit = 1 << frameIdx;
-
-        if (m_dirtySceneInstanceIdBufferMask & bit)
-        {
-
-            rebuildInstanceIdFrameBuffer(frameIdx);
-            m_dirtySceneInstanceIdBufferMask &= ~bit;
-        }
-    };
-
-    void Scene::rebuildInstanceIdFrameBuffer(uint32_t frameIdx)
-    {
-        auto &resource = m_sceneInstanceIdBuffers.current(frameIdx);
-
-        std::vector<uint32_t> gpuInstanceIds;
-        gpuInstanceIds.reserve(m_meshInstanceCount);
-
-        m_entityStore->forEach([&](const Entity &entity)
-                               {
-        
-            if(!entity.meshInstance)
-                return;
-
-             gpuInstanceIds.push_back(entity.meshInstance.value().index); }
-
-        );
-
-        const size_t needed = gpuInstanceIds.size();
-
-        if (!resource.instanceIdBuffer || needed > resource.capacity)
-        {
-            m_device->waitIdle();
-            if (resource.instanceIdBuffer)
-                m_device->destroy(resource.instanceIdBuffer->getHandle());
-
-            if (needed > resource.capacity)
-            {
-                resource.capacity = std::max(needed * 2, size_t(1024));
-            }
-
-            rhi::BufferDesc desc;
-            desc.size = sizeof(uint32_t) * resource.capacity;
-            desc.storage = rhi::BufferDesc::StorageMode::Dynamic;
-            desc.usage = rhi::BufferDesc::Usage::Storage;
-            desc.initialData = nullptr;
-            resource.instanceIdBuffer = m_device->resolve(m_device->create(desc));
-        }
-
-        if (needed > 0)
-            resource.instanceIdBuffer->upload(gpuInstanceIds.data(),
-                                              sizeof(uint32_t) * needed, 0);
     }
 
     void Scene::serialize(const std::filesystem::path &filepath)
@@ -641,7 +582,7 @@ namespace nitro::renderer
 
             if (version != s_VERSION)
                 throw std::runtime_error("Old scene detected. Rebuild it with the new one");
-            m_device->waitIdle();
+            // m_device->waitIdle();
             clear();
 
             m_assetManager->load(serializer, filepath);
@@ -757,7 +698,6 @@ namespace nitro::renderer
 
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
         m_grid.addEntity(entityHandle, entity->cells);
-        markInstanceIdBuffersDirty();
         increaseMeshInstanceCount();
         return entityHandle;
     };
@@ -864,7 +804,6 @@ namespace nitro::renderer
         if (entity->meshInstance)
         {
             meshManager->destroy(*entity->meshInstance);
-            markInstanceIdBuffersDirty();
             decreaseMeshInstanceCount();
         }
         if (entity->pointLight)

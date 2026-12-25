@@ -670,7 +670,7 @@ namespace nitro::renderer
         if (ImGui::ColorEdit3("Color", &color.r))
         {
             pointLight->color = color;
-            scene.lightManager()->markPointLightDirty(*entity.pointLight);
+           
         }
 
         auto radius = pointLight->radius;
@@ -678,7 +678,7 @@ namespace nitro::renderer
         if (ImGui::DragFloat("Radius", &radius, 0.1f))
         {
             pointLight->radius = radius;
-            scene.lightManager()->markPointLightDirty(*entity.pointLight);
+           
             scene.updateEntity(handle);
         }
 
@@ -687,7 +687,7 @@ namespace nitro::renderer
         if (ImGui::DragFloat("Intensity", &intensity, 0.1f))
         {
             pointLight->intensity = intensity;
-            scene.lightManager()->markPointLightDirty(*entity.pointLight);
+           
         }
     }
     void HierarchyPanel::draw(const RenderContext &ctx, RendererSettings &settings)

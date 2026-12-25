@@ -143,8 +143,8 @@ namespace nitro::studio
           m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
           m_meshManager(std::make_shared<renderer::MeshManager>(m_device, m_assetManager, m_entityStore)),
           m_materialManager(std::make_shared<renderer::MaterialManager>(m_device, m_assetManager, m_gpuResourceCache)),
-          m_lightManager(std::make_shared<renderer::LightManager>(m_device, m_entityStore)),
-          m_scene(m_device, m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
+          m_lightManager(std::make_shared<renderer::LightManager>(m_entityStore)),
+          m_scene(m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
 
     {
 
@@ -183,7 +183,6 @@ namespace nitro::studio
         }
         m_meshManager->buildMegaBuffers();
         m_materialManager->buildMegaMaterialBuffer();
-        m_scene.buildSceneInstanceId();
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
 
@@ -293,8 +292,6 @@ namespace nitro::studio
 
         m_meshManager->flusDirtyMeshInstances();
         m_materialManager->flush();
-        m_lightManager->flush();
-        m_scene.flush();
 
         m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
         m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();

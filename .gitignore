@@ -8,3 +8,4 @@ xcode-build/
 assets/environments/*.hdr
 
 gltf/
+a.*

@@ -33,38 +33,20 @@ namespace nitro::renderer
         OptionalEntityHandle best;
     };
 
-    struct SceneFrameResource
-    {
-        rhi::RHIBuffer *instanceIdBuffer = nullptr;
-        size_t capacity = 1024;
-    };
     struct Scene
     {
 
-        Scene(std::shared_ptr<rhi::RHIDevice> device, std::shared_ptr<MeshManager> meshManager, std::shared_ptr<MaterialManager> materialManager, std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, std::shared_ptr<LightManager> lightManager)
-            : m_device(std::move(device)), meshManager(std::move(meshManager)), materialManager(std::move(materialManager)),
+        Scene(std::shared_ptr<MeshManager> meshManager, std::shared_ptr<MaterialManager> materialManager, std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, std::shared_ptr<LightManager> lightManager)
+            : meshManager(std::move(meshManager)), materialManager(std::move(materialManager)),
               m_commands(EditorCommandStack(*this)),
               m_assetManager(std::move(assetManager)),
               m_entityStore(std::move(entityStore)),
               m_lightManager(std::move(lightManager))
 
         {
-            m_sceneInstanceIdBuffers.create(
-                kMaxFramesInFlight,
-                [](uint32_t frameIdx)
-                {
-                    return SceneFrameResource{};
-                });
         }
 
-        ~Scene()
-        {
-            for (auto &resource : m_sceneInstanceIdBuffers)
-            {
-                if (resource.instanceIdBuffer)
-                    m_device->destroy(resource.instanceIdBuffer->getHandle());
-            }
-        }
+        ~Scene() = default;
 
         void draw(rhi::RHICommandBuffer *cmd, rhi::RHIBuffer *drawCommandsBuffer, rhi::RHIBuffer *drawCountBuffer)
         {
@@ -86,18 +68,8 @@ namespace nitro::renderer
             //     meshManager->instanceCount(),
             //     sizeof(rhi::DrawIndexedIndirectArgs));
         };
-        void buildSceneInstanceId()
-        {
 
-            for (uint32_t i = 0; i < kMaxFramesInFlight; i++)
-            {
-                rebuildInstanceIdFrameBuffer(i);
-            }
-
-            m_dirtySceneInstanceIdBufferMask = 0;
-        }
         uint32_t meshCount() const { return m_meshInstanceCount; }
-        rhi::RHIBuffer *sceneInstanceIdBuffer() const { return m_sceneInstanceIdBuffers.current(m_device->getCurrentFrameIndex()).instanceIdBuffer; }
 
         SpatialGrid &spatialGrid()
         {
@@ -131,7 +103,6 @@ namespace nitro::renderer
         void pushCommand(std::unique_ptr<IEditorCommand> cmd);
         void destroyEntity(const EntityHandle handle);
 
-        void flush();
         OptionalEntityHandle pickEntity(const geometry::Ray &ray);
         void clear();
         void serialize(const std::filesystem::path &filepath);
@@ -149,9 +120,6 @@ namespace nitro::renderer
         static constexpr uint32_t s_VERSION = 2;
 
     private:
-        PerFrame<SceneFrameResource> m_sceneInstanceIdBuffers;
-        uint8_t m_dirtySceneInstanceIdBufferMask = 0;
-        std::shared_ptr<rhi::RHIDevice> m_device;
         SpatialGrid m_grid;
         OptionalEntityHandle m_selectedEntity;
         PickDebug m_lastPick;
@@ -163,12 +131,6 @@ namespace nitro::renderer
         std::shared_ptr<LightManager> m_lightManager;
 
     private:
-        void
-        rebuildInstanceIdFrameBuffer(uint32_t frameIdx);
-        void markInstanceIdBuffersDirty()
-        {
-            m_dirtySceneInstanceIdBufferMask = (1 << kMaxFramesInFlight) - 1;
-        }
         void increaseMeshInstanceCount()
         {
             m_meshInstanceCount++;
