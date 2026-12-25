@@ -54,9 +54,6 @@ namespace nitro::renderer
 
         DirectionalLight directionalLight;
 
-        rhi::RHIBufferHandle lightBuffer;
-        size_t lightCount = 0;
-
         EnvironmentData environment;
     };
 

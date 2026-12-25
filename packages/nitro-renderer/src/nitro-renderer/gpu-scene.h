@@ -20,6 +20,17 @@ namespace nitro::renderer
 
     static_assert(sizeof(GPUMeshInstance) == 144);
 
+    struct GPUPointLight
+    {
+        glm::vec4 position{5.0f, 5.0f, 5.0f, 1.0f};
+        glm::vec4 color{1.0f, 0.0f, 1.0f, 1.0f};
+        float radius = 200.0f;
+        float intensity = 1.0f;
+        float pad[2];
+    };
+
+    static_assert(sizeof(GPUPointLight) == 48);
+
     struct GPUScene
     {
         static constexpr size_t kDefaultCapacity = 1024;
@@ -30,6 +41,7 @@ namespace nitro::renderer
 
         frame::PhysicalBufferHandle pointLights;
         size_t pointLightCapacity = kDefaultCapacity;
+        uint32_t pointLightCount = 0;
 
         void upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
                     const frame::ResourceFrameInfo &info);

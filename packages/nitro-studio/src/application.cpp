@@ -303,10 +303,6 @@ namespace nitro::studio
         m_sceneData.materialBuffer = m_materialManager->getMaterialBuffer()->getHandle();
         m_sceneData.materialTextureLayout = m_materialManager->textureLayout();
         m_sceneData.materialTextureSet = m_materialManager->textureSet();
-
-        m_sceneData.lightBuffer = m_lightManager->getPointLightBuffer()->getHandle();
-
-        m_sceneData.lightCount = m_lightManager->pointLightCount();
         m_sceneData.directionalLight = m_sun;
 
         if (m_pendingEnvironment)

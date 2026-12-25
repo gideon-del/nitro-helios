@@ -52,7 +52,8 @@ namespace nitro::renderer
         r.instances = b.createBuffer(gpuScene.instances);
         r.meshInstanceCount = gpuScene.instanceCount;
         r.materials = imp("Scene/Materials", data.materialBuffer);
-        r.lights = imp("Scene/Lights", data.lightBuffer);
+        r.lights = b.createBuffer(gpuScene.pointLights);
+        r.lightCount = gpuScene.pointLightCount;
 
         if (data.environment.valid())
         {

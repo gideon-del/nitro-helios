@@ -32,6 +32,7 @@ namespace nitro::renderer
         uint32_t meshInstanceCount = 0;
         frame::LogicalBufferHandle materials;
         frame::LogicalBufferHandle lights;
+        uint32_t lightCount = 0;
 
         frame::LogicalTextureHandle environment;
         frame::LogicalTextureHandle irradiance;

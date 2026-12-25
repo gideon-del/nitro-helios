@@ -5,19 +5,23 @@ namespace nitro::renderer
     void GPUScene::upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
                           const frame::ResourceFrameInfo &info)
     {
-        rhi::BufferDesc instanceDesc;
-        instanceDesc.storage = rhi::BufferDesc::StorageMode::Shared;
-        instanceDesc.usage = rhi::BufferDesc::Usage::Storage;
+        rhi::BufferDesc sharedDesc;
+        sharedDesc.storage = rhi::BufferDesc::StorageMode::Shared;
+        sharedDesc.usage = rhi::BufferDesc::Usage::Storage;
 
-        frame::GPUResourceOptions instanceOptions;
-        instanceOptions.scope = frame::ResourceScope::Global;
-        instanceOptions.instanceType = frame::ResourceInstanceType::PerFrame;
-        instanceOptions.lifetime = frame::ResourceLifetimeType::Persistent;
+        frame::GPUResourceOptions perFrameOptions;
+        perFrameOptions.scope = frame::ResourceScope::Global;
+        perFrameOptions.instanceType = frame::ResourceInstanceType::PerFrame;
+        perFrameOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         if (snapshot.instances.size() > meshInstanceCapacity)
             meshInstanceCapacity = snapshot.instances.size() * 2;
 
-        instances = resources.createBuffer("GPUScene/Instance", instanceDesc, frame::ResourceSize::bufferAbsolute(meshInstanceCapacity * sizeof(GPUMeshInstance)), instanceOptions);
+        if (snapshot.pointLights.size() > pointLightCapacity)
+            pointLightCapacity = snapshot.pointLights.size() * 2;
+
+        instances = resources.createBuffer("GPUScene/Instance", sharedDesc, frame::ResourceSize::bufferAbsolute(meshInstanceCapacity * sizeof(GPUMeshInstance)), perFrameOptions);
+        pointLights = resources.createBuffer("GPUScene/PointLight", sharedDesc, frame::ResourceSize::bufferAbsolute(pointLightCapacity * sizeof(GPUPointLight)), perFrameOptions);
 
         resources.build();
 
@@ -35,5 +39,21 @@ namespace nitro::renderer
         }
 
         instanceCount = uint32_t(snapshot.instances.size());
+
+        auto *gpuPointLights = static_cast<GPUPointLight *>(resources.get(pointLights, info)->mapped());
+
+        for (auto &pointLightData : snapshot.pointLights)
+        {
+
+            GPUPointLight pointLight;
+            pointLight.position = pointLightData.position;
+            pointLight.color = pointLightData.color;
+            pointLight.intensity = pointLightData.intensity;
+            pointLight.radius = pointLightData.radius;
+
+            *gpuPointLights++ = pointLight;
+        }
+
+        pointLightCount = uint32_t(snapshot.pointLights.size());
     }
 } // namespace nitro::renderer
