@@ -4,7 +4,7 @@
 namespace nitro::renderer
 {
 
-    enum class EmitterType : uint32_t
+    enum class EmitterTypeS : uint32_t
     {
         Continuous = 0,
         Burst = 1
@@ -32,7 +32,7 @@ namespace nitro::renderer
         float hasFired = 0.0f;
         float swayAmplitude = 0.0f;
         float swayFrequency = 0.0f;
-        EmitterType type = EmitterType::Continuous;
+        EmitterTypeS type = EmitterTypeS::Continuous;
         float _pads;
     };
     class ParticleEmitterSystem

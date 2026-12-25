@@ -141,7 +141,7 @@ namespace nitro::studio
           m_assetManager(std::make_shared<assets::AssetManager>()),
           m_entityStore(std::make_shared<renderer::EntityStore>()),
           m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
-          m_meshManager(std::make_shared<renderer::MeshManager>(m_device, m_assetManager, m_entityStore)),
+          m_meshManager(std::make_shared<renderer::MeshManager>(m_assetManager, m_entityStore, m_renderer)),
           m_materialManager(std::make_shared<renderer::MaterialManager>(m_device, m_assetManager, m_gpuResourceCache)),
           m_lightManager(std::make_shared<renderer::LightManager>(m_entityStore)),
           m_scene(m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
@@ -181,7 +181,7 @@ namespace nitro::studio
         {
             // addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
         }
-        m_meshManager->buildMegaBuffers();
+       
         m_materialManager->buildMegaMaterialBuffer();
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
@@ -286,12 +286,7 @@ namespace nitro::studio
             nitro::log::info(kLogCategory, "Saved scene to {}", std::filesystem::absolute(m_scenePath.data()).string());
         }
 
-        m_meshManager->flusDirtyMeshInstances();
         m_materialManager->flush();
-
-        m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
-        m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();
-        m_sceneData.meshBuffer = m_meshManager->descriptorBuffer()->getHandle();
 
         m_sceneData.materialBuffer = m_materialManager->getMaterialBuffer()->getHandle();
         m_sceneData.materialTextureLayout = m_materialManager->textureLayout();
@@ -305,6 +300,7 @@ namespace nitro::studio
             bakeEnvironment(m_hdrFiles[m_selectedHdr]);
             m_pendingEnvironment = false;
         }
+
         m_sceneData.environment = m_environment;
 
         auto snapshot = m_extractor.extract(m_scene, m_emitters);

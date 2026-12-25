@@ -361,12 +361,12 @@ namespace nitro::renderer
                             emitterTypes,
                             IM_ARRAYSIZE(emitterTypes)))
                     {
-                        emitter.type = static_cast<EmitterType>(currentEmitterType);
+                        emitter.type = static_cast<EmitterTypeS>(currentEmitterType);
 
                         system.syncFieldToGPU(emitterBuffer, i, offsetof(EmitterDesc, type),
                                               &emitter.type, sizeof(uint32_t));
                     }
-                    if (emitter.type == EmitterType::Burst)
+                    if (emitter.type == EmitterTypeS::Burst)
                     {
                         if (ImGui::SliderFloat("Burst Count", &emitter.burstCount, 1.0f, 10000.0f))
                         {
@@ -442,8 +442,6 @@ namespace nitro::renderer
 
         auto entity = ctx.scene->entityStore()->get(selectedEntity.value());
 
-        // auto gpuMesh = ctx.scene->meshManager->getGPUMesh(instance->mesh);
-        // auto mesh = ctx.scene->assetManager()->getAsset(gpuMesh->meshHandle);
         ImGui::Text("Entity: %s", entity->name.c_str());
         ImGui::Text("Entity ID %s", entity->id.toString().c_str());
 
@@ -670,7 +668,6 @@ namespace nitro::renderer
         if (ImGui::ColorEdit3("Color", &color.r))
         {
             pointLight->color = color;
-           
         }
 
         auto radius = pointLight->radius;
@@ -678,7 +675,7 @@ namespace nitro::renderer
         if (ImGui::DragFloat("Radius", &radius, 0.1f))
         {
             pointLight->radius = radius;
-           
+
             scene.updateEntity(handle);
         }
 
@@ -687,7 +684,6 @@ namespace nitro::renderer
         if (ImGui::DragFloat("Intensity", &intensity, 0.1f))
         {
             pointLight->intensity = intensity;
-           
         }
     }
     void HierarchyPanel::draw(const RenderContext &ctx, RendererSettings &settings)
@@ -742,37 +738,6 @@ namespace nitro::renderer
             else if (result == NFD_ERROR)
                 log::error("renderer", "NFD OpenDialog error: {}", NFD::GetError());
         }
-        // ImGui::Text("%zu instances", ids.size());
-        // ImGui::Separator();
-
-        // ImGuiListClipper clipper;
-        // clipper.Begin(static_cast<int>(ids.size()));
-        // while (clipper.Step())
-        // {
-        //     for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
-        //     {
-        //         auto handle = ids[i];
-        //         auto *instance = scene.meshManager->getMeshInstance(handle);
-        //         if (!instance)
-        //             continue;
-        //         auto gpuMesh = scene.meshManager->getGPUMesh(instance->mesh);
-        //         auto mesh = scene.assetManager()->getAsset(gpuMesh->meshHandle);
-
-        //         const char *name = (mesh && !mesh->name.empty())
-        //                                ? mesh->name.c_str()
-        //                                : "(unnamed)";
-
-        //         bool isSelected = selected.has_value() && selected.value().index == handle.index;
-
-        //         ImGui::PushID(static_cast<int>(handle.index));
-        //         if (ImGui::Selectable(name, isSelected))
-        //             scene.setSelectedInstance(handle);
-
-        //         if (isSelected && ImGui::IsWindowAppearing())
-        //             ImGui::SetScrollHereY();
-        //         ImGui::PopID();
-        //     }
-        // }
 
         ImGui::End();
     }

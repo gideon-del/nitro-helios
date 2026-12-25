@@ -3,6 +3,7 @@
 #include "nitro-frame/view/render-view.h"
 #include "nitro-renderer/render-result.h"
 #include "nitro-renderer/scene-snapshot.h"
+#include "nitro-renderer/mesh.h"
 #include <memory>
 
 namespace nitro::rhi
@@ -33,6 +34,8 @@ namespace nitro::renderer
         explicit SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal);
         ~SceneRenderer();
 
+        GPUMeshHandle createMesh(const MeshDesc &desc);
+        void destroyMesh(const GPUMeshHandle handle);
         frame::RenderViewHandle createView(const Extent2D &extent, PipelineKind pipeline = PipelineKind::Deferred);
         void setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline);
         void resize(frame::RenderViewHandle view, const Extent2D &extent);

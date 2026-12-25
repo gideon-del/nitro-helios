@@ -43,10 +43,6 @@ namespace nitro::renderer
     struct SceneRenderData
     {
 
-        rhi::RHIBufferHandle vertexBuffer;
-        rhi::RHIBufferHandle indexBuffer;
-        rhi::RHIBufferHandle meshBuffer;
-
         std::span<const rhi::RHITextureHandle> materialTextures;
         rhi::RHIBufferHandle materialBuffer;
         rhi::RHIDescriptorLayoutHandle materialTextureLayout;

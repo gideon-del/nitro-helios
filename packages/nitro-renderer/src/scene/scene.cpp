@@ -502,10 +502,10 @@ namespace nitro::renderer
                         if (meshInstance)
                         {
                             auto &instanceJSON = entityJSON["meshInstance"];
-                            auto gpuMesh = meshManager->getGPUMesh(meshInstance->mesh);
-                            if (gpuMesh)
+                            auto assetHandle = meshManager->assetOf(meshInstance->mesh);
+                            if (assetHandle)
                             {
-                                instanceJSON["mesh"] = m_assetManager->assetIdToJSON(gpuMesh->meshHandle);
+                                instanceJSON["mesh"] = m_assetManager->assetIdToJSON(*assetHandle);
 
                                 auto material = materialManager->getAssetHandle(meshInstance->material);
 
@@ -660,7 +660,7 @@ namespace nitro::renderer
                 }
             }
 
-            meshManager->buildMegaBuffers();
+           
             materialManager->buildMegaMaterialBuffer();
             return true;
         }
@@ -714,13 +714,13 @@ namespace nitro::renderer
         if (!instance)
             return;
 
-        auto gpuMesh = meshManager->getGPUMesh(instance->mesh);
-        if (!gpuMesh)
+        auto assetHandle = meshManager->assetOf(instance->mesh);
+        if (!assetHandle)
         {
             return;
         }
 
-        auto cpuMesh = m_assetManager->getAsset(gpuMesh->meshHandle);
+        auto cpuMesh = m_assetManager->getAsset(*assetHandle);
         if (!cpuMesh)
         {
             return;

@@ -111,7 +111,14 @@ namespace nitro::renderer
 
     SceneRenderer::SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : m_impl(std::make_unique<SceneRenderer::Impl>(device, shaderDir, isMetal)) {}
     SceneRenderer::~SceneRenderer() = default;
-
+    GPUMeshHandle SceneRenderer::createMesh(const MeshDesc &desc)
+    {
+        return m_impl->meshStore.create(desc);
+    }
+    void SceneRenderer::destroyMesh(const GPUMeshHandle handle)
+    {
+        m_impl->meshStore.destroy(handle);
+    }
     frame::RenderViewHandle SceneRenderer::createView(const Extent2D &extent, PipelineKind pipeline)
     {
 
