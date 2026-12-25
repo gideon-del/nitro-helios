@@ -38,7 +38,6 @@ namespace nitro::tests
         void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) override {}
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1) override {}
 
-        void copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer) override {}
         void copyTextureToTexture(RHITexture *src, RHITexture *dst) override {}
         FrameStats getFrameStats() override
         {
@@ -54,5 +53,6 @@ namespace nitro::tests
     protected:
         void emitBarriers(std::span<const ResolvedTextureBarrier> textures, std::span<const ResolvedBufferBarrier> buffers) override {}
         void emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions) override {};
+        void emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions) override {};
     };
 } // namespace nitro::tests

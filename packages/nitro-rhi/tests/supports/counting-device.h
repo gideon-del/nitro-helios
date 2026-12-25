@@ -56,8 +56,9 @@ namespace nitro::tests
             m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         }
         ~CountingDevice() override {}
-        RHISwapchain *createSwapchain(RHISurface *surface) override { return nullptr; }
-
+        RHISurface *createSurface(const NativeSurfaceDesc &desc) override { return nullptr; }
+        RHISwapchain *createSwapchain(RHISurface &surface) override { return nullptr; }
+        void imguiInit(RHISurface &surface) override {}
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override
         {
             ++m_layoutCreates;
@@ -182,7 +183,7 @@ namespace nitro::tests
             auto handle = m_computePipelines.add(std::move(pipeline));
 
             assignHandle(*resolve(handle), handle);
-            m_graphicPiplineCreates++;
+            m_computePiplineCreates++;
             return handle;
         }
 
@@ -227,7 +228,7 @@ namespace nitro::tests
         void endCommandBuffer(RHICommandBuffer *cmd) override {}
 
         void beginImGuiFrame() override {};
-        void endImGuiFrame() override {};
+
         void drawImGui(RHICommandBuffer *cmd) override {};
 
         RHIHeapHandle create(const HeapDesc &desc) override

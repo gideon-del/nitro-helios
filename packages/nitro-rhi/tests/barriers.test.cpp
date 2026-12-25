@@ -193,7 +193,8 @@ TEST_CASE("Discard")
     REQUIRE(textureBarriers.size() == 1);
     auto firstBarrier = textureBarriers[0];
 
-    CHECK(firstBarrier.from == rhi::ResourceState::Undefined);
+    CHECK(firstBarrier.from == rhi::ResourceState::ShaderRead);
+    CHECK(firstBarrier.discard == true);
 }
 TEST_CASE("Buffer barrier")
 {

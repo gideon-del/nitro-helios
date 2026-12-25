@@ -42,7 +42,7 @@ file(GLOB_RECURSE NITRO_RENDERER_TESTS CONFIGURE_DEPENDS
 
   add_executable(nitro-renderer-tests ${NITRO_RENDERER_TESTS})
 target_link_libraries(nitro-renderer-tests PRIVATE nitro-renderer Catch2::Catch2WithMain )
-  target_include_directories(nitro-renderer-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_include_directories(nitro-renderer-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
   include(Catch)
   catch_discover_tests(nitro-renderer-tests)
 

@@ -117,19 +117,19 @@ TEST_CASE("Cache should return different pipeline")
     }
     SECTION("Layouts swapped")
     {
-        tests::FakeDescriptorLayout firstLayout;
-        tests::FakeDescriptorLayout secondLayout;
+        rhi::RHIDescriptorLayoutHandle first{1, 1};
+        rhi::RHIDescriptorLayoutHandle second{2, 1};
         rhi::PipelineCache cache{device};
         rhi::PipelineDesc firstDesc;
         firstDesc.layouts = {
-            firstLayout.getHandle(),
-            secondLayout.getHandle()};
+            first,
+            second};
         auto a = cache.get(firstDesc);
 
         rhi::PipelineDesc secondDesc;
         secondDesc.layouts = {
-            secondLayout.getHandle(),
-            firstLayout.getHandle(),
+            second,
+            first,
         };
 
         auto b = cache.get(secondDesc);
