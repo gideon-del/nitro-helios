@@ -20,6 +20,7 @@ namespace nitro::rhi
 {
     class RHICommandBuffer;
     class RHIDevice;
+    class RHITimer;
 
 }
 

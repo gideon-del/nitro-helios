@@ -299,14 +299,10 @@ namespace nitro::studio
         m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
         m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();
         m_sceneData.meshBuffer = m_meshManager->descriptorBuffer()->getHandle();
-        m_sceneData.meshInstanceBuffer = m_meshManager->instanceBuffer()->getHandle();
-        m_sceneData.meshInstanceCount = m_meshManager->instanceCount();
 
         m_sceneData.materialBuffer = m_materialManager->getMaterialBuffer()->getHandle();
         m_sceneData.materialTextureLayout = m_materialManager->textureLayout();
         m_sceneData.materialTextureSet = m_materialManager->textureSet();
-
-        m_sceneData.sceneInstanceIdBuffer = m_scene.sceneInstanceIdBuffer()->getHandle();
 
         m_sceneData.lightBuffer = m_lightManager->getPointLightBuffer()->getHandle();
 

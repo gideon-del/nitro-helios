@@ -2,7 +2,6 @@
 
 #include <nitro-rhi/rhi-command-buffer.h>
 #include <nitro-geometry/geometry.h>
-#include <nitro-renderer/nitro-renderer.h>
 #include <glm/gtc/matrix_transform.hpp>
 #ifdef USE_METAL
 #include <nitro-rhi-backends/metal/metal-device.h>

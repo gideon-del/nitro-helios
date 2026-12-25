@@ -29,7 +29,7 @@ namespace nitro::renderer
         frame::LogicalBufferHandle indices;
         frame::LogicalBufferHandle meshes;
         frame::LogicalBufferHandle instances;
-        frame::LogicalBufferHandle sceneInstanceIds;
+        uint32_t meshInstanceCount = 0;
         frame::LogicalBufferHandle materials;
         frame::LogicalBufferHandle lights;
 

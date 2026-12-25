@@ -54,12 +54,10 @@ layout(std430, set=0,binding = 4) buffer DrawCount {
 layout(std430, set=0,binding = 5) buffer DrawCommands {
     DrawIndexedIndirectCommand commands[];
 };
-layout(std430, set=0,binding = 6) buffer SceneInstanceIdBuffet {
-    uint sceneInstanceIds[];
-};
-layout( set=0,binding = 7) uniform sampler2D hizDepth;
 
-layout(std430, set = 0, binding = 8) buffer CullStatsBuffer { CullStats stats; };
+layout( set=0,binding = 6) uniform sampler2D hizDepth;
+
+layout(std430, set = 0, binding = 7) buffer CullStatsBuffer { CullStats stats; };
 
 struct Frustum {
  vec4 planes[6];
@@ -189,8 +187,8 @@ if(id >= objectCount) return;
 atomicAdd(stats.totalObjects, 1u);
  
 
-uint globalInstanceId = sceneInstanceIds[id];
-MeshInstance instance = meshInstances[globalInstanceId];
+
+MeshInstance instance = meshInstances[id];
 MeshDescriptor desc = meshDescriptors[instance.meshId];
 
 vec3 worldMin= vec3(FLT_MAX);
@@ -253,7 +251,7 @@ cmd.indexCount = lod.indexCount;
 cmd.instanceCount = visible ? 1u : 0u;
 cmd.firstIndex = lod.indexOffset;
 cmd.vertexOffset = int(desc.vertexOffset);
-cmd.firstInstance = globalInstanceId;
+cmd.firstInstance = id;
 
     uint slot =  atomicAdd(count, 1u);
     commands[slot] = cmd;

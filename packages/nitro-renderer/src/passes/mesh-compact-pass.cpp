@@ -42,15 +42,12 @@ namespace nitro::renderer
             {rhi::RHIDescriptorBinding::Type::StorageBuffer,
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
              5},
-            {rhi::RHIDescriptorBinding::Type::StorageBuffer,
-             rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             6},
             {rhi::RHIDescriptorBinding::Type::Sampler,
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             7},
+             6},
             {rhi::RHIDescriptorBinding::Type::StorageBuffer,
              rhi::RHIDescriptorBinding::ShaderStage::Compute,
-             8},
+             7},
         };
         auto *layout = ctx.layouts.get(bindings);
 
@@ -83,7 +80,7 @@ namespace nitro::renderer
         passCtx.cmd.fillBuffer(drawCountBuffer, 0, 4, 0); })
             .write(drawCountHandle, rhi::ResourceState::CopyDst);
 
-        assert(ctx.sceneData.meshInstanceCount <= kMaxDrawCommands && "raise kMaxDrawCommands or add growth");
+        assert(ctx.scene.meshInstanceCount <= kMaxDrawCommands && "raise kMaxDrawCommands or add growth");
 
         rhi::BufferDesc drawCommandDesc;
         drawCommandDesc.storage = rhi::BufferDesc::StorageMode::GPU;
@@ -128,7 +125,7 @@ namespace nitro::renderer
 
         CullParamsUBO pc;
 
-        pc.objectCount = ctx.sceneData.meshInstanceCount;
+        pc.objectCount = ctx.scene.meshInstanceCount;
         pc.frustumCullEnabled = params.frustumCull ? 1 : 0;
         pc.lodEnabled = params.lodEnabled ? 1 : 0;
         pc.occlusionCullEnabled = params.occlusion ? 1 : 0;
@@ -147,7 +144,6 @@ namespace nitro::renderer
 
         auto meshesHandle = ctx.scene.meshes;
         auto instancesHandle = ctx.scene.instances;
-        auto instanceIdsHandle = ctx.scene.sceneInstanceIds;
 
         auto sampler = ctx.samplers.nearestClamp;
 
@@ -171,14 +167,14 @@ namespace nitro::renderer
                                       descriptorSet->writeBuffer(p.resources.get(instancesHandle), 3);
                                       descriptorSet->writeBuffer(p.resources.get(drawCountHandle), 4);
                                       descriptorSet->writeBuffer(p.resources.get(drawCommandHandle), 5);
-                                      descriptorSet->writeBuffer(p.resources.get(instanceIdsHandle), 6);
-                                      descriptorSet->writeBuffer(p.resources.get(cullHandle), 8);
+                
+                                      descriptorSet->writeBuffer(p.resources.get(cullHandle), 7);
 
                                       rhi::TextureBinding binding;
                                       binding.texture = p.resources.get(hiz ?hiz->texture :hizHandle);
                                       binding.sampler = sampler;
 
-                                      descriptorSet->writeTexture(binding, 7, rhi::ImageLayout::ShaderReadOnly);
+                                      descriptorSet->writeTexture(binding, 6, rhi::ImageLayout::ShaderReadOnly);
                                       descriptorSet->commit();
 
                                       uint32_t groupSize = std::max((pc.objectCount + 63) / 64, 1u);
@@ -188,7 +184,6 @@ namespace nitro::renderer
                                       p.cmd.dispatch(groupSize, 1, 1); })
             .read(ctx.scene.meshes, rhi::ResourceState::ShaderRead)
             .read(ctx.scene.instances, rhi::ResourceState::ShaderRead)
-            .read(ctx.scene.sceneInstanceIds, rhi::ResourceState::ShaderRead)
             .read(hiz ? hiz->texture : hizHandle, rhi::ResourceState::ShaderRead)
             .write(drawCountHandle, rhi::ResourceState::ShaderWrite)
             .write(drawCommandHandle, rhi::ResourceState::ShaderWrite)
@@ -200,7 +195,7 @@ namespace nitro::renderer
             .drawCount = drawCountHandle,
             .cullStatHandle = ctx.builder.get(cullHandle)->physicalHandle};
 
-        output.maxDrawCount = ctx.sceneData.meshInstanceCount;
+        output.maxDrawCount = ctx.scene.meshInstanceCount;
 
         return output;
     }

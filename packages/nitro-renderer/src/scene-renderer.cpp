@@ -10,6 +10,8 @@
 #include "nitro-rhi/rhi-device.h"
 #include "nitro-frame/view/view-system.h"
 #include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/gpu-scene.h"
+
 #include <unordered_map>
 namespace nitro::renderer
 {
@@ -24,7 +26,7 @@ namespace nitro::renderer
         throw std::runtime_error("unknown PipelineKind");
     }
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData *data)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene)
     {
         SceneGraphResources r{};
         auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
@@ -44,23 +46,20 @@ namespace nitro::renderer
         r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
         r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
 
-        if (!data)
-            return r;
+        r.vertices = imp("Scene/Vertices", data.vertexBuffer);
+        r.indices = imp("Scene/Indices", data.indexBuffer);
+        r.meshes = imp("Scene/Meshes", data.meshBuffer);
+        r.instances = b.createBuffer(gpuScene.instances);
+        r.meshInstanceCount = gpuScene.instanceCount;
+        r.materials = imp("Scene/Materials", data.materialBuffer);
+        r.lights = imp("Scene/Lights", data.lightBuffer);
 
-        r.vertices = imp("Scene/Vertices", data->vertexBuffer);
-        r.indices = imp("Scene/Indices", data->indexBuffer);
-        r.meshes = imp("Scene/Meshes", data->meshBuffer);
-        r.instances = imp("Scene/Instances", data->meshInstanceBuffer);
-        r.sceneInstanceIds = imp("Scene/SceneInstanceIds", data->sceneInstanceIdBuffer);
-        r.materials = imp("Scene/Materials", data->materialBuffer);
-        r.lights = imp("Scene/Lights", data->lightBuffer);
-
-        if (data->environment.valid())
+        if (data.environment.valid())
         {
-            r.environment = impTexture("Scene/Environment", data->environment.environment);
-            r.irradiance = impTexture("Scene/Irradiance", data->environment.irradiance);
-            r.prefilter = impTexture("Scene/Prefilter", data->environment.prefiltered);
-            r.brdfLUT = impTexture("Scene/BRDFLUT", data->environment.brdfLut);
+            r.environment = impTexture("Scene/Environment", data.environment.environment);
+            r.irradiance = impTexture("Scene/Irradiance", data.environment.irradiance);
+            r.prefilter = impTexture("Scene/Prefilter", data.environment.prefiltered);
+            r.brdfLUT = impTexture("Scene/BRDFLUT", data.environment.brdfLut);
         }
 
         return r;
@@ -84,6 +83,7 @@ namespace nitro::renderer
         ParticleSystem particleSystem;
 
         SceneRenderData renderData;
+        GPUScene gpuScene;
         Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : device(device), defaultSamplers(device.defaultSamplers()), defaults(device), layoutCache(device), pipelineCache(device), resourceManager(device), viewSystem(resourceManager), shaderLocator(shaderDir, isMetal)
         {
         }
@@ -136,9 +136,20 @@ namespace nitro::renderer
 
     SceneFrameResult SceneRenderer::prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo)
     {
-        frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
-
         assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
+        frame::ResourceFrameInfo resourceFrameInfo{
+            .rhiFrame = m_impl->device.getCurrentFrameIndex(),
+            .viewFrame = uint32_t(frameInfo.frameNumber),
+            .globalFrame = uint32_t(frameInfo.frameNumber),
+            .viewHandle = frame::RenderViewHandle{}};
+        frame::GraphExecuteInfo executeInfo{
+            .cmd = frameInfo.cmd,
+            .view = nullptr,
+            .frameInfo = resourceFrameInfo,
+            .timer = frameInfo.timer};
+
+        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo);
         SceneContext ctx{
             .builder = graphBuilder,
             .pipelines = m_impl->pipelineCache,
@@ -152,16 +163,7 @@ namespace nitro::renderer
         m_impl->particleSystem.update(snapshot.emitters, frameInfo.simulationDeltaTime, snapshot.resetParticles);
 
         m_impl->particleSystem.declare(ctx);
-        frame::ResourceFrameInfo resourceFrameInfo{
-            .rhiFrame = m_impl->device.getCurrentFrameIndex(),
-            .viewFrame = uint32_t(frameInfo.frameNumber),
-            .globalFrame = uint32_t(frameInfo.frameNumber),
-            .viewHandle = frame::RenderViewHandle{}};
-        frame::GraphExecuteInfo executeInfo{
-            .cmd = frameInfo.cmd,
-            .view = nullptr,
-            .frameInfo = resourceFrameInfo,
-            .timer = frameInfo.timer};
+
         m_impl->renderGraphExecutor.prepare(graphBuilder, m_impl->resourceManager, executeInfo);
         m_impl->renderGraphExecutor.run(graphBuilder, executeInfo);
         SceneFrameResult result;
@@ -201,7 +203,7 @@ namespace nitro::renderer
             .pipelines = m_impl->pipelineCache,
             .layouts = m_impl->layoutCache,
             .shaders = m_impl->shaderLocator,
-            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,&m_impl->renderData),
+            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene ),
             .samplers = m_impl->defaultSamplers,
             .sceneData = m_impl->renderData,
             .deltaTime = frameParams.deltaTime,

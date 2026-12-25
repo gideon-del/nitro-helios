@@ -1,4 +1,5 @@
 {
   "cSpell.words": ["cofactor", "slerp"],
   "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"
+  // "C_Cpp.intelliSenseEngine": "disabled"
 }

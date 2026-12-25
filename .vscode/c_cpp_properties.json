@@ -5,6 +5,7 @@
       "includePath": [
         "${workspaceFolder}/**",
         "${workspaceFolder}/**/include",
+        "${workspaceFolder}/**/src/**/**",
         "${workspaceFolder}/packages/nitro-rhi/include",
         "/opt/homebrew/opt/glfw/include",
         "${workspaceFolder}/packages/nitro-rhi-backends/include/",

@@ -46,9 +46,6 @@ namespace nitro::renderer
         rhi::RHIBufferHandle vertexBuffer;
         rhi::RHIBufferHandle indexBuffer;
         rhi::RHIBufferHandle meshBuffer;
-        rhi::RHIBufferHandle meshInstanceBuffer;
-        size_t meshInstanceCount = 0;
-        rhi::RHIBufferHandle sceneInstanceIdBuffer;
 
         std::span<const rhi::RHITextureHandle> materialTextures;
         rhi::RHIBufferHandle materialBuffer;
