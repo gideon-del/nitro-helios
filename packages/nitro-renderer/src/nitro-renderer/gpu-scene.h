@@ -2,6 +2,7 @@
 #include "nitro-frame/resources/resource-types.h"
 #include "nitro-frame/resources/resource-manager.h"
 #include "nitro-renderer/scene-snapshot.h"
+#include "nitro-renderer/mesh-store.h"
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <bitset>
@@ -45,7 +46,7 @@ namespace nitro::renderer
         uint32_t pointLightCount = 0;
 
         void upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
-                    const frame::ResourceFrameInfo &info);
+                    const frame::ResourceFrameInfo &info, const MeshStore &meshStore);
 
     private:
         struct UploadState
@@ -55,6 +56,7 @@ namespace nitro::renderer
         };
         UploadState m_meshInstance;
         UploadState m_pointLight;
+        uint64_t m_meshVersion = 0;
     };
 
 } // namespace nitro::renderer

@@ -247,7 +247,7 @@ namespace nitro::renderer
         return m_instances.get(handle);
     }
 
-        void MeshManager::flusDirtyMeshInstances()
+    void MeshManager::flusDirtyMeshInstances()
     {
         auto frameIdx = m_device->getCurrentFrameIndex();
         const uint8_t bit = 1 << frameIdx;
@@ -289,8 +289,6 @@ namespace nitro::renderer
             auto mesh = m_assetManager->getAsset(meshInfo.meshHandle);
             assert(mesh != nullptr);
             MeshDescriptor descriptor{};
-            descriptor.indexOffset = meshInfo.meshLod[MESH_LOD_COUT - 1].indexOffset;
-            // descriptor.indexCount = static_cast<uint32_t>(meshInfo.mesh.indices.size());
             descriptor.vertexOffset = meshInfo.vertexOffset;
             descriptor.aabbMax = mesh->aabbMax;
             descriptor.aabbMin = mesh->aabbMin;

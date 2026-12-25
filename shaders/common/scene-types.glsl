@@ -13,13 +13,11 @@ struct MeshLOD {
 
 struct MeshDescriptor {
  uint vertexOffset;
-    uint indexOffset;
-    uint indexCount;
-    float _pad1;
+   float _pad0, _pad1, _pad2;
     vec3 aabbMin;
     float boundingSphereRadius;
     vec3 aabbMax;
-    float _pad2;
+    float _pad3;
     MeshLOD lods[4];
        
 };

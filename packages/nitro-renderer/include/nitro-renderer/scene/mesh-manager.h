@@ -35,9 +35,7 @@ namespace nitro::renderer
     struct alignas(16) MeshDescriptor
     {
         uint32_t vertexOffset;
-        uint32_t indexOffset;
-        uint32_t indexCount;
-        float _pad1;
+        float _pad1[3];
         glm::vec3 aabbMin = glm::vec3(0);
         float boundingSphereRadius = 0.0f;
         glm::vec3 aabbMax = glm::vec3(0);

@@ -1,7 +1,7 @@
 #pragma once
 #include "handle.h"
 #include <cstddef>
-#include <vector>
+#include <deque>
 #include <new>
 #include <utility>
 
@@ -19,8 +19,8 @@ namespace nitro
             bool alive = false;
         };
 
-        std::vector<Slot> m_slots;
-        std::vector<uint32_t> m_free;
+        std::deque<Slot> m_slots;
+        std::deque<uint32_t> m_free;
 
     public:
         ResourcePool() = default;
@@ -146,7 +146,7 @@ namespace nitro
         void clear()
         {
             m_free.clear();
-            for (uint32_t i = 0; i < m_slots.size(); ++i)
+            for (uint32_t i = uint32_t(m_slots.size()); i-- > 0;)
             {
                 auto &s = m_slots[i];
                 if (s.alive)

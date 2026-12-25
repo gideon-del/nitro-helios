@@ -4,7 +4,7 @@
 namespace nitro::renderer
 {
     void GPUScene::upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
-                          const frame::ResourceFrameInfo &info)
+                          const frame::ResourceFrameInfo &info, const MeshStore &meshStore)
     {
         rhi::BufferDesc sharedDesc;
         sharedDesc.storage = rhi::BufferDesc::StorageMode::Shared;
@@ -32,10 +32,11 @@ namespace nitro::renderer
 
         resources.build();
 
-        if (m_meshInstance.version != snapshot.meshInstanceVersion)
+        if (m_meshInstance.version != snapshot.meshInstanceVersion || m_meshVersion != meshStore.version())
         {
             m_meshInstance.dirty.set();
             m_meshInstance.version = snapshot.meshInstanceVersion;
+            m_meshVersion = meshStore.version();
         }
         if (m_pointLight.version != snapshot.pointLightVersion)
         {
@@ -46,8 +47,11 @@ namespace nitro::renderer
         if (m_meshInstance.dirty.test(info.rhiFrame))
         {
             auto *gpuInstances = static_cast<GPUMeshInstance *>(resources.get(instances, info)->mapped());
+            instanceCount = 0;
             for (auto &instanceData : snapshot.instances)
             {
+                if (!meshStore.contains(instanceData.mesh))
+                    continue;
 
                 GPUMeshInstance meshInstance;
                 meshInstance.meshId = instanceData.mesh.index;
@@ -56,12 +60,11 @@ namespace nitro::renderer
                 meshInstance.normalTransform = glm::transpose(glm::inverse(instanceData.modelTransform));
 
                 *gpuInstances++ = meshInstance;
+                instanceCount++;
             }
             m_meshInstance.dirty.reset(info.rhiFrame);
             log::info("renderer", "Uploaded GPU Instance buffer");
         }
-
-        instanceCount = uint32_t(snapshot.instances.size());
 
         if (m_pointLight.dirty.test(info.rhiFrame))
         {

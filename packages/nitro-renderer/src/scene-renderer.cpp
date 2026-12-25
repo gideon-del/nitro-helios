@@ -11,6 +11,7 @@
 #include "nitro-frame/view/view-system.h"
 #include "nitro-renderer/stage-outputs.h"
 #include "nitro-renderer/gpu-scene.h"
+#include "nitro-renderer/mesh-store.h"
 
 #include <unordered_map>
 namespace nitro::renderer
@@ -26,7 +27,7 @@ namespace nitro::renderer
         throw std::runtime_error("unknown PipelineKind");
     }
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene, const MeshStore &meshStore)
     {
         SceneGraphResources r{};
         auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
@@ -46,9 +47,9 @@ namespace nitro::renderer
         r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
         r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
 
-        r.vertices = imp("Scene/Vertices", data.vertexBuffer);
-        r.indices = imp("Scene/Indices", data.indexBuffer);
-        r.meshes = imp("Scene/Meshes", data.meshBuffer);
+        r.vertices = imp("Scene/Vertices", meshStore.vertexHandle());
+        r.indices = imp("Scene/Indices", meshStore.indexHandle());
+        r.meshes = imp("Scene/Meshes", meshStore.descriptorHandle());
         r.instances = b.createBuffer(gpuScene.instances);
         r.meshInstanceCount = gpuScene.instanceCount;
         r.materials = imp("Scene/Materials", data.materialBuffer);
@@ -85,7 +86,16 @@ namespace nitro::renderer
 
         SceneRenderData renderData;
         GPUScene gpuScene;
-        Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : device(device), defaultSamplers(device.defaultSamplers()), defaults(device), layoutCache(device), pipelineCache(device), resourceManager(device), viewSystem(resourceManager), shaderLocator(shaderDir, isMetal)
+        MeshStore meshStore;
+        Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal)
+            : device(device), defaultSamplers(device.defaultSamplers()),
+              defaults(device),
+              layoutCache(device),
+              pipelineCache(device),
+              resourceManager(device),
+              viewSystem(resourceManager),
+              shaderLocator(shaderDir, isMetal),
+              meshStore(device)
         {
         }
         ~Impl()
@@ -138,19 +148,16 @@ namespace nitro::renderer
     SceneFrameResult SceneRenderer::prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo)
     {
         assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        m_impl->meshStore.flush();
         frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
         frame::ResourceFrameInfo resourceFrameInfo{
             .rhiFrame = m_impl->device.getCurrentFrameIndex(),
             .viewFrame = uint32_t(frameInfo.frameNumber),
             .globalFrame = uint32_t(frameInfo.frameNumber),
             .viewHandle = frame::RenderViewHandle{}};
-        frame::GraphExecuteInfo executeInfo{
-            .cmd = frameInfo.cmd,
-            .view = nullptr,
-            .frameInfo = resourceFrameInfo,
-            .timer = frameInfo.timer};
 
-        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo);
+        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo, m_impl->meshStore);
+
         SceneContext ctx{
             .builder = graphBuilder,
             .pipelines = m_impl->pipelineCache,
@@ -164,6 +171,12 @@ namespace nitro::renderer
         m_impl->particleSystem.update(snapshot.emitters, frameInfo.simulationDeltaTime, snapshot.resetParticles);
 
         m_impl->particleSystem.declare(ctx);
+
+        frame::GraphExecuteInfo executeInfo{
+            .cmd = frameInfo.cmd,
+            .view = nullptr,
+            .frameInfo = resourceFrameInfo,
+            .timer = frameInfo.timer};
 
         m_impl->renderGraphExecutor.prepare(graphBuilder, m_impl->resourceManager, executeInfo);
         m_impl->renderGraphExecutor.run(graphBuilder, executeInfo);
@@ -204,7 +217,7 @@ namespace nitro::renderer
             .pipelines = m_impl->pipelineCache,
             .layouts = m_impl->layoutCache,
             .shaders = m_impl->shaderLocator,
-            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene ),
+            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene, m_impl->meshStore ),
             .samplers = m_impl->defaultSamplers,
             .sceneData = m_impl->renderData,
             .deltaTime = frameParams.deltaTime,
