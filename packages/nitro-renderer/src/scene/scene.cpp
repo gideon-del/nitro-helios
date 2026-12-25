@@ -382,12 +382,13 @@ namespace nitro::renderer
         if (entity->meshInstance)
         {
             calculateMeshInstanceAABB(*entity);
-            meshManager->markMeshInstanceAsDirty(*entity->meshInstance);
+            markInstancesChanged();
         }
 
         if (entity->pointLight)
         {
             calculatePointLightAABB(*entity);
+            markLightsChanged();
         }
 
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
@@ -416,12 +417,12 @@ namespace nitro::renderer
         if (entity->meshInstance)
         {
             meshManager->deactivateMeshInstance(*entity->meshInstance);
-            decreaseMeshInstanceCount();
+            markInstancesChanged();
         }
         if (entity->pointLight)
         {
             m_lightManager->deactivateSlot(*entity->pointLight);
-            decreaseLightCount();
+            markLightsChanged();
         }
 
         if (m_selectedEntity && m_selectedEntity == handle)
@@ -441,13 +442,13 @@ namespace nitro::renderer
         if (ent->meshInstance && meshInstance)
         {
             meshManager->reactivateMeshInstance(*ent->meshInstance, *meshInstance);
-            increaseMeshInstanceCount();
+            markInstancesChanged();
         }
 
         if (ent->pointLight && pointLight)
         {
             m_lightManager->reactivateSlot(*ent->pointLight, *pointLight);
-            increaseLightCount();
+            markLightsChanged();
         }
 
         m_grid.addEntity(handle, ent->cells);
@@ -698,7 +699,7 @@ namespace nitro::renderer
 
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
         m_grid.addEntity(entityHandle, entity->cells);
-        increaseMeshInstanceCount();
+        markInstancesChanged();
         return entityHandle;
     };
 
@@ -757,7 +758,7 @@ namespace nitro::renderer
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
 
         m_grid.addEntity(entityHandle, entity->cells);
-        increaseLightCount();
+        markLightsChanged();
 
         return entityHandle;
     }
@@ -804,12 +805,12 @@ namespace nitro::renderer
         if (entity->meshInstance)
         {
             meshManager->destroy(*entity->meshInstance);
-            decreaseMeshInstanceCount();
+            markInstancesChanged();
         }
         if (entity->pointLight)
         {
             m_lightManager->destroy(*entity->pointLight);
-            decreaseLightCount();
+            markLightsChanged();
         }
 
         if (m_selectedEntity && m_selectedEntity == handle)

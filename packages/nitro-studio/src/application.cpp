@@ -279,10 +279,6 @@ namespace nitro::studio
         if (std::exchange(m_pendingLoad, false))
         {
             m_scene.load(std::filesystem::absolute(m_scenePath.data()));
-
-            auto snapshot = m_extractor.extract(m_scene, m_emitters);
-
-            log::info(kLogCategory, "{} instances and {}  point lights", snapshot.instances.size(), snapshot.pointLights.size());
         }
         if (std::exchange(m_pendingSave, false))
         {

@@ -44,6 +44,8 @@ namespace nitro::studio
         snapshot.instances = m_instances;
         snapshot.pointLights = m_pointLights;
         snapshot.emitters = emitters;
+        snapshot.meshInstanceVersion = scene.meshInstanceVersion();
+        snapshot.pointLightVersion = scene.lightVersion();
 
         return snapshot;
     }

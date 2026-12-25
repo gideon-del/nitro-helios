@@ -48,27 +48,6 @@ namespace nitro::renderer
 
         ~Scene() = default;
 
-        void draw(rhi::RHICommandBuffer *cmd, rhi::RHIBuffer *drawCommandsBuffer, rhi::RHIBuffer *drawCountBuffer)
-        {
-
-            cmd->bindVertexBuffer(meshManager->getVertexMegaBuffer());
-            cmd->bindIndexBuffer(meshManager->getIndexMegaBuffer());
-
-            cmd->drawIndexedIndirect(
-                drawCommandsBuffer,
-                0,
-                m_meshInstanceCount,
-                sizeof(rhi::DrawIndexedIndirectArgs));
-
-            // cmd->drawIndexedIndirectCount(
-            //     drawCommandsBuffer,
-            //     0,
-            //     drawCountBuffer,
-            //     0,
-            //     meshManager->instanceCount(),
-            //     sizeof(rhi::DrawIndexedIndirectArgs));
-        };
-
         uint32_t meshCount() const { return m_meshInstanceCount; }
 
         SpatialGrid &spatialGrid()
@@ -116,6 +95,8 @@ namespace nitro::renderer
         EntityHandle addPointLightEntity(EntityID &id, float radius, float intensity, glm::vec3 color);
 
         void clearPointLights();
+        uint64_t meshInstanceVersion() const { return m_instanceVersion; }
+        uint64_t lightVersion() const { return m_lightVersion; }
         static constexpr uint32_t s_MAX_DRAW_COMMANDS = 100000;
         static constexpr uint32_t s_VERSION = 2;
 
@@ -129,27 +110,11 @@ namespace nitro::renderer
         uint32_t m_meshInstanceCount = 0;
         uint32_t m_lightCount = 0;
         std::shared_ptr<LightManager> m_lightManager;
+        uint64_t m_instanceVersion = 1;
+        uint64_t m_lightVersion = 1;
 
-    private:
-        void increaseMeshInstanceCount()
-        {
-            m_meshInstanceCount++;
-        }
-        void decreaseMeshInstanceCount()
-        {
-            if (m_meshInstanceCount > 0)
-                m_meshInstanceCount--;
-        }
-
-        void increaseLightCount()
-        {
-            m_lightCount++;
-        }
-        void decreaseLightCount()
-        {
-            if (m_lightCount > 0)
-                m_lightCount--;
-        }
+        void markInstancesChanged() { m_instanceVersion++; }
+        void markLightsChanged() { m_lightVersion++; }
 
         void calculateMeshInstanceAABB(Entity &entity);
         void calculatePointLightAABB(Entity &entity);

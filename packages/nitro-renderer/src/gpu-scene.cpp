@@ -1,4 +1,5 @@
 #include "nitro-renderer/gpu-scene.h"
+#include "nitro-core/logs/logs.h"
 
 namespace nitro::renderer
 {
@@ -15,43 +16,71 @@ namespace nitro::renderer
         perFrameOptions.lifetime = frame::ResourceLifetimeType::Persistent;
 
         if (snapshot.instances.size() > meshInstanceCapacity)
+        {
             meshInstanceCapacity = snapshot.instances.size() * 2;
+            m_meshInstance.dirty.set();
+        }
 
         if (snapshot.pointLights.size() > pointLightCapacity)
+        {
             pointLightCapacity = snapshot.pointLights.size() * 2;
+            m_pointLight.dirty.set();
+        }
 
         instances = resources.createBuffer("GPUScene/Instance", sharedDesc, frame::ResourceSize::bufferAbsolute(meshInstanceCapacity * sizeof(GPUMeshInstance)), perFrameOptions);
         pointLights = resources.createBuffer("GPUScene/PointLight", sharedDesc, frame::ResourceSize::bufferAbsolute(pointLightCapacity * sizeof(GPUPointLight)), perFrameOptions);
 
         resources.build();
 
-        auto *gpuInstances = static_cast<GPUMeshInstance *>(resources.get(instances, info)->mapped());
-        for (auto &instanceData : snapshot.instances)
+        if (m_meshInstance.version != snapshot.meshInstanceVersion)
         {
+            m_meshInstance.dirty.set();
+            m_meshInstance.version = snapshot.meshInstanceVersion;
+        }
+        if (m_pointLight.version != snapshot.pointLightVersion)
+        {
+            m_pointLight.dirty.set();
+            m_pointLight.version = snapshot.pointLightVersion;
+        }
 
-            GPUMeshInstance meshInstance;
-            meshInstance.meshId = instanceData.mesh.index;
-            meshInstance.materialId = instanceData.material.isValid() ? instanceData.material.index : INVALID_RESOURCE_INDEX;
-            meshInstance.modelTransform = instanceData.modelTransform;
-            meshInstance.normalTransform = glm::transpose(glm::inverse(instanceData.modelTransform));
+        if (m_meshInstance.dirty.test(info.rhiFrame))
+        {
+            auto *gpuInstances = static_cast<GPUMeshInstance *>(resources.get(instances, info)->mapped());
+            for (auto &instanceData : snapshot.instances)
+            {
 
-            *gpuInstances++ = meshInstance;
+                GPUMeshInstance meshInstance;
+                meshInstance.meshId = instanceData.mesh.index;
+                meshInstance.materialId = instanceData.material.isValid() ? instanceData.material.index : INVALID_RESOURCE_INDEX;
+                meshInstance.modelTransform = instanceData.modelTransform;
+                meshInstance.normalTransform = glm::transpose(glm::inverse(instanceData.modelTransform));
+
+                *gpuInstances++ = meshInstance;
+            }
+            m_meshInstance.dirty.reset(info.rhiFrame);
+            log::info("renderer", "Uploaded GPU Instance buffer");
         }
 
         instanceCount = uint32_t(snapshot.instances.size());
 
-        auto *gpuPointLights = static_cast<GPUPointLight *>(resources.get(pointLights, info)->mapped());
-
-        for (auto &pointLightData : snapshot.pointLights)
+        if (m_pointLight.dirty.test(info.rhiFrame))
         {
+            auto *gpuPointLights = static_cast<GPUPointLight *>(resources.get(pointLights, info)->mapped());
 
-            GPUPointLight pointLight;
-            pointLight.position = pointLightData.position;
-            pointLight.color = pointLightData.color;
-            pointLight.intensity = pointLightData.intensity;
-            pointLight.radius = pointLightData.radius;
+            for (auto &pointLightData : snapshot.pointLights)
+            {
 
-            *gpuPointLights++ = pointLight;
+                GPUPointLight pointLight;
+                pointLight.position = pointLightData.position;
+                pointLight.color = pointLightData.color;
+                pointLight.intensity = pointLightData.intensity;
+                pointLight.radius = pointLightData.radius;
+
+                *gpuPointLights++ = pointLight;
+            }
+
+            m_pointLight.dirty.reset(info.rhiFrame);
+            log::info("renderer", "Uploaded GPU Point light buffer");
         }
 
         pointLightCount = uint32_t(snapshot.pointLights.size());

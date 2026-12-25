@@ -4,6 +4,7 @@
 #include "nitro-renderer/scene-snapshot.h"
 #include <glm/glm.hpp>
 #include <cstdint>
+#include <bitset>
 namespace nitro::renderer
 {
     static constexpr uint32_t INVALID_RESOURCE_INDEX = 0xFFFFFFFFu;
@@ -45,6 +46,15 @@ namespace nitro::renderer
 
         void upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
                     const frame::ResourceFrameInfo &info);
+
+    private:
+        struct UploadState
+        {
+            uint64_t version = 0;
+            std::bitset<rhi::kMaxFramesInFlight> dirty;
+        };
+        UploadState m_meshInstance;
+        UploadState m_pointLight;
     };
 
 } // namespace nitro::renderer
