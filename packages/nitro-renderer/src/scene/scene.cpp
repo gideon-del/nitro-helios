@@ -7,6 +7,7 @@
 #include "json.hpp"
 #include "nitro-core/logs/logs.h"
 #include "nitro-core/timers/stop-watch.h"
+#include <map>
 namespace nitro::renderer
 {
 
@@ -104,6 +105,95 @@ namespace nitro::renderer
 
         return ext.Get("specularTexture").Get("index").GetNumberAsInt();
     }
+
+    static geometry::Mesh readPrimitive(const tinygltf::Model &model, const tinygltf::Primitive &primitive, int primitiveIdx, std::string name)
+    {
+
+        std::vector<geometry::Vertex> vertices;
+        std::vector<uint32_t> indices;
+
+        const auto &positionAccessor = model.accessors[primitive.attributes.at("POSITION")];
+        const auto &normalAccessor = model.accessors[primitive.attributes.at("NORMAL")];
+        const auto &uvAccessor = model.accessors[primitive.attributes.at("TEXCOORD_0")];
+
+        std::vector<glm::vec3> positions(positionAccessor.count);
+        std::vector<glm::vec3> normals(normalAccessor.count);
+        std::vector<glm::vec2> uvs(uvAccessor.count);
+
+        for (int i = 0; i < positionAccessor.count; i++)
+            positions[i] = read_vec3(positionAccessor, model, i);
+
+        for (int i = 0; i < normalAccessor.count; i++)
+            normals[i] = read_vec3(normalAccessor, model, i);
+
+        for (int i = 0; i < uvAccessor.count; i++)
+            uvs[i] = read_vec2(uvAccessor, model, i);
+
+        bool hasTangent = primitive.attributes.count("TANGENT");
+        std::vector<glm::vec4> tangents;
+        if (hasTangent)
+        {
+            tangents.resize(model.accessors[primitive.attributes.at("TANGENT")].count);
+
+            for (int i = 0; i < tangents.size(); i++)
+                tangents[i] = read_vec4(model.accessors[primitive.attributes.at("TANGENT")], model, i);
+            auto tangentT1 = std::chrono::high_resolution_clock::now();
+        }
+
+        vertices.reserve(positionAccessor.count);
+
+        for (int i = 0; i < positionAccessor.count; i++)
+        {
+            geometry::Vertex vertex;
+            vertex.pos = glm::vec4(positions[i], 1.0);
+            vertex.normal = normals[i];
+            vertex.uv = uvs[i];
+            if (hasTangent)
+                vertex.tangent = tangents[i];
+            vertices.push_back(vertex);
+        }
+
+        const tinygltf::Accessor &indicesAccessor = model.accessors[primitive.indices];
+        const tinygltf::BufferView &bufferView = model.bufferViews[indicesAccessor.bufferView];
+        const tinygltf::Buffer &buffer = model.buffers[bufferView.buffer];
+        const uint8_t *data = buffer.data.data() + bufferView.byteOffset + indicesAccessor.byteOffset;
+
+        indices.resize(indicesAccessor.count);
+
+        if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT)
+        {
+            memcpy(indices.data(), data, indicesAccessor.count * sizeof(uint32_t));
+        }
+        else
+        {
+            for (size_t i = 0; i < indicesAccessor.count; i++)
+            {
+                uint32_t index;
+                switch (indicesAccessor.componentType)
+                {
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
+                    index = *reinterpret_cast<const uint8_t *>(data + i);
+                    break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
+                    index = *reinterpret_cast<const uint16_t *>(data + i * sizeof(uint16_t));
+                    break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
+                    index = *reinterpret_cast<const uint32_t *>(data + i * sizeof(uint32_t));
+                    break;
+                default:
+                    throw std::runtime_error("Unsupported index component type");
+                }
+                indices[i] = index;
+            }
+        }
+
+        geometry::Mesh mesh;
+        mesh.name = name;
+        mesh.vertices = std::move(vertices);
+        mesh.indices = std::move(indices);
+
+        return mesh;
+    }
     geometry::AABB Scene::loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device)
     {
         tinygltf::TinyGLTF loader;
@@ -184,12 +274,9 @@ namespace nitro::renderer
         }
 
         log::info("renderer", "Loaded {} materials in {:.1f}s", model.materials.size(), stopwatch.elapsedMs() / 1000.0);
-        auto t1 = std::chrono::high_resolution_clock::now();
-        auto ms = [](auto a, auto b)
-        {
-            return std::chrono::duration<double, std::milli>(b - a).count();
-        };
+
         std::function<void(int, geometry::MeshTransformation)> walkNode;
+        std::map<std::pair<int, int>, GPUMeshHandle> meshCache;
         walkNode = [&](int nodeIdx, geometry::MeshTransformation parentTransform)
         {
             const auto &node = model.nodes[nodeIdx];
@@ -207,99 +294,21 @@ namespace nitro::renderer
             {
                 const auto &nodeMesh = model.meshes[node.mesh];
                 int primitiveIdx = 0;
+
                 for (auto &primitive : nodeMesh.primitives)
                 {
-
-                    std::vector<geometry::Vertex> vertices;
-                    std::vector<uint32_t> indices;
-
-                    const auto &positionAccessor = model.accessors[primitive.attributes.at("POSITION")];
-                    const auto &normalAccessor = model.accessors[primitive.attributes.at("NORMAL")];
-                    const auto &uvAccessor = model.accessors[primitive.attributes.at("TEXCOORD_0")];
-
-                    std::vector<glm::vec3> positions(positionAccessor.count);
-                    std::vector<glm::vec3> normals(normalAccessor.count);
-                    std::vector<glm::vec2> uvs(uvAccessor.count);
-
-                    for (int i = 0; i < positionAccessor.count; i++)
-                        positions[i] = read_vec3(positionAccessor, model, i);
-
-                    for (int i = 0; i < normalAccessor.count; i++)
-                        normals[i] = read_vec3(normalAccessor, model, i);
-
-                    for (int i = 0; i < uvAccessor.count; i++)
-                        uvs[i] = read_vec2(uvAccessor, model, i);
-
-                    bool hasTangent = primitive.attributes.count("TANGENT");
-                    std::vector<glm::vec4> tangents;
-                    if (hasTangent)
+                    std::pair<int, int> key = {node.mesh, primitiveIdx};
+                    std::string name = nodeMesh.name;
+                    if (name.empty())
+                        name = "Primitive " + std::to_string(primitiveIdx) + " [mat " + std::to_string(primitive.material) + "]";
+                    if (auto it = meshCache.find(key); it == meshCache.end())
                     {
-                        tangents.resize(model.accessors[primitive.attributes.at("TANGENT")].count);
 
-                        for (int i = 0; i < tangents.size(); i++)
-                            tangents[i] = read_vec4(model.accessors[primitive.attributes.at("TANGENT")], model, i);
-                        auto tangentT1 = std::chrono::high_resolution_clock::now();
-                    }
-
-                    vertices.reserve(positionAccessor.count);
-
-                    for (int i = 0; i < positionAccessor.count; i++)
-                    {
-                        geometry::Vertex vertex;
-                        vertex.pos = glm::vec4(positions[i], 1.0);
-                        vertex.normal = normals[i];
-                        vertex.uv = uvs[i];
-                        if (hasTangent)
-                            vertex.tangent = tangents[i];
-                        vertices.push_back(vertex);
-                    }
-
-                    const tinygltf::Accessor &indicesAccessor = model.accessors[primitive.indices];
-                    const tinygltf::BufferView &bufferView = model.bufferViews[indicesAccessor.bufferView];
-                    const tinygltf::Buffer &buffer = model.buffers[bufferView.buffer];
-                    const uint8_t *data = buffer.data.data() + bufferView.byteOffset + indicesAccessor.byteOffset;
-
-                    indices.resize(indicesAccessor.count);
-
-                    if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT)
-                    {
-                        memcpy(indices.data(), data, indicesAccessor.count * sizeof(uint32_t));
-                    }
-                    else
-                    {
-                        for (size_t i = 0; i < indicesAccessor.count; i++)
-                        {
-                            uint32_t index;
-                            switch (indicesAccessor.componentType)
-                            {
-                            case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
-                                index = *reinterpret_cast<const uint8_t *>(data + i);
-                                break;
-                            case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
-                                index = *reinterpret_cast<const uint16_t *>(data + i * sizeof(uint16_t));
-                                break;
-                            case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
-                                index = *reinterpret_cast<const uint32_t *>(data + i * sizeof(uint32_t));
-                                break;
-                            default:
-                                throw std::runtime_error("Unsupported index component type");
-                            }
-                            indices[i] = index;
-                        }
-                    }
-
-                    geometry::Mesh mesh;
-                    mesh.vertices = vertices;
-                    mesh.indices = indices;
-                    mesh.name = nodeMesh.name;
-
-                    if (mesh.name.empty())
-                    {
-                        mesh.name = "Primitive " + std::to_string(primitiveIdx) + " [mat " + std::to_string(primitive.material) + "]";
+                        meshCache[key] = meshManager->addMesh(std::move(readPrimitive(model, primitive, primitiveIdx, name)));
                     }
                     auto material = (primitive.material >= 0) ? materialIndices[primitive.material] : GPUMaterialHandle{};
-                    auto name = mesh.name;
-                    auto meshId = meshManager->addMesh(mesh);
+
+                    auto meshId = meshCache[key];
 
                     auto handle = addMeshEntity(meshId, material, transformation, name);
 
@@ -501,10 +510,10 @@ namespace nitro::renderer
                         auto meshInstance = meshManager->getMeshInstance(*entity.meshInstance);
                         if (meshInstance)
                         {
-                            auto &instanceJSON = entityJSON["meshInstance"];
                             auto assetHandle = meshManager->assetOf(meshInstance->mesh);
                             if (assetHandle)
                             {
+                                auto &instanceJSON = entityJSON["meshInstance"];
                                 instanceJSON["mesh"] = m_assetManager->assetIdToJSON(*assetHandle);
 
                                 auto material = materialManager->getAssetHandle(meshInstance->material);
@@ -553,6 +562,9 @@ namespace nitro::renderer
     {
         m_grid.clear();
         m_entityStore->clear();
+
+        markInstancesChanged();
+        markLightsChanged();
         m_selectedEntity = std::nullopt;
         m_lastPick = PickDebug{};
         m_assetManager->clear();
@@ -660,7 +672,6 @@ namespace nitro::renderer
                 }
             }
 
-           
             materialManager->buildMegaMaterialBuffer();
             return true;
         }
