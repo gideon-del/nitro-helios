@@ -1,15 +1,15 @@
 #pragma once
 #include "nitro-rhi/rhi-device.h"
-#include "nitro-renderer/scene/light-manager.h"
-#include "nitro-renderer/scene/mesh-manager.h"
-#include "nitro-renderer/scene/material-manager.h"
-#include "nitro-renderer/scene/entity-store.h"
-#include "nitro-renderer/scene/scene.h"
+#include "nitro-studio/scene/light-manager.h"
+#include "nitro-studio/scene/mesh-manager.h"
+#include "nitro-studio/scene/material-manager.h"
+#include "nitro-studio/scene/entity-store.h"
+#include "nitro-studio/scene/scene.h"
 #include "nitro-assets/manager.h"
 #include "nitro-geometry/camera.h"
 #include "nitro-geometry/aabb.h"
 #include "nitro-core/types/size.h"
-#include "nitro-renderer/cache/gpu-resource-cache.h"
+#include "nitro-studio/cache/gpu-resource-cache.h"
 #include "nitro-studio/camera-controller.h"
 #include "nitro-renderer/scene-renderer.h"
 #include "nitro-renderer/particles/particle-type.h"
@@ -103,14 +103,14 @@ namespace nitro::studio
         rhi::RHISwapchain *m_swapchain = nullptr;
 
         std::shared_ptr<assets::AssetManager> m_assetManager;
-        std::shared_ptr<renderer::EntityStore> m_entityStore;
+        std::shared_ptr<EntityStore> m_entityStore;
 
-        std::shared_ptr<renderer::GPUResourceCache> m_gpuResourceCache;
-        std::shared_ptr<renderer::MeshManager> m_meshManager;
-        std::shared_ptr<renderer::MaterialManager> m_materialManager;
-        std::shared_ptr<renderer::LightManager> m_lightManager;
+        std::shared_ptr<GPUResourceCache> m_gpuResourceCache;
+        std::shared_ptr<MeshManager> m_meshManager;
+        std::shared_ptr<MaterialManager> m_materialManager;
+        std::shared_ptr<LightManager> m_lightManager;
 
-        renderer::Scene m_scene;
+        Scene m_scene;
 
         SceneExtractor m_extractor;
 

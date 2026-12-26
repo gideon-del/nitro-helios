@@ -1,9 +1,9 @@
-#include "nitro-renderer/scene/material-manager.h"
+#include "nitro-studio/scene/material-manager.h"
 #include "nitro-rhi/rhi-constants.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
-    MaterialManager::MaterialManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<GPUResourceCache> gpuResourceCache, SceneRenderer &renderer)
+    MaterialManager::MaterialManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<GPUResourceCache> gpuResourceCache, renderer::SceneRenderer &renderer)
         : m_renderer(renderer),
           m_assetManager(std::move(assetManager)),
           m_gpuResourceCache(gpuResourceCache)
@@ -12,10 +12,10 @@ namespace nitro::renderer
 
     MaterialManager::~MaterialManager() = default;
 
-    MaterialDesc MaterialManager::createDesc(const assets::Material &asset)
+    renderer::MaterialDesc MaterialManager::createDesc(const assets::Material &asset)
     {
 
-        MaterialDesc desc;
+        renderer::MaterialDesc desc;
 
         auto handleOf = [&](assets::TextureHandle texture, rhi::TextureDesc::ImageFormat format)
         {
@@ -35,7 +35,7 @@ namespace nitro::renderer
 
         return desc;
     }
-    GPUMaterialHandle MaterialManager::addMaterial(const assets::MaterialAssetHandle &handle)
+    renderer::GPUMaterialHandle MaterialManager::addMaterial(const assets::MaterialAssetHandle &handle)
     {
 
         auto material = m_assetManager->getAsset(handle);
@@ -54,7 +54,7 @@ namespace nitro::renderer
         return gpuHandle;
     };
 
-    void MaterialManager::update(const GPUMaterialHandle handle, const assets::Material &asset)
+    void MaterialManager::update(const renderer::GPUMaterialHandle handle, const assets::Material &asset)
     {
         auto assetHandle = getAssetHandle(handle);
 
@@ -71,13 +71,13 @@ namespace nitro::renderer
         m_renderer.updateMaterial(handle, createDesc(*material));
     }
 
-    const assets::Material *MaterialManager::getAsset(const GPUMaterialHandle handle)
+    const assets::Material *MaterialManager::getAsset(const renderer::GPUMaterialHandle handle)
     {
         auto assetHandle = getAssetHandle(handle);
 
         return assetHandle ? m_assetManager->getAsset(*assetHandle) : nullptr;
     }
-    std::optional<assets::MaterialAssetHandle> MaterialManager::getAssetHandle(const GPUMaterialHandle &handle)
+    std::optional<assets::MaterialAssetHandle> MaterialManager::getAssetHandle(const renderer::GPUMaterialHandle &handle)
     {
         auto it = m_gpuToAsset.find(handle);
         return it == m_gpuToAsset.end() ? std::nullopt : std::optional{it->second};
@@ -93,4 +93,4 @@ namespace nitro::renderer
         m_gpuToAsset.clear();
         m_gpuResourceCache->clear();
     }
-} // namespace nitro::renderer
+} // namespace nitro::studio

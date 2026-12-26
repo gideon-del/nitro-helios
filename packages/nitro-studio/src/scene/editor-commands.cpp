@@ -1,7 +1,7 @@
-#include "nitro-renderer/scene/editor-commands.h"
-#include "nitro-renderer/scene/scene.h"
+#include "nitro-studio/scene/editor-commands.h"
+#include "nitro-studio/scene/scene.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     void EditorCommandStack::push(Command cmd)
@@ -179,4 +179,4 @@ namespace nitro::renderer
         s.reclaimEntitySlot(m_handle);
     };
 
-} // namespace nitro::renderer
+} // namespace nitro::studio

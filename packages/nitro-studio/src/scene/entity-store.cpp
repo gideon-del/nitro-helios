@@ -1,6 +1,6 @@
-#include "nitro-renderer/scene/entity-store.h"
+#include "nitro-studio/scene/entity-store.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     EntityHandle EntityStore::create(std::string name)
     {
@@ -82,4 +82,4 @@ namespace nitro::renderer
         m_byId.clear();
     }
 
-} // namespace nitro::renderer
+} // namespace nitro::studio

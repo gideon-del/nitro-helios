@@ -2,7 +2,7 @@
 #include <cmath>
 #include "unordered_map"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     struct GridCellCoord
     {
@@ -22,4 +22,4 @@ namespace nitro::renderer
             return std::hash<uint64_t>{}(key);
         };
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

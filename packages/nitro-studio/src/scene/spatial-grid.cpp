@@ -1,11 +1,11 @@
-#include "nitro-renderer/scene/spatial-grid.h"
+#include "nitro-studio/scene/spatial-grid.h"
 #include <cmath>
 #include <algorithm>
 #include <iostream>
 #include <unordered_set>
 #include "nitro-core/logs/logs.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     SpatialGrid::SpatialGrid(float cellSize) : m_cellSize(cellSize) {};
     const GridCellCoord SpatialGrid::worldToCell(glm::vec3 pos)
@@ -131,4 +131,4 @@ namespace nitro::renderer
     {
         m_cells.clear();
     }
-} // namespace nitro::renderer
+} // namespace nitro::studio

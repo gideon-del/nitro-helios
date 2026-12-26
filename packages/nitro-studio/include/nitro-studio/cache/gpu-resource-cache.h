@@ -2,7 +2,7 @@
 #include "nitro-rhi/rhi.h"
 #include "nitro-assets/manager.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     struct GPUTextureCacheKey
     {
@@ -83,4 +83,4 @@ namespace nitro::renderer
             m_textures.clear();
         }
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

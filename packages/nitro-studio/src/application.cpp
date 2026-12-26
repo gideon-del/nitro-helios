@@ -32,7 +32,7 @@ namespace nitro::studio
     };
     static const auto kEmitterPresets = emitterPresets();
 
-    static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
+    static void addRandomSpheres(uint32_t count, float areaSize, Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
         std::uniform_real_distribution<float> pos(-areaSize, areaSize);
@@ -63,7 +63,7 @@ namespace nitro::studio
         return v * glm::mix(glm::vec3(1.0f), rgb, s);
     }
 
-    static void addOcclusionTestScene(renderer::Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
+    static void addOcclusionTestScene(Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
                                       renderer::GPUMaterialHandle material, uint32_t gridSize, float spacing, float radius)
     {
         scene.addMeshEntity(wall, material,
@@ -79,7 +79,7 @@ namespace nitro::studio
             }
     }
 
-    static void addLantern(renderer::Scene &scene, renderer::EntityStore &entityStore, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
+    static void addLantern(Scene &scene, EntityStore &entityStore, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
     {
 
         geometry::MeshTransformation transform;
@@ -97,7 +97,7 @@ namespace nitro::studio
         }
     }
 
-    static void addLanternLight(renderer::Scene &scene, renderer::EntityStore &store, glm::vec3 position)
+    static void addLanternLight(Scene &scene, EntityStore &store, glm::vec3 position)
     {
         auto handle = scene.addPointLightEntity(18.0f, 300.0f, glm::vec3(1.0f, 0.6f, 0.2f));
         if (auto *e = store.get(handle))
@@ -139,11 +139,11 @@ namespace nitro::studio
           m_device(createDevice(m_backend, m_window.get())),
           m_renderer(*m_device.get(), std::string(SHADER_DIR), m_backend == Backend::Metal),
           m_assetManager(std::make_shared<assets::AssetManager>()),
-          m_entityStore(std::make_shared<renderer::EntityStore>()),
-          m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
-          m_meshManager(std::make_shared<renderer::MeshManager>(m_assetManager, m_entityStore, m_renderer)),
-          m_materialManager(std::make_shared<renderer::MaterialManager>(m_assetManager, m_gpuResourceCache, m_renderer)),
-          m_lightManager(std::make_shared<renderer::LightManager>(m_entityStore)),
+          m_entityStore(std::make_shared<EntityStore>()),
+          m_gpuResourceCache(std::make_shared<GPUResourceCache>(m_device)),
+          m_meshManager(std::make_shared<MeshManager>(m_assetManager, m_entityStore, m_renderer)),
+          m_materialManager(std::make_shared<MaterialManager>(m_assetManager, m_gpuResourceCache, m_renderer)),
+          m_lightManager(std::make_shared<LightManager>(m_entityStore)),
           m_scene(m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
 
     {
@@ -195,8 +195,8 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();

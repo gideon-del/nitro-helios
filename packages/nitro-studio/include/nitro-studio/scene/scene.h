@@ -8,13 +8,13 @@
 #include "nitro-geometry/aabb.h"
 #include "editor-commands.h"
 #include "nitro-assets/manager.h"
-#include "nitro-renderer/cache/gpu-resource-cache.h"
+#include "nitro-studio/cache/gpu-resource-cache.h"
 #include "entity-store.h"
 #include "light-manager.h"
 #include <filesystem>
 #include "nitro-rhi/rhi-constants.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     namespace DebugColor
@@ -89,8 +89,8 @@ namespace nitro::renderer
         std::shared_ptr<MeshManager> meshManager;
         std::shared_ptr<MaterialManager> materialManager;
 
-        EntityHandle addMeshEntity(GPUMeshHandle mesh, GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
-        EntityHandle addMeshEntity(EntityID &id, GPUMeshHandle mesh, GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
+        EntityHandle addMeshEntity(renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
+        EntityHandle addMeshEntity(EntityID &id, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
         EntityHandle addPointLightEntity(float radius, float intensity, glm::vec3 color);
         EntityHandle addPointLightEntity(EntityID &id, float radius, float intensity, glm::vec3 color);
 
@@ -119,4 +119,4 @@ namespace nitro::renderer
         void calculateMeshInstanceAABB(Entity &entity);
         void calculatePointLightAABB(Entity &entity);
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

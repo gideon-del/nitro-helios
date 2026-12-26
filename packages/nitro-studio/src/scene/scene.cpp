@@ -1,6 +1,6 @@
 #define TINYGLTF_NO_STB_IMAGE_WRITE
 #include "tiny_gltf.h"
-#include <nitro-renderer/scene/scene.h>
+#include <nitro-studio/scene/scene.h>
 #include <chrono>
 #include <unordered_set>
 #include "nitro-geometry/utils.h"
@@ -8,7 +8,7 @@
 #include "nitro-core/logs/logs.h"
 #include "nitro-core/timers/stop-watch.h"
 #include <map>
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     using json = nlohmann::json;
@@ -212,7 +212,7 @@ namespace nitro::renderer
             throw std::runtime_error("Failed to load tiny gltf file at " + filePath);
 
         const auto &defaultScene = model.scenes[model.defaultScene];
-        std::vector<GPUMaterialHandle> materialIndices;
+        std::vector<renderer::GPUMaterialHandle> materialIndices;
 
         geometry::AABB bounds;
         auto t0 = std::chrono::high_resolution_clock::now();
@@ -276,7 +276,7 @@ namespace nitro::renderer
         log::info("renderer", "Loaded {} materials in {:.1f}s", model.materials.size(), stopwatch.elapsedMs() / 1000.0);
 
         std::function<void(int, geometry::MeshTransformation)> walkNode;
-        std::map<std::pair<int, int>, GPUMeshHandle> meshCache;
+        std::map<std::pair<int, int>, renderer::GPUMeshHandle> meshCache;
         walkNode = [&](int nodeIdx, geometry::MeshTransformation parentTransform)
         {
             const auto &node = model.nodes[nodeIdx];
@@ -306,7 +306,7 @@ namespace nitro::renderer
 
                         meshCache[key] = meshManager->addMesh(std::move(readPrimitive(model, primitive, primitiveIdx, name)));
                     }
-                    auto material = (primitive.material >= 0) ? materialIndices[primitive.material] : GPUMaterialHandle{};
+                    auto material = (primitive.material >= 0) ? materialIndices[primitive.material] : renderer::GPUMaterialHandle{};
 
                     auto meshId = meshCache[key];
 
@@ -634,7 +634,7 @@ namespace nitro::renderer
                         continue;
                     auto gpuMesh = meshManager->addMeshFromAsset(*meshAsset);
 
-                    GPUMaterialHandle gpuMat{};
+                    renderer::GPUMaterialHandle gpuMat{};
                     if (!instance.at("material").is_null())
                     {
                         auto matId = AssetId::parse(instance.at("material").get<std::string>());
@@ -682,13 +682,13 @@ namespace nitro::renderer
         }
     }
 
-    EntityHandle Scene::addMeshEntity(GPUMeshHandle mesh, GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name)
+    EntityHandle Scene::addMeshEntity(renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name)
     {
 
         auto id = EntityID::generate();
         return addMeshEntity(id, mesh, material, xf, name);
     };
-    EntityHandle Scene::addMeshEntity(EntityID &id, GPUMeshHandle mesh, GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name)
+    EntityHandle Scene::addMeshEntity(EntityID &id, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name)
     {
 
         auto entityHandle = m_entityStore->createWithId(id, name);
@@ -828,4 +828,4 @@ namespace nitro::renderer
 
         m_entityStore->destroy(handle);
     }
-} // namespace nitro::renderer
+} // namespace nitro::studio

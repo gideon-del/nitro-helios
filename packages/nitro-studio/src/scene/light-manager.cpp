@@ -1,7 +1,7 @@
-#include "nitro-renderer/scene/light-manager.h"
+#include "nitro-studio/scene/light-manager.h"
 #include "nitro-rhi/rhi-constants.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     LightManager::LightManager(std::shared_ptr<EntityStore> entityStore)
         : m_entityStore(std::move(entityStore))
@@ -62,4 +62,4 @@ namespace nitro::renderer
         m_pool.clear();
     };
 
-} // namespace nitro::renderer
+} // namespace nitro::studio

@@ -6,15 +6,15 @@
 #include "spatial-grid-coord.h"
 #include "nitro-core/uuid.h"
 #include "nitro-renderer/handles.h"
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     struct Entity;
 
     struct MeshInstance
     {
-        GPUMeshHandle mesh;
-        GPUMaterialHandle material;
+        renderer::GPUMeshHandle mesh;
+        renderer::GPUMaterialHandle material;
         uint8_t dirtyMask = 0;
         Handle<Entity> entity;
     };
@@ -52,4 +52,4 @@ namespace nitro::renderer
     using EntityHandleHash = HandleHash<Entity>;
 
     using OptionalEntityHandle = std::optional<EntityHandle>;
-} // namespace nitro::renderer
+} // namespace nitro::studio

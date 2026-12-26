@@ -1,7 +1,7 @@
 #pragma once
 #include "mesh-manager.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     struct Scene;
@@ -69,14 +69,14 @@ namespace nitro::renderer
     class CreateMeshInstanceCommand : public IEditorCommand
     {
         EntityHandle m_handle{};
-        GPUMeshHandle m_meshHandle;
-        GPUMaterialHandle m_materialHandle;
+        renderer::GPUMeshHandle m_meshHandle;
+        renderer::GPUMaterialHandle m_materialHandle;
         geometry::MeshTransformation m_transformation;
         std::optional<Entity> m_entity;
         std::optional<MeshInstance> m_meshInstance;
 
     public:
-        CreateMeshInstanceCommand(GPUMeshHandle mesh, GPUMaterialHandle material, geometry::MeshTransformation transformation) : m_meshHandle(mesh), m_materialHandle(material), m_transformation(transformation)
+        CreateMeshInstanceCommand(renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, geometry::MeshTransformation transformation) : m_meshHandle(mesh), m_materialHandle(material), m_transformation(transformation)
         {
         }
         void undo(Scene &s) override;
@@ -104,4 +104,4 @@ namespace nitro::renderer
         const char *name() const override { return "Create Point Light"; }
     };
 
-} // namespace nitro::renderer
+} // namespace nitro::studio

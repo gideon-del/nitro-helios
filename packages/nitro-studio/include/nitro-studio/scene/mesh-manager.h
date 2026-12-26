@@ -11,7 +11,7 @@
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-renderer/scene-renderer.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     using namespace nitro::assets;
@@ -19,10 +19,10 @@ namespace nitro::renderer
     class MeshManager
     {
     public:
-        MeshManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, SceneRenderer &renderer);
+        MeshManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, renderer::SceneRenderer &renderer);
         ~MeshManager();
-        GPUMeshHandle addMesh(geometry::Mesh mesh);
-        GPUMeshHandle addMeshFromAsset(MeshAssetHandle assetHandle);
+        renderer::GPUMeshHandle addMesh(geometry::Mesh mesh);
+        renderer::GPUMeshHandle addMeshFromAsset(MeshAssetHandle assetHandle);
         MeshInstanceHandle addMeshInstances(MeshInstance &instance);
         void reclaimInstance(const MeshInstanceHandle &handle);
         void deactivateMeshInstance(const MeshInstanceHandle &handle);
@@ -31,7 +31,7 @@ namespace nitro::renderer
 
         uint32_t instanceCount() { return static_cast<uint32_t>(m_instances.size()); }
 
-        std::optional<MeshAssetHandle> assetOf(GPUMeshHandle handle) const;
+        std::optional<MeshAssetHandle> assetOf(renderer::GPUMeshHandle handle) const;
         MeshInstance *getMeshInstance(const MeshInstanceHandle handle);
         const MeshInstance *getMeshInstance(const MeshInstanceHandle handle) const;
 
@@ -39,14 +39,14 @@ namespace nitro::renderer
         void clear();
 
     private:
-        SceneRenderer &m_renderer;
+        renderer::SceneRenderer &m_renderer;
 
-        std::unordered_map<MeshAssetHandle, GPUMeshHandle, MeshAssetHandleHash> m_assetHandleToGPUHandle;
-        std::unordered_map<GPUMeshHandle, MeshAssetHandle, GPUMeshHandleHash> m_gpuToAsset;
+        std::unordered_map<MeshAssetHandle, renderer::GPUMeshHandle, MeshAssetHandleHash> m_assetHandleToGPUHandle;
+        std::unordered_map<renderer::GPUMeshHandle, MeshAssetHandle, renderer::GPUMeshHandleHash> m_gpuToAsset;
 
         ResourcePool<MeshInstance> m_instances;
 
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

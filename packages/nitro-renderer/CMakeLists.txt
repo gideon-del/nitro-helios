@@ -19,19 +19,13 @@ PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 
 
 target_link_libraries(nitro-renderer 
-PUBLIC nitro-assets
 PUBLIC nitro-rhi
 PUBLIC nitro-geometry
 PUBLIC glm::glm
 PUBLIC nitro-core
 PUBLIC nitro-frame
-PRIVATE imgui-core
-PRIVATE imnodes
 PRIVATE meshoptimizer
-PRIVATE imguizmo
 PRIVATE stb_image
-PRIVATE tiny_gltf
-PRIVATE nlohmann_json
 PRIVATE nfd
 )
 

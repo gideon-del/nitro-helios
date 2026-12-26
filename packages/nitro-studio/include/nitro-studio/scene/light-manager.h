@@ -2,7 +2,7 @@
 #include "handles.h"
 #include "entity-store.h"
 #include "nitro-core/types/pool.h"
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     class LightManager
@@ -26,4 +26,4 @@ namespace nitro::renderer
         ResourcePool<PointLight> m_pool;
         std::shared_ptr<EntityStore> m_entityStore;
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

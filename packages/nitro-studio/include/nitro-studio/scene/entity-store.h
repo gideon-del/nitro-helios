@@ -3,7 +3,7 @@
 #include "nitro-core/types/pool.h"
 #include <functional>
 
-namespace nitro::renderer
+namespace nitro::studio
 {
     class EntityStore
     {
@@ -22,4 +22,4 @@ namespace nitro::renderer
         void forEach(std::function<void(const Entity &entity)> callback) const;
         void clear();
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

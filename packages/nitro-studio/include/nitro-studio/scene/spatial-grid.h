@@ -4,7 +4,7 @@
 #include "spatial-grid-coord.h"
 #include "handles.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
     struct GridCell
@@ -35,4 +35,4 @@ namespace nitro::renderer
         GridCell *getCell(const GridCellCoord &coord);
         void clear();
     };
-} // namespace nitro::renderer
+} // namespace nitro::studio

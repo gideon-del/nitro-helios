@@ -24,9 +24,12 @@ target_link_libraries(nitro-studio PRIVATE
     nitro-rhi-backends
     nitro-geometry
     nitro-renderer
+    nitro-assets
     glfw
     imgui-core
     imguizmo
+    tiny_gltf
+    nlohmann_json
 )
 if(APPLE)
     target_link_libraries(nitro-studio PRIVATE nitro-rhi-metal)

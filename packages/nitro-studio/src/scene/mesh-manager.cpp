@@ -1,10 +1,10 @@
-#include "nitro-renderer/scene/mesh-manager.h"
+#include "nitro-studio/scene/mesh-manager.h"
 #include "nitro-rhi/rhi-constants.h"
 
-namespace nitro::renderer
+namespace nitro::studio
 {
 
-    MeshManager::MeshManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, SceneRenderer &renderer)
+    MeshManager::MeshManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, renderer::SceneRenderer &renderer)
         : m_renderer(renderer),
           m_assetManager(std::move(assetManager)),
           m_entityStore(std::move(entityStore))
@@ -14,13 +14,13 @@ namespace nitro::renderer
     };
     MeshManager::~MeshManager() = default;
 
-    GPUMeshHandle MeshManager::addMesh(geometry::Mesh mesh)
+    renderer::GPUMeshHandle MeshManager::addMesh(geometry::Mesh mesh)
     {
         auto handle = m_assetManager->registerMesh(std::make_unique<Mesh>(mesh));
         return addMeshFromAsset(handle);
     }
 
-    GPUMeshHandle MeshManager::addMeshFromAsset(MeshAssetHandle assetHandle)
+    renderer::GPUMeshHandle MeshManager::addMeshFromAsset(MeshAssetHandle assetHandle)
     {
         if (auto it = m_assetHandleToGPUHandle.find(assetHandle); it != m_assetHandleToGPUHandle.end())
         {
@@ -30,7 +30,7 @@ namespace nitro::renderer
         if (!mesh)
             return {};
 
-        MeshDesc desc;
+        renderer::MeshDesc desc;
         desc.vertices = mesh->vertices;
         desc.indices = mesh->indices;
 
@@ -51,7 +51,7 @@ namespace nitro::renderer
         return m_instances.emplace(std::move(instance));
     }
 
-    std::optional<MeshAssetHandle> MeshManager::assetOf(GPUMeshHandle handle) const
+    std::optional<MeshAssetHandle> MeshManager::assetOf(renderer::GPUMeshHandle handle) const
     {
         auto it = m_gpuToAsset.find(handle);
         return it != m_gpuToAsset.end() ? std::optional{it->second} : std::nullopt;
@@ -99,4 +99,4 @@ namespace nitro::renderer
         m_instances.clear();
     };
 
-} // namespace nitro::renderer
+} // namespace nitro::studio

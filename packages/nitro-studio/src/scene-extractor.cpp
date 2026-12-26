@@ -2,7 +2,7 @@
 
 namespace nitro::studio
 {
-    renderer::SceneSnapshot SceneExtractor::extract(const renderer::Scene &scene,
+    renderer::SceneSnapshot SceneExtractor::extract(const Scene &scene,
                                                     std::span<const renderer::ParticleEmitter> emitters)
     {
         m_instances.clear();
@@ -11,14 +11,14 @@ namespace nitro::studio
         const auto &meshManager = scene.meshes();
         const auto &lightManager = scene.lights();
 
-        scene.entities().forEach([&](const renderer::Entity &entity)
+        scene.entities().forEach([&](const Entity &entity)
                                  {
                                      if (entity.meshInstance)
                                      {
                                          if( const auto* instance = meshManager.getMeshInstance(*entity.meshInstance)){
                                           auto transform = entity.transformation.getTransform();
 
-                                        m_instances.push_back({
+                                        m_instances.push_back(renderer::InstanceData{
                                             .mesh = instance->mesh,
                                             .material = instance->material,
                                             .modelTransform = transform.model
