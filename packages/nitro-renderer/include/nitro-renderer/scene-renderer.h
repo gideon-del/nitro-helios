@@ -5,6 +5,7 @@
 #include "nitro-renderer/scene-snapshot.h"
 #include "nitro-renderer/mesh.h"
 #include "nitro-renderer/material.h"
+#include "nitro-renderer/environment.h"
 #include <memory>
 
 namespace nitro::rhi
@@ -42,6 +43,8 @@ namespace nitro::renderer
         void destroyMaterial(const GPUMaterialHandle handle);
         void updateMaterial(const GPUMaterialHandle handle, const MaterialDesc &desc);
 
+        GPUEnvironmentHandle createEnvironment(const EnvironmentDesc &desc);
+        void destroyEnvironment(const GPUEnvironmentHandle handle);
         frame::RenderViewHandle createView(const Extent2D &extent, PipelineKind pipeline = PipelineKind::Deferred);
         void setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline);
         void resize(frame::RenderViewHandle view, const Extent2D &extent);
@@ -51,8 +54,6 @@ namespace nitro::renderer
         SceneFrameResult prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo);
         RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const FrameParams &frameInfo);
 
-        // TEMP: goes when the renderer owns all its buffers
-        void setLegacySceneData(const SceneRenderData &data);
         SceneRenderer(const SceneRenderer &) = delete;
         SceneRenderer &operator=(const SceneRenderer &) = delete;
 

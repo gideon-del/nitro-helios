@@ -30,6 +30,7 @@ target_link_libraries(nitro-studio PRIVATE
     imguizmo
     tiny_gltf
     nlohmann_json
+     stb_image
 )
 if(APPLE)
     target_link_libraries(nitro-studio PRIVATE nitro-rhi-metal)

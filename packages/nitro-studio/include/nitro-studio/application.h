@@ -8,7 +8,6 @@
 #include "nitro-geometry/camera.h"
 #include "nitro-geometry/aabb.h"
 #include "nitro-core/types/size.h"
-#include "nitro-studio/cache/gpu-resource-cache.h"
 #include "nitro-studio/camera-controller.h"
 #include "nitro-renderer/scene-renderer.h"
 #include "nitro-renderer/particles/particle-type.h"
@@ -83,8 +82,6 @@ namespace nitro::studio
         void handleCameraInput();
         void scanEnvironments();
 
-        void destroyEnvironment();
-
         void bakeEnvironment(const std::filesystem::path &path);
 
         void spawnLight();
@@ -105,11 +102,12 @@ namespace nitro::studio
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
 
-        std::shared_ptr<GPUResourceCache> m_gpuResourceCache;
         std::shared_ptr<MeshManager> m_meshManager;
         std::shared_ptr<LightManager> m_lightManager;
         RenderAssets m_renderAssets;
         Scene m_scene;
+
+        renderer::ViewLighting m_lighting;
 
         SceneExtractor m_extractor;
 
@@ -124,7 +122,6 @@ namespace nitro::studio
 
         std::optional<Extent2D> m_pendingViewResize = std::nullopt;
         Extent2D m_viewportExtent;
-        renderer::SceneRenderData m_sceneData;
         renderer::PipelineSettings m_pipelineSettings{};
         renderer::PostSettings m_postSettings;
 
@@ -137,7 +134,6 @@ namespace nitro::studio
             .color = glm::vec3(1.0f),
             .intensity = 3.0f,
         };
-        renderer::EnvironmentData m_environment{};
 
         std::vector<std::filesystem::path> m_hdrFiles;
         int m_selectedHdr = 0;

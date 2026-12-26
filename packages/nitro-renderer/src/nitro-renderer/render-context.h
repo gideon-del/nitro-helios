@@ -42,6 +42,7 @@ namespace nitro::renderer
         frame::LogicalTextureHandle irradiance;
         frame::LogicalTextureHandle prefilter;
         frame::LogicalTextureHandle brdfLUT;
+        uint32_t prefilterMipCount = 2;
 
         SceneGraphDefaults defaults;
         ParticleResources particle;
@@ -57,7 +58,6 @@ namespace nitro::renderer
         const ShaderLocator &shaders;
         const SceneGraphResources &scene;
         const rhi::DefaultSamplers &samplers;
-        const SceneRenderData &sceneData;
         float deltaTime = 0.0f;
         double time = 0.0;
     };

@@ -15,4 +15,11 @@ namespace nitro::renderer
 
     using GPUMaterialHandle = Handle<GPUMaterialTag>;
     using GPUMaterialHandleHash = HandleHash<GPUMaterialTag>;
+
+    struct GPUEnvironmentTag
+    {
+    };
+    using GPUEnvironmentHandle = Handle<GPUEnvironmentTag>;
+    using GPUEnvironmentHandleHash = HandleHash<GPUEnvironmentTag>;
+
 } // namespace nitro::renderer

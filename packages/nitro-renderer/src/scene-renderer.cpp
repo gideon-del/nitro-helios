@@ -13,6 +13,7 @@
 #include "nitro-renderer/gpu-scene.h"
 #include "nitro-renderer/mesh-store.h"
 #include "nitro-renderer/material-store.h"
+#include "nitro-renderer/environment-store.h"
 
 #include <unordered_map>
 namespace nitro::renderer
@@ -28,7 +29,7 @@ namespace nitro::renderer
         throw std::runtime_error("unknown PipelineKind");
     }
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene, const MeshStore &meshStore, const MaterialStore &materialStore)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const GPUScene &gpuScene, const MeshStore &meshStore, const MaterialStore &materialStore, const EnvironmentEntry &environment, const rhi::RHITextureHandle brdfLUT)
     {
         SceneGraphResources r{};
         auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
@@ -59,13 +60,11 @@ namespace nitro::renderer
         r.lights = b.createBuffer(gpuScene.pointLights);
         r.lightCount = gpuScene.pointLightCount;
 
-        if (data.environment.valid())
-        {
-            r.environment = impTexture("Scene/Environment", data.environment.environment);
-            r.irradiance = impTexture("Scene/Irradiance", data.environment.irradiance);
-            r.prefilter = impTexture("Scene/Prefilter", data.environment.prefiltered);
-            r.brdfLUT = impTexture("Scene/BRDFLUT", data.environment.brdfLut);
-        }
+        r.environment = impTexture("Scene/Environment", environment.cubemap);
+        r.irradiance = impTexture("Scene/Irradiance", environment.irradianceMap);
+        r.prefilter = impTexture("Scene/Prefilter", environment.prefilterMap);
+        r.brdfLUT = impTexture("Scene/BRDFLUT", brdfLUT);
+        r.prefilterMipCount = environment.prefilterMipCount;
 
         return r;
     }
@@ -87,10 +86,10 @@ namespace nitro::renderer
 
         ParticleSystem particleSystem;
 
-        SceneRenderData renderData;
         GPUScene gpuScene;
         MeshStore meshStore;
         MaterialStore materialStore;
+        EnvironmentStore environmentStore;
         Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal)
             : device(device), defaultSamplers(device.defaultSamplers()),
               defaults(device),
@@ -100,7 +99,8 @@ namespace nitro::renderer
               viewSystem(resourceManager),
               shaderLocator(shaderDir, isMetal),
               meshStore(device),
-              materialStore(device)
+              materialStore(device),
+              environmentStore(device, pipelineCache, layoutCache, shaderLocator)
         {
         }
         ~Impl()
@@ -171,6 +171,15 @@ namespace nitro::renderer
         m_impl->viewSystem.destroyView(view);
     }
 
+    GPUEnvironmentHandle SceneRenderer::createEnvironment(const EnvironmentDesc &desc)
+    {
+        return m_impl->environmentStore.create(desc);
+    }
+    void SceneRenderer::destroyEnvironment(const GPUEnvironmentHandle handle)
+    {
+        m_impl->environmentStore.destroy(handle);
+    }
+
     SceneFrameResult SceneRenderer::prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo)
     {
         assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
@@ -214,10 +223,7 @@ namespace nitro::renderer
 
         return result;
     }
-    void SceneRenderer::setLegacySceneData(const SceneRenderData &data)
-    {
-        m_impl->renderData = data;
-    }
+
     RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const FrameParams &frameParams)
     {
 
@@ -244,9 +250,8 @@ namespace nitro::renderer
             .pipelines = m_impl->pipelineCache,
             .layouts = m_impl->layoutCache,
             .shaders = m_impl->shaderLocator,
-            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene, m_impl->meshStore, m_impl->materialStore),
+            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->gpuScene, m_impl->meshStore, m_impl->materialStore, m_impl->environmentStore.get(request.lighting.environment), m_impl->environmentStore.brdfLUT()),
             .samplers = m_impl->defaultSamplers,
-            .sceneData = m_impl->renderData,
             .deltaTime = frameParams.deltaTime,
             .time = frameParams.time
          };

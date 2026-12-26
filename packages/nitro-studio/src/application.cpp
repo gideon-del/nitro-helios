@@ -12,6 +12,7 @@
 #include "imgui_impl_glfw.h"
 #include "imnodes.h"
 #include "nitro-studio/native-surface.h"
+#include <stb_image.h>
 
 namespace nitro::studio
 {
@@ -140,7 +141,7 @@ namespace nitro::studio
           m_renderer(*m_device.get(), std::string(SHADER_DIR), m_backend == Backend::Metal),
           m_assetManager(std::make_shared<assets::AssetManager>()),
           m_entityStore(std::make_shared<EntityStore>()),
-          m_gpuResourceCache(std::make_shared<GPUResourceCache>(m_device)),
+
           m_meshManager(std::make_shared<MeshManager>(m_entityStore)),
           m_lightManager(std::make_shared<LightManager>(m_entityStore)),
           m_renderAssets(*m_device.get(), m_renderer, *m_assetManager.get()),
@@ -239,7 +240,6 @@ namespace nitro::studio
     {
         m_device->waitIdle();
         m_device->destroyTimer(m_rendererTimer);
-        destroyEnvironment();
         ImGui_ImplGlfw_Shutdown();
     }
 
@@ -273,17 +273,17 @@ namespace nitro::studio
             nitro::log::info(kLogCategory, "Saved scene to {}", std::filesystem::absolute(m_scenePath.data()).string());
         }
 
-        m_sceneData.directionalLight = m_sun;
+        m_lighting.sun = m_sun;
 
         if (m_pendingEnvironment)
         {
-            m_device->waitIdle();
-            destroyEnvironment();
-            bakeEnvironment(m_hdrFiles[m_selectedHdr]);
+
+            if (!m_hdrFiles.empty())
+            {
+                bakeEnvironment(m_hdrFiles[m_selectedHdr]);
+            }
             m_pendingEnvironment = false;
         }
-
-        m_sceneData.environment = m_environment;
 
         auto snapshot = m_extractor.extract(m_scene, m_emitters);
 
@@ -331,28 +331,26 @@ namespace nitro::studio
 
     void Application::bakeEnvironment(const std::filesystem::path &path)
     {
-        auto hdriTexture = renderer::loadHDRImage(m_device, path.c_str());
-        auto cubemapTexture = renderer::createCubeMap(m_device, hdriTexture, 512, std::string(SHADER_DIR), m_backend == Backend::Metal);
-        auto irradianceTexture = renderer::generateIrradianceMap(m_device, cubemapTexture, 64, std::string(SHADER_DIR), m_backend == Backend::Metal);
-        auto prefilteredTexture = renderer::generatePrefliteredMap(m_device, cubemapTexture, 512, std::string(SHADER_DIR), m_backend == Backend::Metal, 5);
-        auto brdfLUT = renderer::generateBrdfLUT(m_device, 512, std::string(SHADER_DIR), m_backend == Backend::Metal);
+        int width, height, channels;
+        float *raw = stbi_loadf(path.c_str(), &width, &height, &channels, STBI_rgb_alpha);
 
-        m_device->waitIdle();
-        m_environment.environment = cubemapTexture->getHandle();
-        m_environment.irradiance = irradianceTexture->getHandle();
-        m_environment.prefiltered = prefilteredTexture->getHandle();
-        m_environment.brdfLut = brdfLUT->getHandle();
-        m_environment.prefilterMipCount = 5;
+        if (!raw)
+        {
+            log::error(kLogCategory, "Could not load {}", path.string());
+            return;
+        }
 
-        m_device->destroy(hdriTexture->getHandle());
-    }
+        renderer::EnvironmentDesc desc{};
+        desc.pixels = {raw, size_t(width) * height * 4};
+        desc.size = {uint32_t(width), uint32_t(height)};
+        auto created = m_renderer.createEnvironment(desc);
 
-    void Application::destroyEnvironment()
-    {
-        m_device->destroy(m_environment.environment);
-        m_device->destroy(m_environment.irradiance);
-        m_device->destroy(m_environment.prefiltered);
-        m_device->destroy(m_environment.brdfLut);
+        stbi_image_free(raw);
+
+        if (!created.isValid())
+            return;
+        m_renderer.destroyEnvironment(m_lighting.environment);
+        m_lighting.environment = created;
     }
 
     void Application::spawnLight()
@@ -453,11 +451,11 @@ namespace nitro::studio
         m_rendererTimer->begin(cmd, "frame-time");
         renderer::RenderRequest request{};
 
-        m_renderer.setLegacySceneData(m_sceneData);
         request.camera = toCameraData(m_editorCamera);
         request.prevCamera = toCameraData(m_editorPrevCamera);
         request.pipelineSettings = m_pipelineSettings;
         request.postSettings = m_postSettings;
+        request.lighting = m_lighting;
 
         renderer::SceneFrameResult sceneResult;
         {

@@ -5,23 +5,11 @@
 #include "nitro-renderer/render-settings.h"
 #include "nitro-rhi/rhi-descriptor-layout.h"
 #include "nitro-rhi/rhi-descriptor-set.h"
+#include "nitro-renderer/handles.h"
 #include <glm/glm.hpp>
 #include <span>
 namespace nitro::renderer
 {
-    struct EnvironmentData
-    {
-
-        rhi::RHITextureHandle environment, irradiance, prefiltered, brdfLut;
-        uint32_t prefilterMipCount = 0;
-        float intensity = 1.0f;
-
-        glm::vec3 ambientColor{1.0f};
-        float ambientIntensity = 0.03f;
-        glm::vec3 skyColor{0.4f, 0.6f, 0.9f};
-
-        bool valid() const { return environment.isValid(); }
-    };
 
     struct CameraData
     {
@@ -40,14 +28,11 @@ namespace nitro::renderer
         float intensity = 1.0f;
     };
 
-    struct SceneRenderData
+    struct ViewLighting
     {
-
-        std::span<const rhi::RHITextureHandle> materialTextures;
-
-                DirectionalLight directionalLight;
-
-        EnvironmentData environment;
+        DirectionalLight sun;
+        float environmentIntensity = 1.0f;
+        GPUEnvironmentHandle environment;
     };
 
     struct RenderRequest
@@ -57,6 +42,7 @@ namespace nitro::renderer
 
         PipelineSettings pipelineSettings;
         PostSettings postSettings;
+        ViewLighting lighting;
     };
 
 } // namespace nitro::renderer
