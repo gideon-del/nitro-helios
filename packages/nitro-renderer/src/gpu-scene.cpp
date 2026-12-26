@@ -4,7 +4,7 @@
 namespace nitro::renderer
 {
     void GPUScene::upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
-                          const frame::ResourceFrameInfo &info, const MeshStore &meshStore)
+                          const frame::ResourceFrameInfo &info, const MeshStore &meshStore, const MaterialStore &materialStore)
     {
         rhi::BufferDesc sharedDesc;
         sharedDesc.storage = rhi::BufferDesc::StorageMode::Shared;
@@ -32,11 +32,12 @@ namespace nitro::renderer
 
         resources.build();
 
-        if (m_meshInstance.version != snapshot.meshInstanceVersion || m_meshVersion != meshStore.version())
+        if (m_meshInstance.version != snapshot.meshInstanceVersion || m_meshVersion != meshStore.version() || m_materialVersion != materialStore.version())
         {
             m_meshInstance.dirty.set();
             m_meshInstance.version = snapshot.meshInstanceVersion;
             m_meshVersion = meshStore.version();
+            m_materialVersion = materialStore.version();
         }
         if (m_pointLight.version != snapshot.pointLightVersion)
         {
@@ -55,7 +56,7 @@ namespace nitro::renderer
 
                 GPUMeshInstance meshInstance;
                 meshInstance.meshId = instanceData.mesh.index;
-                meshInstance.materialId = instanceData.material.isValid() ? instanceData.material.index : INVALID_RESOURCE_INDEX;
+                meshInstance.materialId = materialStore.indexOf(instanceData.material);
                 meshInstance.modelTransform = instanceData.modelTransform;
                 meshInstance.normalTransform = glm::transpose(glm::inverse(instanceData.modelTransform));
 

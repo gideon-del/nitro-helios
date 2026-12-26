@@ -142,7 +142,7 @@ namespace nitro::studio
           m_entityStore(std::make_shared<renderer::EntityStore>()),
           m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
           m_meshManager(std::make_shared<renderer::MeshManager>(m_assetManager, m_entityStore, m_renderer)),
-          m_materialManager(std::make_shared<renderer::MaterialManager>(m_device, m_assetManager, m_gpuResourceCache)),
+          m_materialManager(std::make_shared<renderer::MaterialManager>(m_assetManager, m_gpuResourceCache, m_renderer)),
           m_lightManager(std::make_shared<renderer::LightManager>(m_entityStore)),
           m_scene(m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
 
@@ -181,8 +181,7 @@ namespace nitro::studio
         {
             // addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
         }
-       
-        m_materialManager->buildMegaMaterialBuffer();
+
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
 
@@ -286,11 +285,6 @@ namespace nitro::studio
             nitro::log::info(kLogCategory, "Saved scene to {}", std::filesystem::absolute(m_scenePath.data()).string());
         }
 
-        m_materialManager->flush();
-
-        m_sceneData.materialBuffer = m_materialManager->getMaterialBuffer()->getHandle();
-        m_sceneData.materialTextureLayout = m_materialManager->textureLayout();
-        m_sceneData.materialTextureSet = m_materialManager->textureSet();
         m_sceneData.directionalLight = m_sun;
 
         if (m_pendingEnvironment)

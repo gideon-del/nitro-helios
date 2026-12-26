@@ -4,6 +4,7 @@
 #include "nitro-renderer/render-result.h"
 #include "nitro-renderer/scene-snapshot.h"
 #include "nitro-renderer/mesh.h"
+#include "nitro-renderer/material.h"
 #include <memory>
 
 namespace nitro::rhi
@@ -36,6 +37,11 @@ namespace nitro::renderer
 
         GPUMeshHandle createMesh(const MeshDesc &desc);
         void destroyMesh(const GPUMeshHandle handle);
+
+        GPUMaterialHandle createMaterial(const MaterialDesc &desc);
+        void destroyMaterial(const GPUMaterialHandle handle);
+        void updateMaterial(const GPUMaterialHandle handle, const MaterialDesc &desc);
+
         frame::RenderViewHandle createView(const Extent2D &extent, PipelineKind pipeline = PipelineKind::Deferred);
         void setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline);
         void resize(frame::RenderViewHandle view, const Extent2D &extent);

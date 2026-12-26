@@ -672,7 +672,6 @@ namespace nitro::renderer
                 }
             }
 
-            materialManager->buildMegaMaterialBuffer();
             return true;
         }
         catch (const std::exception &e)

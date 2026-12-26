@@ -30,7 +30,11 @@ namespace nitro::renderer
         frame::LogicalBufferHandle meshes;
         frame::LogicalBufferHandle instances;
         uint32_t meshInstanceCount = 0;
+
         frame::LogicalBufferHandle materials;
+        rhi::RHIDescriptorLayoutHandle materialTextureLayout;
+        rhi::RHIDescriptorSet *materialTextureSet = nullptr;
+
         frame::LogicalBufferHandle lights;
         uint32_t lightCount = 0;
 

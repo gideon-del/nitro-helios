@@ -12,6 +12,7 @@
 #include "nitro-renderer/stage-outputs.h"
 #include "nitro-renderer/gpu-scene.h"
 #include "nitro-renderer/mesh-store.h"
+#include "nitro-renderer/material-store.h"
 
 #include <unordered_map>
 namespace nitro::renderer
@@ -27,7 +28,7 @@ namespace nitro::renderer
         throw std::runtime_error("unknown PipelineKind");
     }
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene, const MeshStore &meshStore)
+    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData &data, const GPUScene &gpuScene, const MeshStore &meshStore, const MaterialStore &materialStore)
     {
         SceneGraphResources r{};
         auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
@@ -52,7 +53,9 @@ namespace nitro::renderer
         r.meshes = imp("Scene/Meshes", meshStore.descriptorHandle());
         r.instances = b.createBuffer(gpuScene.instances);
         r.meshInstanceCount = gpuScene.instanceCount;
-        r.materials = imp("Scene/Materials", data.materialBuffer);
+        r.materials = b.createBuffer(materialStore.materialBuffer());
+        r.materialTextureSet = materialStore.descriptorSet();
+        r.materialTextureLayout = materialStore.descriptorLayoutHandle();
         r.lights = b.createBuffer(gpuScene.pointLights);
         r.lightCount = gpuScene.pointLightCount;
 
@@ -87,6 +90,7 @@ namespace nitro::renderer
         SceneRenderData renderData;
         GPUScene gpuScene;
         MeshStore meshStore;
+        MaterialStore materialStore;
         Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal)
             : device(device), defaultSamplers(device.defaultSamplers()),
               defaults(device),
@@ -95,7 +99,8 @@ namespace nitro::renderer
               resourceManager(device),
               viewSystem(resourceManager),
               shaderLocator(shaderDir, isMetal),
-              meshStore(device)
+              meshStore(device),
+              materialStore(device)
         {
         }
         ~Impl()
@@ -118,6 +123,20 @@ namespace nitro::renderer
     void SceneRenderer::destroyMesh(const GPUMeshHandle handle)
     {
         m_impl->meshStore.destroy(handle);
+    }
+
+    GPUMaterialHandle SceneRenderer::createMaterial(const MaterialDesc &desc)
+    {
+        return m_impl->materialStore.create(desc);
+    }
+
+    void SceneRenderer::destroyMaterial(const GPUMaterialHandle handle)
+    {
+        m_impl->materialStore.destroy(handle);
+    }
+    void SceneRenderer::updateMaterial(const GPUMaterialHandle handle, const MaterialDesc &desc)
+    {
+        m_impl->materialStore.update(handle, desc);
     }
     frame::RenderViewHandle SceneRenderer::createView(const Extent2D &extent, PipelineKind pipeline)
     {
@@ -156,14 +175,15 @@ namespace nitro::renderer
     {
         assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
         m_impl->meshStore.flush();
+
         frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
         frame::ResourceFrameInfo resourceFrameInfo{
             .rhiFrame = m_impl->device.getCurrentFrameIndex(),
             .viewFrame = uint32_t(frameInfo.frameNumber),
             .globalFrame = uint32_t(frameInfo.frameNumber),
             .viewHandle = frame::RenderViewHandle{}};
-
-        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo, m_impl->meshStore);
+        m_impl->materialStore.flush(m_impl->resourceManager, resourceFrameInfo);
+        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo, m_impl->meshStore, m_impl->materialStore);
 
         SceneContext ctx{
             .builder = graphBuilder,
@@ -224,7 +244,7 @@ namespace nitro::renderer
             .pipelines = m_impl->pipelineCache,
             .layouts = m_impl->layoutCache,
             .shaders = m_impl->shaderLocator,
-            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene, m_impl->meshStore ),
+            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->renderData,m_impl->gpuScene, m_impl->meshStore, m_impl->materialStore),
             .samplers = m_impl->defaultSamplers,
             .sceneData = m_impl->renderData,
             .deltaTime = frameParams.deltaTime,

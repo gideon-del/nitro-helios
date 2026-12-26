@@ -587,9 +587,9 @@ namespace nitro::renderer
             {
                 auto texHandle = scene.assetManager()->import(outPath.get());
                 assetSlot = texHandle;
-                uint32_t newIndex = scene.materialManager->addTexture(texHandle, format);
-                slotIndex = newIndex;
-                scene.materialManager->markMaterialBufferAsDirty();
+                // uint32_t newIndex = scene.materialManager->addTexture(texHandle, format);
+                // slotIndex = newIndex;
+                // scene.materialManager->markMaterialBufferAsDirty();
             }
         };
 
@@ -599,7 +599,7 @@ namespace nitro::renderer
             ImGui::BeginGroup();
             ImGui::TextUnformatted(label);
 
-            bool empty = (texIndex == INVALID_TEXTURE_INDEX);
+            bool empty = false;
             if (empty)
             {
 
@@ -610,46 +610,49 @@ namespace nitro::renderer
             }
             else
             {
-                rhi::RHITexture *tex = scene.materialManager->getTexture(texIndex);
+                // rhi::RHITexture *tex = scene.materialManager->getTexture(texIndex);
 
-                if (tex)
-                {
-                    if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex->getHandle()),
-                                           ImVec2(64, 64)))
-                    {
-                        uploadToSlot(texIndex, assetSlot, format);
-                    }
-                }
+                // if (tex)
+                // {
+                //     if (ImGui::ImageButton(label, (ImTextureID)device->getImGuiTextureRef(tex->getHandle()),
+                //                            ImVec2(64, 64)))
+                //     {
+                //         uploadToSlot(texIndex, assetSlot, format);
+                //     }
+                // }
             }
             ImGui::EndGroup();
             ImGui::PopID();
         };
 
-        auto mat = scene.materialManager->getMaterial(instance->material);
-        if (mat)
+        const auto *assetMat = scene.materialManager->getAsset(instance->material);
+        if (assetMat)
         {
-            auto assetMat = scene.assetManager()->getAsset(mat->assetHandle);
-            if (ImGui::ColorEdit4("Albedo", &mat->parameters.albedo.x))
-                scene.materialManager->markMaterialBufferAsDirty();
-            if (ImGui::DragFloat("Metallic", &mat->parameters.metallic, 0.01f, 0.0f, 1.0f))
-                scene.materialManager->markMaterialBufferAsDirty();
-            if (ImGui::DragFloat("Roughness", &mat->parameters.roughness, 0.01f, 0.0f, 1.0f))
-                scene.materialManager->markMaterialBufferAsDirty();
 
-            ImGui::Text("Textures");
-            if (assetMat)
-            {
+            auto edited = *assetMat;
 
-                textureSlot("Albedo", mat->textures.albedo, assetMat->textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8);
-                ImGui::SameLine();
-                textureSlot("Normal", mat->textures.normalMap, assetMat->textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
-                ImGui::SameLine();
-                textureSlot("MetalRoughness", mat->textures.metallicRoughness, assetMat->textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8);
-                ImGui::SameLine();
-                textureSlot("Occlusion", mat->textures.occlusionMap, assetMat->textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
-                ImGui::SameLine();
-                textureSlot("Emissive", mat->textures.emissive, assetMat->textures.emissive, rhi::TextureDesc::ImageFormat::ColorRGBA8);
-            }
+            bool changed = false;
+            changed |= ImGui::ColorEdit4("Albedo", &edited.parameters.albedo.x);
+            changed |= ImGui::DragFloat("Metallic", &edited.parameters.metallic, 0.01f, 0.0f, 1.0f);
+            changed |= ImGui::DragFloat("Roughness", &edited.parameters.roughness, 0.01f, 0.0f, 1.0f);
+
+            if (changed)
+                scene.materialManager->update(instance->material, edited);
+
+            // ImGui::Text("Textures");
+            // if (assetMat)
+            // {
+
+            //     textureSlot("Albedo", mat->textures.albedo, assetMat->textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8);
+            //     ImGui::SameLine();
+            //     textureSlot("Normal", mat->textures.normalMap, assetMat->textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
+            //     ImGui::SameLine();
+            //     textureSlot("MetalRoughness", mat->textures.metallicRoughness, assetMat->textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8);
+            //     ImGui::SameLine();
+            //     textureSlot("Occlusion", mat->textures.occlusionMap, assetMat->textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
+            //     ImGui::SameLine();
+            //     textureSlot("Emissive", mat->textures.emissive, assetMat->textures.emissive, rhi::TextureDesc::ImageFormat::ColorRGBA8);
+            // }
         }
     };
 

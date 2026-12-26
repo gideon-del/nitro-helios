@@ -6,9 +6,10 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <bitset>
+#include "nitro-renderer/constants.h"
+#include "nitro-renderer/material-store.h"
 namespace nitro::renderer
 {
-    static constexpr uint32_t INVALID_RESOURCE_INDEX = 0xFFFFFFFFu;
 
     // Shader types in scene-types.glsl
     struct alignas(16) GPUMeshInstance
@@ -46,7 +47,7 @@ namespace nitro::renderer
         uint32_t pointLightCount = 0;
 
         void upload(frame::ResourceManager &resources, const SceneSnapshot &snapshot,
-                    const frame::ResourceFrameInfo &info, const MeshStore &meshStore);
+                    const frame::ResourceFrameInfo &info, const MeshStore &meshStore, const MaterialStore &materialStore);
 
     private:
         struct UploadState
@@ -57,6 +58,7 @@ namespace nitro::renderer
         UploadState m_meshInstance;
         UploadState m_pointLight;
         uint64_t m_meshVersion = 0;
+        uint64_t m_materialVersion = 0;
     };
 
 } // namespace nitro::renderer
