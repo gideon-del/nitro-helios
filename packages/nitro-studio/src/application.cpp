@@ -141,10 +141,10 @@ namespace nitro::studio
           m_assetManager(std::make_shared<assets::AssetManager>()),
           m_entityStore(std::make_shared<EntityStore>()),
           m_gpuResourceCache(std::make_shared<GPUResourceCache>(m_device)),
-          m_meshManager(std::make_shared<MeshManager>(m_assetManager, m_entityStore, m_renderer)),
-          m_materialManager(std::make_shared<MaterialManager>(m_assetManager, m_gpuResourceCache, m_renderer)),
+          m_meshManager(std::make_shared<MeshManager>(m_entityStore)),
           m_lightManager(std::make_shared<LightManager>(m_entityStore)),
-          m_scene(m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
+          m_renderAssets(*m_device.get(), m_renderer, *m_assetManager.get()),
+          m_scene(m_renderAssets, m_meshManager, m_assetManager, m_entityStore, m_lightManager)
 
     {
 
@@ -162,25 +162,13 @@ namespace nitro::studio
         m_swapchainExtent = {(uint32_t)w, (uint32_t)h};
         m_frameClock.time = glfwGetTime();
 
-        auto sphereMesh = m_meshManager->addMesh(geometry::MeshGenerator::createUVSphere(5, 10, 100));
+        auto sphereMesh = m_renderAssets.mesh(m_assetManager->registerMesh(std::make_unique<assets::Mesh>(geometry::MeshGenerator::createUVSphere(5, 10, 100))));
 
         auto material = std::make_unique<assets::Material>();
         material->parameters.roughness = 0.5f;
         material->parameters.metallic = 0.0f;
 
         assets::MaterialAssetHandle sphereMaterial = m_assetManager->registerMaterial(std::move(material), "Sphere Material");
-
-        if constexpr (kOcclusionTestScene)
-        {
-            auto wallMesh = m_meshManager->addMesh(geometry::MeshGenerator::createWallMesh(90.0f, 16.0f, 1.0f));
-            auto denseMesh = m_meshManager->addMesh(geometry::MeshGenerator::createUVSphere(2, 128, 128));
-            auto material = m_materialManager->addMaterial(sphereMaterial);
-            addOcclusionTestScene(m_scene, denseMesh, wallMesh, material, 16, 6.0f, 2.0f);
-        }
-        else
-        {
-            // addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
-        }
 
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
@@ -195,7 +183,7 @@ namespace nitro::studio
         }
         if (!kOcclusionTestScene)
         {
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf");
             // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
@@ -207,8 +195,8 @@ namespace nitro::studio
 
             assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
 
-            m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
-            m_lanternMesh = m_meshManager->addMesh(sphere);
+            m_lanternMaterial = m_renderAssets.material(sphereAssetMaterial);
+            m_lanternMesh = m_renderAssets.mesh(m_assetManager->registerMesh(std::make_unique<assets::Mesh>(sphere)));
         }
 
         m_warm = {

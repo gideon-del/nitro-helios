@@ -73,7 +73,7 @@ namespace nitro::studio
         return result;
     }
 
-    assets::TextureHandle loadGltfTexture(std::shared_ptr<rhi::RHIDevice> device, tinygltf::Model &model, const tinygltf::TextureInfo &textureInfo, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath)
+    assets::TextureHandle loadGltfTexture(tinygltf::Model &model, const tinygltf::TextureInfo &textureInfo, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath)
     {
         const tinygltf::Texture &texture = model.textures[textureInfo.index];
         const tinygltf::Image &image = model.images[texture.source];
@@ -81,7 +81,7 @@ namespace nitro::studio
 
         return assetManager->import(baseDir / image.uri);
     };
-    assets::TextureHandle loadGltfTexture(std::shared_ptr<rhi::RHIDevice> device, tinygltf::Model &model, const tinygltf::Texture &texture, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath)
+    assets::TextureHandle loadGltfTexture(tinygltf::Model &model, const tinygltf::Texture &texture, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath)
     {
 
         const auto &image = model.images[texture.source];
@@ -194,7 +194,7 @@ namespace nitro::studio
 
         return mesh;
     }
-    geometry::AABB Scene::loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device)
+    geometry::AABB Scene::loadGltfScene(std::string filePath)
     {
         tinygltf::TinyGLTF loader;
         loader.SetImagesAsIs(true);
@@ -224,27 +224,27 @@ namespace nitro::studio
             assets::Material material;
 
             if (gltfMaterial.pbrMetallicRoughness.baseColorTexture.index >= 0)
-                material.textures.albedo = loadGltfTexture(device, model, gltfMaterial.pbrMetallicRoughness.baseColorTexture, rhi::TextureDesc::ImageFormat::ColorSRGB8, m_assetManager, filePath);
+                material.textures.albedo = loadGltfTexture(model, gltfMaterial.pbrMetallicRoughness.baseColorTexture, rhi::TextureDesc::ImageFormat::ColorSRGB8, m_assetManager, filePath);
 
             if (gltfMaterial.pbrMetallicRoughness.metallicRoughnessTexture.index >= 0)
-                material.textures.metallicRoughness = loadGltfTexture(device, model, gltfMaterial.pbrMetallicRoughness.metallicRoughnessTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.metallicRoughness = loadGltfTexture(model, gltfMaterial.pbrMetallicRoughness.metallicRoughnessTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
 
             if (gltfMaterial.normalTexture.index >= 0)
             {
                 auto normalTexture = model.textures[gltfMaterial.normalTexture.index];
-                material.textures.normalMap = loadGltfTexture(device, model, normalTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.normalMap = loadGltfTexture(model, normalTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
             }
 
             if (gltfMaterial.occlusionTexture.index >= 0)
             {
                 auto occlusionTexture = model.textures[gltfMaterial.occlusionTexture.index];
-                material.textures.occlusionMap = loadGltfTexture(device, model, occlusionTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.occlusionMap = loadGltfTexture(model, occlusionTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
             }
 
             if (gltfMaterial.emissiveTexture.index >= 0)
             {
                 auto emissiveTexture = model.textures[gltfMaterial.emissiveTexture.index];
-                material.textures.emissive = loadGltfTexture(device, model, emissiveTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.emissive = loadGltfTexture(model, emissiveTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
             }
 
             auto &pbr = gltfMaterial.pbrMetallicRoughness;
@@ -258,7 +258,7 @@ namespace nitro::studio
                 if (specIdx >= 0)
                 {
 
-                    material.textures.metallicRoughness = loadGltfTexture(device, model, model.textures[specIdx],
+                    material.textures.metallicRoughness = loadGltfTexture(model, model.textures[specIdx],
                                                                           rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
 
                     material.parameters.metallic = 1.0f;
@@ -270,7 +270,7 @@ namespace nitro::studio
             material.parameters.emissive = glm::vec4(gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2], 1.0f);
 
             auto materialHandle = m_assetManager->registerMaterial(std::make_unique<assets::Material>(std::move(material)), "Material");
-            materialIndices.push_back(materialManager->addMaterial(materialHandle));
+            materialIndices.push_back(m_renderAssets.material(materialHandle));
         }
 
         log::info("renderer", "Loaded {} materials in {:.1f}s", model.materials.size(), stopwatch.elapsedMs() / 1000.0);
@@ -304,7 +304,7 @@ namespace nitro::studio
                     if (auto it = meshCache.find(key); it == meshCache.end())
                     {
 
-                        meshCache[key] = meshManager->addMesh(std::move(readPrimitive(model, primitive, primitiveIdx, name)));
+                        meshCache[key] = m_renderAssets.mesh(m_assetManager->registerMesh(std::make_unique<assets::Mesh>(readPrimitive(model, primitive, primitiveIdx, name))));
                     }
                     auto material = (primitive.material >= 0) ? materialIndices[primitive.material] : renderer::GPUMaterialHandle{};
 
@@ -510,13 +510,13 @@ namespace nitro::studio
                         auto meshInstance = meshManager->getMeshInstance(*entity.meshInstance);
                         if (meshInstance)
                         {
-                            auto assetHandle = meshManager->assetOf(meshInstance->mesh);
+                            auto assetHandle = m_renderAssets.assetOf(meshInstance->mesh);
                             if (assetHandle)
                             {
                                 auto &instanceJSON = entityJSON["meshInstance"];
                                 instanceJSON["mesh"] = m_assetManager->assetIdToJSON(*assetHandle);
 
-                                auto material = materialManager->getAssetHandle(meshInstance->material);
+                                auto material = m_renderAssets.assetOf(meshInstance->material);
 
                                 if (!material.has_value())
                                 {
@@ -567,11 +567,13 @@ namespace nitro::studio
         markLightsChanged();
         m_selectedEntity = std::nullopt;
         m_lastPick = PickDebug{};
-        m_assetManager->clear();
+
         m_commands.clear();
-        materialManager->clear();
         meshManager->clear();
+
         m_lightManager->clear();
+        m_renderAssets.clear();
+        m_assetManager->clear();
         m_meshInstanceCount = 0;
         m_lightCount = 0;
     };
@@ -632,7 +634,7 @@ namespace nitro::studio
                     auto meshAsset = m_assetManager->meshHandle(*meshId);
                     if (!meshAsset)
                         continue;
-                    auto gpuMesh = meshManager->addMeshFromAsset(*meshAsset);
+                    auto gpuMesh = m_renderAssets.mesh(*meshAsset);
 
                     renderer::GPUMaterialHandle gpuMat{};
                     if (!instance.at("material").is_null())
@@ -644,7 +646,7 @@ namespace nitro::studio
 
                             if (matAsset)
                             {
-                                gpuMat = materialManager->addMaterial(*matAsset);
+                                gpuMat = m_renderAssets.material(*matAsset);
                             }
                         }
                     }
@@ -724,7 +726,7 @@ namespace nitro::studio
         if (!instance)
             return;
 
-        auto assetHandle = meshManager->assetOf(instance->mesh);
+        auto assetHandle = m_renderAssets.assetOf(instance->mesh);
         if (!assetHandle)
         {
             return;

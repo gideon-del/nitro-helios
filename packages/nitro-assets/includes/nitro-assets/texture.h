@@ -14,4 +14,5 @@ namespace nitro::assets
     };
 
     using TextureHandle = Handle<AssetEntry<Texture>>;
+    using TextureHandleHash = HandleHash<AssetEntry<Texture>>;
 } // namespace nitro::renderer

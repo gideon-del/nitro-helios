@@ -2,7 +2,6 @@
 #include "nitro-rhi/rhi-device.h"
 #include "nitro-studio/scene/light-manager.h"
 #include "nitro-studio/scene/mesh-manager.h"
-#include "nitro-studio/scene/material-manager.h"
 #include "nitro-studio/scene/entity-store.h"
 #include "nitro-studio/scene/scene.h"
 #include "nitro-assets/manager.h"
@@ -15,6 +14,7 @@
 #include "nitro-renderer/particles/particle-type.h"
 #include "nitro-studio/device-factory.h"
 #include "nitro-studio/scene-extractor.h"
+#include "nitro-studio/assets/render-assets.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
@@ -107,9 +107,8 @@ namespace nitro::studio
 
         std::shared_ptr<GPUResourceCache> m_gpuResourceCache;
         std::shared_ptr<MeshManager> m_meshManager;
-        std::shared_ptr<MaterialManager> m_materialManager;
         std::shared_ptr<LightManager> m_lightManager;
-
+        RenderAssets m_renderAssets;
         Scene m_scene;
 
         SceneExtractor m_extractor;

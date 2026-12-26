@@ -163,6 +163,7 @@ void serialize(json &serializer, const std::filesystem::path &outputPath)
 
             asset["parameters"] = {
                 {"albedo", {entry.asset->parameters.albedo.x, entry.asset->parameters.albedo.y, entry.asset->parameters.albedo.z, entry.asset->parameters.albedo.w}},
+                {"emissive", {entry.asset->parameters.emissive.x, entry.asset->parameters.emissive.y, entry.asset->parameters.emissive.z, entry.asset->parameters.emissive.w}},
                 {"metallic", entry.asset->parameters.metallic},
                 {"roughness", entry.asset->parameters.roughness}};
 
@@ -284,6 +285,7 @@ void load(const json &serializer, const std::filesystem::path &path)
 
         const auto &parameters = asset.at("parameters");
         const auto &albedo = parameters.at("albedo");
+
         auto name = asset.at("name").get<std::string>();
         material->parameters.albedo = {
             albedo[0].get<float>(),
@@ -291,6 +293,17 @@ void load(const json &serializer, const std::filesystem::path &path)
             albedo[2].get<float>(),
             albedo[3].get<float>(),
         };
+
+        if (parameters.contains("emissive"))
+        {
+            const auto &emissive = parameters.at("emissive");
+            material->parameters.emissive = {
+                emissive[0].get<float>(),
+                emissive[1].get<float>(),
+                emissive[2].get<float>(),
+                emissive[3].get<float>(),
+            };
+        }
         auto texHandle = [&](const char *key) -> TextureHandle
         {
             const auto &v = asset.at("textures").at(key);

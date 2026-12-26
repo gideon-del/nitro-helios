@@ -1,8 +1,6 @@
 #pragma once
 #include "mesh-manager.h"
-#include "material-manager.h"
 #include <vector>
-#include <nitro-rhi/rhi.h>
 #include "spatial-grid.h"
 #include "nitro-geometry/ray.h"
 #include "nitro-geometry/aabb.h"
@@ -12,7 +10,7 @@
 #include "entity-store.h"
 #include "light-manager.h"
 #include <filesystem>
-#include "nitro-rhi/rhi-constants.h"
+#include "nitro-studio/assets/render-assets.h"
 
 namespace nitro::studio
 {
@@ -36,8 +34,9 @@ namespace nitro::studio
     struct Scene
     {
 
-        Scene(std::shared_ptr<MeshManager> meshManager, std::shared_ptr<MaterialManager> materialManager, std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, std::shared_ptr<LightManager> lightManager)
-            : meshManager(std::move(meshManager)), materialManager(std::move(materialManager)),
+        Scene(RenderAssets &renderAssets, std::shared_ptr<MeshManager> meshManager, std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, std::shared_ptr<LightManager> lightManager)
+            : meshManager(meshManager),
+              m_renderAssets(renderAssets),
               m_commands(EditorCommandStack(*this)),
               m_assetManager(std::move(assetManager)),
               m_entityStore(std::move(entityStore)),
@@ -73,7 +72,7 @@ namespace nitro::studio
 
         uint32_t lightCount() const { return m_lightCount; }
         const OptionalEntityHandle &selectedEntity() const { return m_selectedEntity; }
-        geometry::AABB loadGltfScene(std::string filePath, std::shared_ptr<rhi::RHIDevice> device);
+        geometry::AABB loadGltfScene(std::string filePath);
 
         void updateEntity(const EntityHandle &handle);
         void reclaimEntitySlot(const EntityHandle &handle);
@@ -86,8 +85,9 @@ namespace nitro::studio
         void clear();
         void serialize(const std::filesystem::path &filepath);
         bool load(const std::filesystem::path &filepath);
+
         std::shared_ptr<MeshManager> meshManager;
-        std::shared_ptr<MaterialManager> materialManager;
+        // std::shared_ptr<MaterialManager> materialManager;
 
         EntityHandle addMeshEntity(renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
         EntityHandle addMeshEntity(EntityID &id, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material, const geometry::MeshTransformation &xf, std::string name);
@@ -101,6 +101,7 @@ namespace nitro::studio
         static constexpr uint32_t s_VERSION = 2;
 
     private:
+        RenderAssets &m_renderAssets;
         SpatialGrid m_grid;
         OptionalEntityHandle m_selectedEntity;
         PickDebug m_lastPick;

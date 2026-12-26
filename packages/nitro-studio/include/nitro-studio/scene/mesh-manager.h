@@ -19,10 +19,9 @@ namespace nitro::studio
     class MeshManager
     {
     public:
-        MeshManager(std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, renderer::SceneRenderer &renderer);
+        MeshManager(std::shared_ptr<EntityStore> entityStore);
         ~MeshManager();
-        renderer::GPUMeshHandle addMesh(geometry::Mesh mesh);
-        renderer::GPUMeshHandle addMeshFromAsset(MeshAssetHandle assetHandle);
+
         MeshInstanceHandle addMeshInstances(MeshInstance &instance);
         void reclaimInstance(const MeshInstanceHandle &handle);
         void deactivateMeshInstance(const MeshInstanceHandle &handle);
@@ -31,7 +30,6 @@ namespace nitro::studio
 
         uint32_t instanceCount() { return static_cast<uint32_t>(m_instances.size()); }
 
-        std::optional<MeshAssetHandle> assetOf(renderer::GPUMeshHandle handle) const;
         MeshInstance *getMeshInstance(const MeshInstanceHandle handle);
         const MeshInstance *getMeshInstance(const MeshInstanceHandle handle) const;
 
@@ -39,14 +37,7 @@ namespace nitro::studio
         void clear();
 
     private:
-        renderer::SceneRenderer &m_renderer;
-
-        std::unordered_map<MeshAssetHandle, renderer::GPUMeshHandle, MeshAssetHandleHash> m_assetHandleToGPUHandle;
-        std::unordered_map<renderer::GPUMeshHandle, MeshAssetHandle, renderer::GPUMeshHandleHash> m_gpuToAsset;
-
         ResourcePool<MeshInstance> m_instances;
-
-        std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
     };
 } // namespace nitro::studio
