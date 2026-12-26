@@ -26,7 +26,7 @@ namespace nitro::renderer
         desc.textures.normalMap = handleOf(asset.textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
         desc.textures.occlusionMap = handleOf(asset.textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8);
         desc.textures.metallicRoughness = handleOf(asset.textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8);
-        desc.textures.emissive = handleOf(asset.textures.emissive, rhi::TextureDesc::ImageFormat::ColorRGBA8);
+        desc.textures.emissive = handleOf(asset.textures.emissive, rhi::TextureDesc::ImageFormat::ColorSRGB8);
 
         desc.parameters.albedo = asset.parameters.albedo;
         desc.parameters.emissive = asset.parameters.emissive;
