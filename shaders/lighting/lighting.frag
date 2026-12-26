@@ -170,7 +170,8 @@ if (depth >= 1.0) {
 
     vec4 farP = frame.invViewProj * vec4(fragUV * 2.0 -1.0,1.0,1.0);
     vec3 dir = normalize(farP.xyz / farP.w - frame.cameraPosition.xyz);
-    vec3 sky = textureLod(environment, dir, 0.0).rgb * frame.envIntensity;
+    vec3 sky = frame.hasEnvironment ? textureLod(environment, dir, 0.0).rgb * frame.envIntensity : frame.skyColor.rbg;
+    
   outColor = vec4(sky, 1.0);
     return;
  }
@@ -201,8 +202,10 @@ vec3 R = reflect(-V, N);
 vec3 Fr = F0 + (max(vec3(1.0-roughness), F0) - F0) * pow(1.0 - NdotV, 5.0);
 vec3 kD   = (1.0 - Fr) * (1.0 - metallic);
 
-vec3 diffuseIBL  = kD * albedo * texture(irradiance, N).rgb;
-vec3 prefilt     = textureLod(prefiltered, R, roughness * float(frame.prefilterMipCount - 1)).rgb;
+vec3 irr = frame.hasEnvironment ? texture(irradiance, N).rgb  : frame.ambient.rgb;
+
+vec3 diffuseIBL  = kD * albedo * irr;
+vec3 prefilt     = frame.hasEnvironment ? textureLod(prefiltered, R, roughness * float(frame.prefilterMipCount - 1)).rgb : frame.ambient.rgb;
 vec2 brdf        = texture(brdfLut, vec2(NdotV, roughness)).rg;
 vec3 specularIBL = prefilt * (F0 * brdf.x + brdf.y);
 
@@ -263,7 +266,8 @@ for(int i =0; i < 4; i++){
 float ssao = wsum > 1e-4 ? sum / wsum : nearestAO;
 ao *= ssao;
 
-vec3 ambient  = (diffuseIBL + specularIBL) * ao * frame.envIntensity;
+float strength = frame.hasEnvironment ? frame.envIntensity : 1.0;
+vec3 ambient  = (diffuseIBL + specularIBL) * ao * strength;
 
 vec3 color = direct + ambient + (texelFetch(gEmissive, p, 0).rgb * frame.emissiveScale);
 

@@ -29,46 +29,6 @@ namespace nitro::renderer
         throw std::runtime_error("unknown PipelineKind");
     }
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const GPUScene &gpuScene, const MeshStore &meshStore, const MaterialStore &materialStore, const EnvironmentEntry &environment, const rhi::RHITextureHandle brdfLUT)
-    {
-        SceneGraphResources r{};
-        auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
-        {
-            return h.isValid() ? b.importTexture(name, h) : frame::LogicalTextureHandle{};
-        };
-        auto imp = [&](const char *name, rhi::RHIBufferHandle h)
-        {
-            return h.isValid() ? b.importBuffer(name, h) : frame::LogicalBufferHandle{};
-        };
-        r.particle = particleSystem.declareResources(b);
-        r.defaults.ssaoNoise = impTexture("Scene/OcclusionNoise", defaults.ssaoNoise);
-        r.defaults.ssaoKernel = imp("Scene/OcclusionSampleBuffer", defaults.ssaoKernel);
-        r.defaults.ssaoKernelCount = defaults.ssaoKernelCount;
-        r.defaults.black = impTexture("Scene/Default/Black", defaults.black);
-        r.defaults.white = impTexture("Scene/Default/White", defaults.white);
-        r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
-        r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
-
-        r.vertices = imp("Scene/Vertices", meshStore.vertexHandle());
-        r.indices = imp("Scene/Indices", meshStore.indexHandle());
-        r.meshes = imp("Scene/Meshes", meshStore.descriptorHandle());
-        r.instances = b.createBuffer(gpuScene.instances);
-        r.meshInstanceCount = gpuScene.instanceCount;
-        r.materials = b.createBuffer(materialStore.materialBuffer());
-        r.materialTextureSet = materialStore.descriptorSet();
-        r.materialTextureLayout = materialStore.descriptorLayoutHandle();
-        r.lights = b.createBuffer(gpuScene.pointLights);
-        r.lightCount = gpuScene.pointLightCount;
-
-        r.environment = impTexture("Scene/Environment", environment.cubemap);
-        r.irradiance = impTexture("Scene/Irradiance", environment.irradianceMap);
-        r.prefilter = impTexture("Scene/Prefilter", environment.prefilterMap);
-        r.brdfLUT = impTexture("Scene/BRDFLUT", brdfLUT);
-        r.prefilterMipCount = environment.prefilterMipCount;
-
-        return r;
-    }
-
     struct SceneRenderer::Impl
     {
         rhi::RHIDevice &device;
@@ -111,6 +71,49 @@ namespace nitro::renderer
                 viewSystem.destroyView(handle);
             }
             viewPipelineLookup.clear();
+        }
+
+        SceneGraphResources importScene(frame::RenderGraphBuilder &b, const GPUEnvironmentHandle environmentHandle)
+        {
+
+            SceneGraphResources r{};
+            auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
+            {
+                return h.isValid() ? b.importTexture(name, h) : frame::LogicalTextureHandle{};
+            };
+            auto imp = [&](const char *name, rhi::RHIBufferHandle h)
+            {
+                return h.isValid() ? b.importBuffer(name, h) : frame::LogicalBufferHandle{};
+            };
+            r.particle = particleSystem.declareResources(b);
+            r.defaults.ssaoNoise = impTexture("Scene/OcclusionNoise", defaults.ssaoNoise);
+            r.defaults.ssaoKernel = imp("Scene/OcclusionSampleBuffer", defaults.ssaoKernel);
+            r.defaults.ssaoKernelCount = defaults.ssaoKernelCount;
+            r.defaults.black = impTexture("Scene/Default/Black", defaults.black);
+            r.defaults.white = impTexture("Scene/Default/White", defaults.white);
+            r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
+            r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
+
+            r.vertices = imp("Scene/Vertices", meshStore.vertexHandle());
+            r.indices = imp("Scene/Indices", meshStore.indexHandle());
+            r.meshes = imp("Scene/Meshes", meshStore.descriptorHandle());
+            r.instances = b.createBuffer(gpuScene.instances);
+            r.meshInstanceCount = gpuScene.instanceCount;
+            r.materials = b.createBuffer(materialStore.materialBuffer());
+            r.materialTextureSet = materialStore.descriptorSet();
+            r.materialTextureLayout = materialStore.descriptorLayoutHandle();
+            r.lights = b.createBuffer(gpuScene.pointLights);
+            r.lightCount = gpuScene.pointLightCount;
+
+            const auto &environment = environmentStore.get(environmentHandle);
+            r.environment = impTexture("Scene/Environment", environment.cubemap);
+            r.irradiance = impTexture("Scene/Irradiance", environment.irradianceMap);
+            r.prefilter = impTexture("Scene/Prefilter", environment.prefilterMap);
+            r.brdfLUT = impTexture("Scene/BRDFLUT", environmentStore.brdfLUT());
+            r.prefilterMipCount = environment.prefilterMipCount;
+            r.environmentValid = environmentStore.contains(environmentHandle);
+
+            return r;
         }
     };
 
@@ -250,7 +253,7 @@ namespace nitro::renderer
             .pipelines = m_impl->pipelineCache,
             .layouts = m_impl->layoutCache,
             .shaders = m_impl->shaderLocator,
-            .scene = importScene(builder, m_impl->defaults,m_impl->particleSystem,m_impl->gpuScene, m_impl->meshStore, m_impl->materialStore, m_impl->environmentStore.get(request.lighting.environment), m_impl->environmentStore.brdfLUT()),
+            .scene = m_impl->importScene(builder, request.lighting.environment),
             .samplers = m_impl->defaultSamplers,
             .deltaTime = frameParams.deltaTime,
             .time = frameParams.time

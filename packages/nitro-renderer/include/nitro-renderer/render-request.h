@@ -32,6 +32,8 @@ namespace nitro::renderer
     {
         DirectionalLight sun;
         float environmentIntensity = 1.0f;
+        glm::vec4 ambient{glm::vec3(1.0f), 1.0f};
+        glm::vec4 sky{glm::vec3(0.0f), 1.0f};
         GPUEnvironmentHandle environment;
     };
 

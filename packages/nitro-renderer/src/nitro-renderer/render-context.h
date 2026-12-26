@@ -43,6 +43,7 @@ namespace nitro::renderer
         frame::LogicalTextureHandle prefilter;
         frame::LogicalTextureHandle brdfLUT;
         uint32_t prefilterMipCount = 2;
+        bool environmentValid = false;
 
         SceneGraphDefaults defaults;
         ParticleResources particle;

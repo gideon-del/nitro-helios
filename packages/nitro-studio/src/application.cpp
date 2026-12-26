@@ -667,6 +667,11 @@ namespace nitro::studio
             ImGui::ColorEdit3("Color", &m_sun.color.x);
             ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
 
+            ImGui::SeparatorText("Environment");
+            ImGui::ColorEdit3("Sky", &m_lighting.sky.x);
+            ImGui::ColorEdit3("Ambient", &m_lighting.ambient.x);
+            ImGui::DragFloat("Intensity", &m_lighting.environmentIntensity, 0.05f, 0.0f, 20.0f);
+
             ImGui::SeparatorText("Tonemap");
             ImGui::BeginDisabled(m_postSettings.autoExposure.enabled);
             ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
@@ -713,6 +718,11 @@ namespace nitro::studio
                 ImGui::EndCombo();
             }
 
+            if (ImGui::Button("Remove environment"))
+            {
+                m_renderer.destroyEnvironment(m_lighting.environment);
+            }
+            ImGui::Separator();
             ImGui::DragFloat("Shadow Normal Bias", &m_pipelineSettings.shadow.normalOffset, 0.05f, 0.0f, 20.0f);
             ImGui::DragFloat("Shadow Lambda", &m_pipelineSettings.shadow.lambda, 0.05f, 0.0f, 1.0f);
             ImGui::DragFloat("Shadow Distance", &m_pipelineSettings.shadow.distance, 10.5f, 0.0f, 500.0f);
