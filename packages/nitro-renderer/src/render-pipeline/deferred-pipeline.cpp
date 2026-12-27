@@ -183,7 +183,7 @@ namespace nitro::renderer
 
         auto cascadeData = computeCascades(
             ctx.request.camera,
-          ctx.request.lighting.sun.direction,
+            ctx.request.lighting.sun.direction,
             ctx.request.pipelineSettings.shadow);
         ShadowCascadeOutput shadowOutput;
         shadowOutput.data = cascadeData;
@@ -236,7 +236,7 @@ namespace nitro::renderer
 
         rhi::TextureDesc outputDesc;
         outputDesc.format = rhi::TextureDesc::ImageFormat::ColorSRGB8;
-        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
+        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::CopySrc;
 
         auto outputTex = createPersistentOutputTexture(ctx, "Output Texture", outputDesc);
 

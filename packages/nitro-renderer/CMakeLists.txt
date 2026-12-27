@@ -53,5 +53,10 @@ target_link_libraries(nitro-design-check PRIVATE
     nitro-frame
     nitro-geometry
     nitro-core)
+
+
+
+  add_executable(nitro-renderer-headless-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/headless-test.cpp) 
+  target_link_libraries(nitro-renderer-headless-test PRIVATE nitro-rhi nitro-rhi-backends nitro-renderer Catch2::Catch2WithMain stb_image) 
 endif()
 
