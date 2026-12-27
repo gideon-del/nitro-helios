@@ -246,34 +246,46 @@ namespace nitro::renderer
             .timer = frameParams.timer};
         result.output = m_impl->viewSystem.render(view, frameInfo, [&](frame::RenderGraphBuilder &builder, const frame::RenderView &renderView)
                                                   {
-         RenderContext ctx{
-            .builder = builder,
-            .view = renderView,
-            .request = request,
-            .pipelines = m_impl->pipelineCache,
-            .layouts = m_impl->layoutCache,
-            .shaders = m_impl->shaderLocator,
-            .scene = m_impl->importScene(builder, request.lighting.environment),
-            .samplers = m_impl->defaultSamplers,
-            .deltaTime = frameParams.deltaTime,
-            .time = frameParams.time
-         };
+                                                      RenderContext ctx{
+                                                          .builder = builder,
+                                                          .view = renderView,
+                                                          .request = request,
+                                                          .pipelines = m_impl->pipelineCache,
+                                                          .layouts = m_impl->layoutCache,
+                                                          .shaders = m_impl->shaderLocator,
+                                                          .scene = m_impl->importScene(builder, request.lighting.environment),
+                                                          .samplers = m_impl->defaultSamplers,
+                                                          .deltaTime = frameParams.deltaTime,
+                                                          .time = frameParams.time};
 
-         pipeline->declare(ctx);
-        
+                                                      pipeline->declare(ctx);
 
-         pipeline->readback({
-            .resources = m_impl->resourceManager,
-            .view = ctx.view.handle,
-            .frame = {
-                .rhiFrame = frameInfo.frameIndex,
-                .viewFrame = ctx.view.frameIdx,
-                .viewHandle = ctx.view.handle
-            }
-         }, result.stats);
+                                                      pipeline->readback({.resources = m_impl->resourceManager,
+                                                                          .view = ctx.view.handle,
+                                                                          .frame = {
+                                                                              .rhiFrame = frameInfo.frameIndex,
+                                                                              .viewFrame = ctx.view.frameIdx,
+                                                                              .viewHandle = ctx.view.handle}},
+                                                                         result.stats);
 
+                                                      auto &output = builder.blackboard().get<RenderPipelineOutput>();
 
-       return builder.blackboard().get<SceneColor>().texture; });
+                                                      if (!request.extension || output.isDebugView)
+                                                          return output.color;
+
+                                                      ExtensionPassContext extensionCtx{
+                                                          .builder = builder,
+                                                          .pipelineCache = ctx.pipelines,
+                                                          .layoutCache = ctx.layouts,
+                                                          .color = output.color,
+                                                          .colorFormat = m_impl->resourceManager.info(builder.get(output.color)->physicalHandle).descriptor.format,
+                                                          .depth = output.depth,
+                                                          .depthFormat = m_impl->resourceManager.info(builder.get(output.depth)->physicalHandle).descriptor.format,
+                                                          .extent = ctx.view.size,
+                                                          .camera = request.camera,
+                                                      };                                                     
+                                                
+                                                return request.extension(extensionCtx); });
 
         return result;
     }

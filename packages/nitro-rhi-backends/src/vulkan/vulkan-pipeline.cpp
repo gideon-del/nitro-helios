@@ -140,9 +140,15 @@ namespace nitro::rhi::vulkan
         {
         case RHIBlendDesc::BlendFactor::Zero:
             return VK_BLEND_FACTOR_ZERO;
-        default:
+        case RHIBlendDesc::BlendFactor::One:
             return VK_BLEND_FACTOR_ONE;
+        case RHIBlendDesc::BlendFactor::OneMinusSrcAlpha:
+            return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
         }
+
+        assert("Unhandle blend factor");
+
+        return VK_BLEND_FACTOR_ONE;
     }
     VkCullModeFlags convertCullMode(PipelineDesc::CullMode cullMode)
     {
@@ -278,6 +284,9 @@ namespace nitro::rhi::vulkan
                 colorBlendState.colorBlendOp = convertBlendOp(colorAttachment.blend.operation);
                 colorBlendState.srcColorBlendFactor = convertBlendFactor(colorAttachment.blend.srcBlendFactor);
                 colorBlendState.dstColorBlendFactor = convertBlendFactor(colorAttachment.blend.dstBlendFactor);
+                colorBlendState.alphaBlendOp = colorBlendState.colorBlendOp;
+                colorBlendState.srcAlphaBlendFactor = colorBlendState.srcColorBlendFactor;
+                colorBlendState.dstAlphaBlendFactor = colorBlendState.dstColorBlendFactor;
             }
             colorBlendStates.push_back(colorBlendState);
         }

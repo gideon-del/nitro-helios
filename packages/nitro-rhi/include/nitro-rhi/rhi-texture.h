@@ -296,6 +296,27 @@ namespace nitro::rhi
 
         return false;
     }
+    inline bool formatHasColor(TextureDesc::ImageFormat f)
+    {
+        TextureDesc::ImageFormat depthFormats[] = {
+            TextureDesc::ImageFormat::ColorBGRA8_SRGB,
+            TextureDesc::ImageFormat::ColorR32,
+            TextureDesc::ImageFormat::ColorRG16F,
+            TextureDesc::ImageFormat::ColorRG8U,
+            TextureDesc::ImageFormat::ColorRGBA16,
+            TextureDesc::ImageFormat::ColorRGBA32,
+            TextureDesc::ImageFormat::ColorRGBA8,
+            TextureDesc::ImageFormat::ColorSRGB8,
+        };
+
+        for (auto &format : depthFormats)
+        {
+            if (format == f)
+                return true;
+        }
+
+        return false;
+    }
     inline bool formatHasStencil(TextureDesc::ImageFormat f)
     {
 

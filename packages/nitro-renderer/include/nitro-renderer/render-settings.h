@@ -118,4 +118,13 @@ namespace nitro::renderer
             float subpixelQuality = 0.75f;
         } fxaa;
     };
+
+    struct CameraData
+    {
+        glm::mat4 view{1.0f}, proj{1.0f}, viewProj{1.0f}, invViewProj{1.0f};
+        glm::vec3 position{0.0f};
+        float nearPlane = 0.1f, farPlane = 1000.0f;
+        float fovY = 0.0f;
+        float aspect = 1.0f;
+    };
 } // namespace nitro::renderer

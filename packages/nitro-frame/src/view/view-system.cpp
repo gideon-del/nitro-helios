@@ -90,7 +90,7 @@ namespace nitro::frame
 
         assert(outputInfo.options.lifetime == ResourceLifetimeType::Persistent && "Output must have a persistent lifetime");
         assert(hasTextureUsageFlag(outputInfo.descriptor.usage, rhi::TextureDesc::Usage::CopySrc) && "Output must have CopySrc usage");
-
+        assert(rhi::formatHasColor(outputInfo.descriptor.format) && "Output must be a color output");
         ResourceFrameInfo frameInfo{
             .rhiFrame = info.frameIndex,
             .viewFrame = view->view.frameIdx,

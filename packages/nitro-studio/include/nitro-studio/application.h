@@ -14,6 +14,7 @@
 #include "nitro-studio/device-factory.h"
 #include "nitro-studio/scene-extractor.h"
 #include "nitro-studio/assets/render-assets.h"
+#include "nitro-studio/shader-locator.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
@@ -101,6 +102,8 @@ namespace nitro::studio
 
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
+
+        ShaderLocator m_shaderLocator;
 
         std::shared_ptr<MeshManager> m_meshManager;
         std::shared_ptr<LightManager> m_lightManager;

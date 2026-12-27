@@ -79,7 +79,8 @@ namespace nitro::rhi
         enum class BlendFactor
         {
             One,
-            Zero
+            Zero,
+            OneMinusSrcAlpha
         };
         BlendFactor srcBlendFactor = BlendFactor::One;
         BlendFactor dstBlendFactor = BlendFactor::One;

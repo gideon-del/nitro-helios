@@ -140,7 +140,7 @@ namespace nitro::studio
           m_renderer(*m_device.get(), std::string(SHADER_DIR), m_backend == Backend::Metal),
           m_assetManager(std::make_shared<assets::AssetManager>()),
           m_entityStore(std::make_shared<EntityStore>()),
-
+          m_shaderLocator(std::string(SHADER_DIR), false),
           m_meshManager(std::make_shared<MeshManager>(m_entityStore)),
           m_lightManager(std::make_shared<LightManager>(m_entityStore)),
           m_renderAssets(*m_device.get(), m_renderer, *m_assetManager.get()),
@@ -456,6 +456,63 @@ namespace nitro::studio
         request.postSettings = m_postSettings;
         request.lighting = m_lighting;
 
+        request.extension = [&](const renderer::ExtensionPassContext &ctx) -> frame::LogicalTextureHandle
+        {
+            rhi::PipelineDesc pipelineDesc;
+
+            rhi::RHIBlendDesc blendDesc;
+            blendDesc.enabled = true;
+            blendDesc.dstBlendFactor = rhi::RHIBlendDesc::BlendFactor::OneMinusSrcAlpha;
+            blendDesc.srcBlendFactor = rhi::RHIBlendDesc::BlendFactor::One;
+
+            pipelineDesc.colorAttachments.push_back({ctx.colorFormat, blendDesc});
+
+            pipelineDesc.cullMode = rhi::PipelineDesc::CullMode::None;
+            pipelineDesc.hasDepth = false;
+            pipelineDesc.hasPushConstant = false;
+            pipelineDesc.shaders.push_back(m_shaderLocator.vertex("tonemap"));
+            pipelineDesc.shaders.push_back(m_shaderLocator.fragment("tint-test"));
+
+            auto *pipeline = ctx.pipelineCache.get(pipelineDesc);
+
+            auto colorHandle = ctx.color;
+
+            ctx.builder.addRenderPass("Tint Scene", [=](const frame::PassContext &p)
+                                      {
+                
+                rhi::ColorAttachment attachment;
+                attachment.texture = p.resources.get(colorHandle);
+                attachment.load = rhi::LoadOp::Load;
+                attachment.store = rhi::StoreOp::Store;
+
+                std::array colorAttachments{attachment};
+                
+                rhi::RenderingDesc renderPassDesc;
+                renderPassDesc.colors = colorAttachments;
+
+                p.cmd.beginRendering(renderPassDesc);
+               
+                p.cmd.bindPipeline(pipeline);
+
+                rhi::RHIViewport viewport;
+                viewport.height = p.view().size.height;
+                viewport.width = p.view().size.width;
+
+                 rhi::RHIScissor scissor;
+                   scissor.height = p.view().size.height;
+                scissor.width = p.view().size.width;
+
+                p.cmd.setScissor(scissor);
+                p.cmd.setViewPort(viewport);
+
+                p.cmd.draw(3);
+
+
+                p.cmd.endRendering(); })
+                .write(colorHandle, rhi::ResourceState::RenderTarget);
+
+            return colorHandle;
+        };
         renderer::SceneFrameResult sceneResult;
         {
             NITRO_SCOPED_TIMER("Prepare Frame");

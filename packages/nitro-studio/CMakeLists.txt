@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 file(GLOB_RECURSE NITRO_STUDIO_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 add_executable(nitro-studio  ${NITRO_STUDIO_SOURCES})
-
+add_dependencies(nitro-studio CompileShaders)
 
 
 target_include_directories(nitro-studio

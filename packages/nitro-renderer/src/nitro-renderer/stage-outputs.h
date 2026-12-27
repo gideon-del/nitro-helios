@@ -5,9 +5,11 @@
 namespace nitro::renderer
 {
     // Published by a pipeline's declare(), read by post-process and the renderer.
-    struct SceneColor
+    struct RenderPipelineOutput
     {
-        frame::LogicalTextureHandle texture;
+        frame::LogicalTextureHandle color;
+        frame::LogicalTextureHandle depth;
+        bool isDebugView = false;
     };
 
 }
