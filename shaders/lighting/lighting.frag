@@ -170,7 +170,7 @@ if (depth >= 1.0) {
 
     vec4 farP = frame.invViewProj * vec4(fragUV * 2.0 -1.0,1.0,1.0);
     vec3 dir = normalize(farP.xyz / farP.w - frame.cameraPosition.xyz);
-    vec3 sky = frame.hasEnvironment ? textureLod(environment, dir, 0.0).rgb * frame.envIntensity : frame.skyColor.rbg;
+    vec3 sky = frame.hasEnvironment ? textureLod(environment, dir, 0.0).rgb * frame.envIntensity : frame.skyColor.rgb;
     
   outColor = vec4(sky, 1.0);
     return;

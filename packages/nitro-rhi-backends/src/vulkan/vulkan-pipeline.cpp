@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
+
 namespace nitro::rhi::vulkan
 {
 
@@ -249,28 +250,6 @@ namespace nitro::rhi::vulkan
         dynamicStateInfo.dynamicStateCount = 3;
         dynamicStateInfo.pDynamicStates = dynamicStates;
 
-        VkViewport viewport{};
-
-        viewport.x = 0;
-        viewport.y = 0;
-        viewport.width = (float)m_device->surface->getWidth();
-        viewport.height = (float)m_device->surface->getHeight();
-        viewport.maxDepth = 1.0f;
-        viewport.minDepth = 0.0f;
-
-        VkRect2D scissors{};
-
-        scissors.extent = {m_device->surface->getWidth(), m_device->surface->getHeight()};
-        scissors.offset = {0, 0};
-
-        VkPipelineViewportStateCreateInfo viewportStateInfo{};
-
-        viewportStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        viewportStateInfo.scissorCount = 1;
-        viewportStateInfo.pScissors = &scissors;
-        viewportStateInfo.viewportCount = 1;
-        viewportStateInfo.pViewports = &viewport;
-
         VkPipelineColorBlendAttachmentState colorBlendState{};
 
         std::vector<VkPipelineColorBlendAttachmentState> colorBlendStates;
@@ -309,6 +288,11 @@ namespace nitro::rhi::vulkan
         colorBlendInfo.logicOpEnable = VK_FALSE;
         colorBlendInfo.logicOp = VK_LOGIC_OP_COPY;
 
+        VkPipelineViewportStateCreateInfo viewportState{};
+        viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+        viewportState.viewportCount = 1;
+        viewportState.scissorCount = 1;
+
         VkPipelineRasterizationStateCreateInfo rasterizationInfo{};
         rasterizationInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
         rasterizationInfo.cullMode = convertCullMode(desc.cullMode);
@@ -324,6 +308,7 @@ namespace nitro::rhi::vulkan
         rasterizationInfo.depthBiasConstantFactor = desc.depthBias.constant;
         rasterizationInfo.depthBiasSlopeFactor = desc.depthBias.slope;
         rasterizationInfo.depthBiasClamp = desc.depthBias.clamp;
+
         assert(desc.depthBias.clamp == 0.0f && "depthBiasClamp requires the device feature to be enabled");
 
         VkPipelineMultisampleStateCreateInfo multisampleInfo{};
@@ -375,6 +360,7 @@ namespace nitro::rhi::vulkan
             pipelayoutInfo.pushConstantRangeCount = 1;
             pipelayoutInfo.pPushConstantRanges = &pushConstantRange;
         }
+
         std::vector<VkDescriptorSetLayout> descriptorLayouts;
 
         for (auto &layoutHandle : desc.layouts)
@@ -399,7 +385,7 @@ namespace nitro::rhi::vulkan
         pipelineInfo.layout = layout;
         pipelineInfo.stageCount = static_cast<uint32_t>(shaderStages.size());
         pipelineInfo.pStages = shaderStages.data();
-        pipelineInfo.pViewportState = &viewportStateInfo;
+        pipelineInfo.pViewportState = &viewportState;
         pipelineInfo.pColorBlendState = &colorBlendInfo;
         pipelineInfo.pVertexInputState = &vertextInputInfo;
         pipelineInfo.pInputAssemblyState = &inputAssemblyInfo;
@@ -413,16 +399,13 @@ namespace nitro::rhi::vulkan
             VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
         std::vector<VkFormat> colorFormats;
         renderingInfo.colorAttachmentCount = 0;
+
         for (auto &colorAttachment : desc.colorAttachments)
         {
 
             colorFormats.push_back(convertToFormat(colorAttachment.format));
         }
 
-        if (desc.colorAttachments.empty())
-        {
-            colorFormats.push_back(m_device->getSurfaceFormat());
-        }
         if (!desc.colorAttachments.empty())
         {
             renderingInfo.colorAttachmentCount = static_cast<uint32_t>(colorFormats.size());

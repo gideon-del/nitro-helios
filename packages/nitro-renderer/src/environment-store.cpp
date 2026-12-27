@@ -97,7 +97,7 @@ namespace nitro::renderer
         cubemapTextureDesc.size = {size, size};
         cubemapTextureDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA16;
         cubemapTextureDesc.type = rhi::TextureDesc::Type::Cube;
-        cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead;
+        cubemapTextureDesc.usage = rhi::TextureDesc::Usage::Storage | rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::CopySrc | rhi::TextureDesc::Usage::CopyDst;
         cubemapTextureDesc.mipmaps = floor(log2(size)) + 1;
 
         entry.cubemap = m_device.create(cubemapTextureDesc);

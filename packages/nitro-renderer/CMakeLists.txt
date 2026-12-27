@@ -42,7 +42,7 @@ target_link_libraries(nitro-renderer-tests PRIVATE nitro-renderer Catch2::Catch2
 
 
   add_library(nitro-design-check OBJECT design/headless-main.cpp)
-
+  
 target_include_directories(nitro-design-check PRIVATE
     design/include
     include)
@@ -57,6 +57,12 @@ target_link_libraries(nitro-design-check PRIVATE
 
 
   add_executable(nitro-renderer-headless-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/headless-test.cpp) 
+  add_dependencies(nitro-renderer-headless-test CompileShaders)
+  target_compile_definitions(nitro-renderer-headless-test PRIVATE
+    SHADER_DIR="${CMAKE_BINARY_DIR}/bin/shaders"
+)
+  target_include_directories(nitro-renderer-headless-test  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   target_link_libraries(nitro-renderer-headless-test PRIVATE nitro-rhi nitro-rhi-backends nitro-renderer Catch2::Catch2WithMain stb_image) 
+   catch_discover_tests(nitro-renderer-headless-test)
 endif()
 

@@ -71,7 +71,7 @@ namespace nitro::rhi::vulkan
         }
         if (hasTextureUsageFlag(usage, TextureDesc::Usage::ShaderRead))
         {
-            flags |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            flags |= VK_IMAGE_USAGE_SAMPLED_BIT;
         }
         if (hasTextureUsageFlag(usage, TextureDesc::Usage::CopyDst))
         {

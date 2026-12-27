@@ -1,5 +1,7 @@
 #include "nitro-renderer/passes/shadow-pass.h"
 #include "nitro-geometry/vertex.h"
+#include "nitro-renderer/constants.h"
+#include "nitro-core/logs/logs.h"
 
 namespace
 {
@@ -50,6 +52,7 @@ namespace nitro::renderer
         pipelineDesc.vertexLayout = geometry::Vertex::getPositionOnlyLayout();
 
         auto *pipeline = ctx.pipelines.get(pipelineDesc);
+
         auto instanceHandle = ctx.scene.instances;
 
         auto vertexHandle = ctx.scene.vertices;
