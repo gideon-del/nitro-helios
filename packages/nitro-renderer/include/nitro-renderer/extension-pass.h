@@ -5,6 +5,7 @@
 #include "nitro-rhi/descriptor-layout-cache.h"
 #include "nitro-rhi/rhi-texture.h"
 #include "nitro-core/types/size.h"
+#include "nitro-rhi/rhi-device.h"
 #include <functional>
 namespace nitro::renderer
 {
@@ -14,6 +15,7 @@ namespace nitro::renderer
         frame::RenderGraphBuilder &builder;
         rhi::PipelineCache &pipelineCache;
         rhi::DescriptorLayoutCache &layoutCache;
+        const rhi::DefaultSamplers &samplers;
         frame::LogicalTextureHandle color;
         rhi::TextureDesc::ImageFormat colorFormat;
         frame::LogicalTextureHandle depth;

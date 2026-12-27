@@ -277,6 +277,7 @@ namespace nitro::renderer
                                                           .builder = builder,
                                                           .pipelineCache = ctx.pipelines,
                                                           .layoutCache = ctx.layouts,
+                                                          .samplers = m_impl->defaultSamplers,
                                                           .color = output.color,
                                                           .colorFormat = m_impl->resourceManager.info(builder.get(output.color)->physicalHandle).descriptor.format,
                                                           .depth = output.depth,

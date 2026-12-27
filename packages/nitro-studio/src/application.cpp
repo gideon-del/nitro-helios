@@ -12,6 +12,7 @@
 #include "imnodes.h"
 #include "nitro-studio/native-surface.h"
 #include <stb_image.h>
+#include "nitro-studio/passes/brush-ring-pass.h"
 
 namespace nitro::studio
 {
@@ -458,60 +459,19 @@ namespace nitro::studio
 
         request.extension = [&](const renderer::ExtensionPassContext &ctx) -> frame::LogicalTextureHandle
         {
-            rhi::PipelineDesc pipelineDesc;
+            if (!m_viewportHovered)
+                return ctx.color;
+            const ImVec2 mouse = ImGui::GetMousePos();
+            float dpi = ImGui::GetWindowViewport()->DpiScale;
+            BrushRingParams params;
 
-            rhi::RHIBlendDesc blendDesc;
-            blendDesc.enabled = true;
-            blendDesc.dstBlendFactor = rhi::RHIBlendDesc::BlendFactor::OneMinusSrcAlpha;
-            blendDesc.srcBlendFactor = rhi::RHIBlendDesc::BlendFactor::One;
+            params.mouse = glm::vec2(mouse.x - m_viewportOrigin.x,
+                                     mouse.y - m_viewportOrigin.y) *
+                           dpi;
 
-            pipelineDesc.colorAttachments.push_back({ctx.colorFormat, blendDesc});
-
-            pipelineDesc.cullMode = rhi::PipelineDesc::CullMode::None;
-            pipelineDesc.hasDepth = false;
-            pipelineDesc.hasPushConstant = false;
-            pipelineDesc.shaders.push_back(m_shaderLocator.vertex("tonemap"));
-            pipelineDesc.shaders.push_back(m_shaderLocator.fragment("tint-test"));
-
-            auto *pipeline = ctx.pipelineCache.get(pipelineDesc);
-
-            auto colorHandle = ctx.color;
-
-            ctx.builder.addRenderPass("Tint Scene", [=](const frame::PassContext &p)
-                                      {
-                
-                rhi::ColorAttachment attachment;
-                attachment.texture = p.resources.get(colorHandle);
-                attachment.load = rhi::LoadOp::Load;
-                attachment.store = rhi::StoreOp::Store;
-
-                std::array colorAttachments{attachment};
-                
-                rhi::RenderingDesc renderPassDesc;
-                renderPassDesc.colors = colorAttachments;
-
-                p.cmd.beginRendering(renderPassDesc);
-               
-                p.cmd.bindPipeline(pipeline);
-
-                rhi::RHIViewport viewport;
-                viewport.height = p.view().size.height;
-                viewport.width = p.view().size.width;
-
-                 rhi::RHIScissor scissor;
-                   scissor.height = p.view().size.height;
-                scissor.width = p.view().size.width;
-
-                p.cmd.setScissor(scissor);
-                p.cmd.setViewPort(viewport);
-
-                p.cmd.draw(3);
-
-
-                p.cmd.endRendering(); })
-                .write(colorHandle, rhi::ResourceState::RenderTarget);
-
-            return colorHandle;
+                       params.radius = m_brushRingParams.radius;
+            params.width = m_brushRingParams.width;
+            return addBrushRingPass(ctx, m_shaderLocator, params);
         };
         renderer::SceneFrameResult sceneResult;
         {
@@ -541,8 +501,8 @@ namespace nitro::studio
             ImGui::Begin("Viewport");
 
             ImVec2 size = ImGui::GetContentRegionAvail();
-
             ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
+            m_viewportOrigin = ImGui::GetItemRectMin();
             m_viewportHovered = ImGui::IsItemHovered();
             m_viewportFocused = ImGui::IsWindowFocused();
 
@@ -684,6 +644,9 @@ namespace nitro::studio
                 m_pendingSave = true;
             if (ImGui::Button("Load"))
                 m_pendingLoad = true;
+
+            ImGui::SliderFloat("Brush Radius", &m_brushRingParams.radius, 0.5f, 20.0f);
+            ImGui::SliderFloat("Brush Width", &m_brushRingParams.width, 0.005f, 2.0f);
             ImGui::End();
             ImGui::Begin("Settings");
 

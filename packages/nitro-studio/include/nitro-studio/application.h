@@ -15,6 +15,7 @@
 #include "nitro-studio/scene-extractor.h"
 #include "nitro-studio/assets/render-assets.h"
 #include "nitro-studio/shader-locator.h"
+#include "nitro-studio/passes/brush-ring-pass.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
@@ -164,8 +165,12 @@ namespace nitro::studio
         float m_timeScale = 1.0f;
         rhi::TimerStats m_cpuFrameStats;
 
+        BrushRingParams m_brushRingParams;
+
         std::array<char, 256> m_scenePath{"a.json"};
         bool m_pendingSave = false;
         bool m_pendingLoad = false;
+
+        ImVec2 m_viewportOrigin;
     };
 } // namespace nitro::studio
