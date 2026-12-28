@@ -15,7 +15,6 @@ namespace nitro::studio
     {
         renderer::GPUMeshHandle mesh;
         renderer::GPUMaterialHandle material;
-        uint8_t dirtyMask = 0;
         Handle<Entity> entity;
     };
     using MeshInstanceHandle = Handle<MeshInstance>;
@@ -29,7 +28,6 @@ namespace nitro::studio
         float radius = 20.0f;
         float intensity = 1.0f;
         Handle<Entity> entity;
-        uint8_t dirtyMask = 0;
     };
 
     using PointLightHandle = Handle<PointLight>;

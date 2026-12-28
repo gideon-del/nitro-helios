@@ -1,0 +1,225 @@
+#pragma once
+#include "nitro-studio/scene/handles.h"
+#include "nitro-geometry/mesh-transformation.h"
+#include "nitro-assets/material.h"
+#include "nitro-renderer/render-settings.h"
+#include "nitro-renderer/render-request.h"
+#include "nitro-renderer/particles/particle-type.h"
+#include <filesystem>
+#include <variant>
+#include <vector>
+
+namespace nitro::studio
+{
+    enum class EditPhase
+    {
+        Live,
+        Commit
+    };
+
+    struct SetLight
+    {
+        EntityHandle entity;
+        PointLight before;
+        PointLight after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
+    struct SetTransform
+    {
+        EntityHandle entity;
+        geometry::MeshTransformation before;
+        geometry::MeshTransformation after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
+    struct CreateEntity
+    {
+        std::string name;
+        geometry::MeshTransformation transform;
+        std::optional<MeshInstance> mesh;
+        std::optional<PointLight> light;
+    };
+
+    struct CreateEmitter
+    {
+        renderer::ParticleEmitter emitter;
+    };
+
+    struct SetEmitter
+    {
+        int index = -1;
+        renderer::ParticleEmitter before;
+        renderer::ParticleEmitter after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
+    struct SetMaterial
+    {
+        assets::MaterialAssetHandle handle;
+        assets::Material before;
+        assets::Material after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
+    struct SetMeshInstance
+    {
+        EntityHandle handle;
+        MeshInstance before;
+        MeshInstance after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
+    struct DeleteEntity
+    {
+        EntityHandle handle;
+    };
+
+    struct DeleteEmitter
+    {
+        int index = -1;
+    };
+
+    struct SpawnLight
+    {
+        uint64_t count = 0;
+        geometry::AABB bounds;
+        float radius = 10.0f;
+        float intensity = 3.0f;
+    };
+    struct ClearLight
+    {
+    };
+
+    struct SetPipelineSettings
+    {
+
+        renderer::PipelineSettings value;
+    };
+    struct SetPostprocessSettings
+    {
+        renderer::PostSettings value;
+    };
+
+    struct SetViewLighting
+    {
+        renderer::ViewLighting value;
+    };
+
+    struct SaveScene
+    {
+        std::filesystem::path path;
+    };
+    struct LoadScene
+    {
+        std::filesystem::path path;
+    };
+
+    struct LoadGLTF
+    {
+        std::filesystem::path path;
+    };
+
+    struct ResizeView
+    {
+
+        Extent2D size;
+    };
+
+    struct FireBurst
+    {
+        int emitterIdx = -1;
+    };
+
+    struct SelectEntity
+    {
+        OptionalEntityHandle entity;
+    };
+
+    struct DuplicateEntity
+    {
+        EntityHandle entity;
+    };
+    struct RenameEntity
+    {
+        EntityHandle handle;
+        std::string name;
+    };
+
+    struct Undo
+    {
+    };
+    struct Redo
+    {
+    };
+
+    struct SetEnvironment
+    {
+        std::filesystem::path path;
+    };
+
+    struct ResetParticles
+    {
+    };
+
+    using Intent = std::variant<
+        SetLight,
+        SetTransform,
+        CreateEntity,
+        CreateEmitter,
+        SetEmitter,
+        SetMaterial,
+        SetMeshInstance,
+        DeleteEntity,
+        DeleteEmitter,
+        SpawnLight,
+        ClearLight,
+        SetPipelineSettings,
+        SetPostprocessSettings,
+        SetViewLighting,
+        SaveScene,
+        LoadScene,
+        LoadGLTF,
+        ResizeView,
+        SelectEntity,
+        DuplicateEntity,
+        RenameEntity,
+        Undo,
+        Redo,
+        FireBurst,
+        SetEnvironment,
+        ResetParticles>;
+
+    class IntentQueue
+    {
+    public:
+        void post(Intent intent)
+        {
+            m_incoming.push_back(std::move(intent));
+        };
+        void drain(auto &&apply)
+        {
+            std::swap(m_incoming, m_processing);
+            m_stop = false;
+
+            for (const auto &intent : m_processing)
+            {
+                std::visit(apply, intent);
+                if (m_stop)
+                    break;
+            }
+            m_processing.clear();
+        };
+
+        void discardRest()
+        {
+            m_incoming.clear();
+            m_stop = true;
+        }
+
+    private:
+        std::vector<Intent> m_incoming;
+        std::vector<Intent> m_processing;
+        bool m_stop = false;
+    };
+} // namespace nitro::studio
