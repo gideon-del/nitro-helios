@@ -43,8 +43,13 @@ add_executable(nitro-studio main.cpp)
 target_link_libraries(nitro-studio PRIVATE nitro-studio-lib)
 
 if(NITRO_BUILD_TESTS)
-    add_executable(nitro-studio-tests tests/intent-queue.test.cpp)
+file(GLOB_RECURSE NITRO_STUDIO_TEST_SOURCES CONFIGURE_DEPENDS tests/*.test.cpp)
+
+    add_executable(nitro-studio-tests ${NITRO_STUDIO_TEST_SOURCES})
     target_link_libraries(nitro-studio-tests PRIVATE nitro-studio-lib Catch2::Catch2WithMain)
+      target_compile_definitions(nitro-studio-tests PRIVATE
+    SHADER_DIR="${CMAKE_BINARY_DIR}/bin/shaders"
+)
     catch_discover_tests(nitro-studio-tests)
 endif()
 

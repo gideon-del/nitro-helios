@@ -12,6 +12,7 @@ namespace nitro::studio
         ~LightManager();
 
         PointLightHandle addPointLight(float radius, float intensity);
+        PointLightHandle addPointLight(PointLight light);
         PointLight *getPointLight(const PointLightHandle &handle);
         const PointLight *getPointLight(const PointLightHandle &handle) const;
         void reclaimSlot(const PointLightHandle &handle);

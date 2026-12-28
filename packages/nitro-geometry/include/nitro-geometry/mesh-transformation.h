@@ -93,6 +93,7 @@ namespace nitro::geometry
         {
             return glm::degrees(glm::eulerAngles(glm::quat_cast(m_rotate)));
         }
+        bool operator==(const MeshTransformation &) const = default;
 
     private:
         glm::mat4 m_translate = glm::mat4(1.0f);

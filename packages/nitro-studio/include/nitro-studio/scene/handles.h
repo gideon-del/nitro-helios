@@ -28,6 +28,7 @@ namespace nitro::studio
         float radius = 20.0f;
         float intensity = 1.0f;
         Handle<Entity> entity;
+        bool operator==(const PointLight &) const = default;
     };
 
     using PointLightHandle = Handle<PointLight>;
@@ -39,8 +40,8 @@ namespace nitro::studio
         EntityID id;
         std::string name = "Entity";
         geometry::MeshTransformation transformation;
-        glm::vec3 worldAABBMin;
-        glm::vec3 worldAABBMax;
+        glm::vec3 worldAABBMin{0.0f};
+        glm::vec3 worldAABBMax{0.0f};
         std::vector<GridCellCoord> cells;
         OptionalMeshInstanceHandle meshInstance{};
         OptionalPointLightHandle pointLight{};

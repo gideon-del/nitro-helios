@@ -25,6 +25,11 @@ namespace nitro::studio
 
         return handle;
     };
+    PointLightHandle LightManager::addPointLight(PointLight light)
+    {
+        auto handle = m_pool.emplace(std::move(light));
+        return handle;
+    };
 
     PointLight *LightManager::getPointLight(const PointLightHandle &handle)
     {

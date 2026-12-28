@@ -8,15 +8,21 @@
 #include <filesystem>
 #include <variant>
 #include <vector>
-
+#include <concepts>
 namespace nitro::studio
 {
+
     enum class EditPhase
     {
         Live,
         Commit
     };
-
+    template <typename T>
+    concept SetIntentType = requires(T t) {
+        t.before;
+        t.after;
+        { t.phase } -> std::convertible_to<EditPhase>;
+    };
     struct SetLight
     {
         EntityHandle entity;
@@ -64,7 +70,7 @@ namespace nitro::studio
 
     struct SetMeshInstance
     {
-        EntityHandle handle;
+        EntityHandle entity;
         MeshInstance before;
         MeshInstance after;
         EditPhase phase = EditPhase::Commit;
@@ -72,7 +78,7 @@ namespace nitro::studio
 
     struct DeleteEntity
     {
-        EntityHandle handle;
+        EntityHandle entity;
     };
 
     struct DeleteEmitter

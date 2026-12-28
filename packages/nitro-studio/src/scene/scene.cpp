@@ -400,14 +400,12 @@ namespace nitro::studio
             markLightsChanged();
         }
 
+        if (!entity->meshInstance && !entity->pointLight)
+            entity->worldAABBMin = entity->worldAABBMax = entity->transformation.baseTranslation();
+
         entity->cells = m_grid.worldToCellRange(entity->worldAABBMin, entity->worldAABBMax);
 
         m_grid.addEntity(handle, entity->cells);
-    }
-
-    void Scene::pushCommand(std::unique_ptr<IEditorCommand> cmd)
-    {
-        m_commands.push(std::move(cmd));
     }
 
     void Scene::reclaimEntitySlot(const EntityHandle &handle)
@@ -567,10 +565,7 @@ namespace nitro::studio
         markLightsChanged();
         m_selectedEntity = std::nullopt;
         m_lastPick = PickDebug{};
-
-        m_commands.clear();
         meshManager->clear();
-
         m_lightManager->clear();
         m_renderAssets.clear();
         m_assetManager->clear();
@@ -578,7 +573,7 @@ namespace nitro::studio
         m_lightCount = 0;
     };
 
-    bool Scene::load(const std::filesystem::path &filepath)
+    LoadResult Scene::load(const std::filesystem::path &filepath)
     {
 
         try
@@ -587,7 +582,7 @@ namespace nitro::studio
             std::ifstream file(filepath);
 
             if (!file)
-                return false;
+                return LoadResult::Unchanged;
 
             json serializer;
 
@@ -623,35 +618,14 @@ namespace nitro::studio
                 xf.setRotationEuler({r[0], r[1], r[2]});
                 auto s = t.at("scale");
                 xf.setScale({s[0], s[1], s[2]});
+                auto handle = m_entityStore->createWithId(*entityId, name);
+                m_entityStore->get(handle)->transformation = xf;
 
+                std::optional<MeshInstance> mesh;
+                std::optional<PointLight> light;
                 if (entityJSON.contains("meshInstance"))
                 {
-                    const auto &instance = entityJSON.at("meshInstance");
-
-                    auto meshId = AssetId::parse(instance.at("mesh").get<std::string>());
-                    if (!meshId)
-                        continue;
-                    auto meshAsset = m_assetManager->meshHandle(*meshId);
-                    if (!meshAsset)
-                        continue;
-                    auto gpuMesh = m_renderAssets.mesh(*meshAsset);
-
-                    renderer::GPUMaterialHandle gpuMat{};
-                    if (!instance.at("material").is_null())
-                    {
-                        auto matId = AssetId::parse(instance.at("material").get<std::string>());
-                        if (matId)
-                        {
-                            auto matAsset = m_assetManager->materialHandle(*matId);
-
-                            if (matAsset)
-                            {
-                                gpuMat = m_renderAssets.material(*matAsset);
-                            }
-                        }
-                    }
-
-                    addMeshEntity(*entityId, gpuMesh, gpuMat, xf, name);
+                    mesh = readMeshInstance(entityJSON);
                 }
 
                 if (entityJSON.contains("pointLight"))
@@ -661,26 +635,22 @@ namespace nitro::studio
                     float intensity = pointLightJSON.at("intensity").get<float>();
                     auto colorJSON = pointLightJSON.at("color").get<std::vector<float>>();
 
-                    addPointLightEntity(*entityId, radius, intensity, {colorJSON[0], colorJSON[1], colorJSON[2]});
-
-                    auto entityHandle = m_entityStore->find(*entityId);
-
-                    if (auto *entity = m_entityStore->get(*entityHandle))
-                    {
-                        entity->transformation = xf;
-                        entity->name = name;
-                        updateEntity(*entityHandle);
-                    }
+                    light = PointLight{};
+                    light->radius = radius;
+                    light->intensity = intensity;
+                    light->color = glm::vec4{colorJSON[0], colorJSON[1], colorJSON[2], 1.0f};
                 }
+
+                attachEntity(handle, mesh, light);
             }
 
-            return true;
+            return LoadResult::Loaded;
         }
         catch (const std::exception &e)
         {
             log::error("renderer", "{}", e.what());
 
-            return false;
+            return LoadResult::Failed;
         }
     }
 
@@ -829,5 +799,61 @@ namespace nitro::studio
             m_selectedEntity = std::nullopt;
 
         m_entityStore->destroy(handle);
+    }
+
+    void Scene::attachEntity(const EntityHandle handle, std::optional<MeshInstance> meshInstance, std::optional<PointLight> pointLight)
+    {
+        auto *entity = m_entityStore->get(handle);
+        if (!entity)
+            return;
+
+        if (pointLight)
+        {
+            pointLight->entity = handle;
+            entity->pointLight = m_lightManager->addPointLight(*pointLight);
+        }
+
+        if (meshInstance)
+        {
+            meshInstance->entity = handle;
+            entity->meshInstance = meshManager->addMeshInstances(*meshInstance);
+        }
+        updateEntity(handle);
+    }
+    std::optional<MeshInstance> Scene::readMeshInstance(const json &entityJSON)
+    {
+        std::optional<MeshInstance> mesh{std::nullopt};
+
+        const auto &instance = entityJSON.at("meshInstance");
+
+        auto meshId = AssetId::parse(instance.at("mesh").get<std::string>());
+        if (!meshId)
+            return mesh;
+        auto meshAsset = m_assetManager->meshHandle(*meshId);
+        if (!meshAsset)
+            return mesh;
+        auto gpuMesh = m_renderAssets.mesh(*meshAsset);
+
+        renderer::GPUMaterialHandle gpuMat{};
+        if (!instance.at("material").is_null())
+        {
+            auto matId = AssetId::parse(instance.at("material").get<std::string>());
+            if (matId)
+            {
+                auto matAsset = m_assetManager->materialHandle(*matId);
+
+                if (matAsset)
+                {
+                    gpuMat = m_renderAssets.material(*matAsset);
+                }
+            }
+        }
+
+        mesh = MeshInstance{
+            .mesh = gpuMesh,
+            .material = gpuMat,
+        };
+
+        return mesh;
     }
 } // namespace nitro::studio

@@ -16,6 +16,8 @@
 #include "nitro-studio/assets/render-assets.h"
 #include "nitro-studio/shader-locator.h"
 #include "nitro-studio/passes/brush-ring-pass.h"
+#include "nitro-studio/intents/intent-dispatcher.h"
+#include "nitro-studio/editor-context.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
@@ -111,6 +113,11 @@ namespace nitro::studio
         RenderAssets m_renderAssets;
         Scene m_scene;
 
+        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets};
+        IntentQueue m_intents;
+        CommandHistory m_history{m_editorContext};
+        IntentDispatcher m_dispatcher{m_editorContext, m_history, m_intents};
+
         renderer::ViewLighting m_lighting;
 
         SceneExtractor m_extractor;
@@ -168,8 +175,6 @@ namespace nitro::studio
         BrushRingParams m_brushRingParams;
 
         std::array<char, 256> m_scenePath{"a.json"};
-        bool m_pendingSave = false;
-        bool m_pendingLoad = false;
 
         ImVec2 m_viewportOrigin;
     };

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include "nitro-studio/intents/intent-queue.h"
+#include "nitro-studio/intents/intent-dispatcher.h"
 
 using namespace nitro::studio;
 TEST_CASE("An intent posted during a drain waits for the next one")

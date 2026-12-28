@@ -21,5 +21,5 @@ namespace nitro::studio
         bool reactivateSlot(EntityHandle h, Entity e);
         void forEach(std::function<void(const Entity &entity)> callback) const;
         void clear();
-    };
+        };
 } // namespace nitro::studio

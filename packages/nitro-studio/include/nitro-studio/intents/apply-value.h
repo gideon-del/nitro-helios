@@ -1,0 +1,11 @@
+#pragma once
+#include "nitro-studio/intents/intent-queue.h"
+#include "nitro-studio/editor-context.h"
+
+namespace nitro::studio
+{
+    void applyValue(EditorContext &, const SetLight &, const PointLight &);
+    void applyValue(EditorContext &, const SetTransform &, const geometry::MeshTransformation &);
+    void applyValue(EditorContext &, const SetMaterial &, const assets::Material &);
+    void applyValue(EditorContext &, const SetMeshInstance &, const MeshInstance &);
+} // namespace nitro::studio

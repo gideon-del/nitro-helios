@@ -80,22 +80,35 @@ namespace nitro::studio
             }
     }
 
-    static void addLantern(Scene &scene, EntityStore &entityStore, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
+    static void addLantern(IntentQueue &intents, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
     {
 
         geometry::MeshTransformation transform;
         transform.setTranslation(position);
         transform.setScale(glm::vec3(0.2f));
+        MeshInstance instance{
+            .mesh = mesh,
+            .material = material};
 
-        scene.addMeshEntity(mesh, material, transform, "Lantern Mesh");
+        PointLight light;
+        light.radius = 8.0f;
+        light.intensity = 30.0f;
+        light.color = glm::vec4(1.0f, 0.6f, 0.2f, 1.0f);
+        intents.post(CreateEntity{
+            .name = "Lantern",
+            .transform = transform,
+            .mesh = instance,
+            .light = light,
+        });
+        // scene.addMeshEntity(mesh, material, transform, "Lantern Mesh");
 
-        auto entityHandle = scene.addPointLightEntity(8.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
+        // auto entityHandle = scene.addPointLightEntity(8.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
 
-        if (auto *entity = entityStore.get(entityHandle))
-        {
-            entity->transformation.setTranslation(position);
-            scene.updateEntity(entityHandle);
-        }
+        // if (auto *entity = entityStore.get(entityHandle))
+        // {
+        //     entity->transformation.setTranslation(position);
+        //     scene.updateEntity(entityHandle);
+        // }
     }
 
     static void addLanternLight(Scene &scene, EntityStore &store, glm::vec3 position)
@@ -251,6 +264,7 @@ namespace nitro::studio
             glfwPollEvents();
 
             m_frameClock.tick(glfwGetTime());
+            m_dispatcher.drain();
             ImGui_ImplGlfw_NewFrame();
             m_device->beginImGuiFrame();
             ImGui::NewFrame();
@@ -262,16 +276,6 @@ namespace nitro::studio
 
     renderer::SceneSnapshot Application::flush()
     {
-
-        if (std::exchange(m_pendingLoad, false))
-        {
-            m_scene.load(std::filesystem::absolute(m_scenePath.data()));
-        }
-        if (std::exchange(m_pendingSave, false))
-        {
-            m_scene.serialize(std::filesystem::absolute(m_scenePath.data()));
-            nitro::log::info(kLogCategory, "Saved scene to {}", std::filesystem::absolute(m_scenePath.data()).string());
-        }
 
         m_lighting.sun = m_sun;
 
@@ -469,7 +473,7 @@ namespace nitro::studio
                                      mouse.y - m_viewportOrigin.y) *
                            dpi;
 
-                       params.radius = m_brushRingParams.radius;
+            params.radius = m_brushRingParams.radius;
             params.width = m_brushRingParams.width;
             return addBrushRingPass(ctx, m_shaderLocator, params);
         };
@@ -641,9 +645,9 @@ namespace nitro::studio
 
             ImGui::InputText("Scene file", m_scenePath.data(), m_scenePath.size());
             if (ImGui::Button("Save"))
-                m_pendingSave = true;
+                m_intents.post(SaveScene{std::filesystem::absolute(m_scenePath.data())});
             if (ImGui::Button("Load"))
-                m_pendingLoad = true;
+                m_intents.post(LoadScene{std::filesystem::absolute(m_scenePath.data())});
 
             ImGui::SliderFloat("Brush Radius", &m_brushRingParams.radius, 0.5f, 20.0f);
             ImGui::SliderFloat("Brush Width", &m_brushRingParams.width, 0.005f, 2.0f);
@@ -866,9 +870,16 @@ namespace nitro::studio
             {
                 glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
                 log::info(kLogCategory, "{{{:.2f}f, {:.2f}f, {:.2f}f}}", p.x, p.y, p.z);
-                addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
+                addLantern(m_intents, p, m_lanternMesh, m_lanternMaterial);
             }
 
+            if (!ImGui::IsAnyItemActive())
+            {
+                if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z))
+                    m_intents.post(Undo{});
+                if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
+                    m_intents.post(Redo{});
+            }
             ImGui::End();
             ImGui::Render();
         }

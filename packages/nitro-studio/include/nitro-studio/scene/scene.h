@@ -4,7 +4,6 @@
 #include "spatial-grid.h"
 #include "nitro-geometry/ray.h"
 #include "nitro-geometry/aabb.h"
-#include "editor-commands.h"
 #include "nitro-assets/manager.h"
 #include "nitro-studio/cache/gpu-resource-cache.h"
 #include "entity-store.h"
@@ -31,13 +30,18 @@ namespace nitro::studio
         OptionalEntityHandle best;
     };
 
+    enum class LoadResult
+    {
+        Unchanged,
+        Loaded,
+        Failed
+    };
     struct Scene
     {
 
         Scene(RenderAssets &renderAssets, std::shared_ptr<MeshManager> meshManager, std::shared_ptr<assets::AssetManager> assetManager, std::shared_ptr<EntityStore> entityStore, std::shared_ptr<LightManager> lightManager)
             : meshManager(meshManager),
               m_renderAssets(renderAssets),
-              m_commands(EditorCommandStack(*this)),
               m_assetManager(std::move(assetManager)),
               m_entityStore(std::move(entityStore)),
               m_lightManager(std::move(lightManager))
@@ -65,7 +69,6 @@ namespace nitro::studio
         const LightManager &lights() const { return *m_lightManager; }
         const MeshManager &meshes() const { return *meshManager; }
 
-        EditorCommandStack &commands() { return m_commands; }
         std::shared_ptr<assets::AssetManager> assetManager() { return m_assetManager; }
         std::shared_ptr<EntityStore> entityStore() { return m_entityStore; }
         std::shared_ptr<LightManager> lightManager() { return m_lightManager; }
@@ -78,13 +81,12 @@ namespace nitro::studio
         void reclaimEntitySlot(const EntityHandle &handle);
         void reactivateEntitySlot(EntityHandle &handle, Entity entity, std::optional<MeshInstance> meshInstance, std::optional<PointLight> pointLight);
         void deactivateEntitySlot(const EntityHandle &handle);
-        void pushCommand(std::unique_ptr<IEditorCommand> cmd);
         void destroyEntity(const EntityHandle handle);
 
         OptionalEntityHandle pickEntity(const geometry::Ray &ray);
         void clear();
         void serialize(const std::filesystem::path &filepath);
-        bool load(const std::filesystem::path &filepath);
+        LoadResult load(const std::filesystem::path &filepath);
 
         std::shared_ptr<MeshManager> meshManager;
         // std::shared_ptr<MaterialManager> materialManager;
@@ -94,6 +96,7 @@ namespace nitro::studio
         EntityHandle addPointLightEntity(float radius, float intensity, glm::vec3 color);
         EntityHandle addPointLightEntity(EntityID &id, float radius, float intensity, glm::vec3 color);
 
+        void attachEntity(const EntityHandle handle, std::optional<MeshInstance> meshInstance, std::optional<PointLight> pointLight);
         void clearPointLights();
         uint64_t meshInstanceVersion() const { return m_instanceVersion; }
         uint64_t lightVersion() const { return m_lightVersion; }
@@ -105,7 +108,6 @@ namespace nitro::studio
         SpatialGrid m_grid;
         OptionalEntityHandle m_selectedEntity;
         PickDebug m_lastPick;
-        EditorCommandStack m_commands;
         std::shared_ptr<assets::AssetManager> m_assetManager;
         std::shared_ptr<EntityStore> m_entityStore;
         uint32_t m_meshInstanceCount = 0;
@@ -119,5 +121,6 @@ namespace nitro::studio
 
         void calculateMeshInstanceAABB(Entity &entity);
         void calculatePointLightAABB(Entity &entity);
+        std::optional<MeshInstance> readMeshInstance(const json &entityJSON);
     };
 } // namespace nitro::studio
