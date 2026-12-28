@@ -13,7 +13,7 @@
 #include "nitro-studio/native-surface.h"
 #include <stb_image.h>
 #include "nitro-studio/passes/brush-ring-pass.h"
-
+#include "nitro-studio/utils.h"
 namespace nitro::studio
 {
 
@@ -54,14 +54,6 @@ namespace nitro::studio
         if (!window)
             throw std::runtime_error("Failed to create window");
         return window;
-    }
-
-    static glm::vec3 hsvToRgb(float h, float s, float v)
-    {
-        glm::vec3 k = glm::vec3(0.0f, 4.0f, 2.0f);
-        glm::vec3 p = glm::abs(glm::mod(h * 6.0f + k, 6.0f) - 3.0f);
-        glm::vec3 rgb = glm::clamp(p - 1.0f, 0.0f, 1.0f);
-        return v * glm::mix(glm::vec3(1.0f), rgb, s);
     }
 
     static void addOcclusionTestScene(Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
@@ -357,34 +349,6 @@ namespace nitro::studio
         m_lighting.environment = created;
     }
 
-    void Application::spawnLight()
-    {
-        if (!m_sponzaAABB.isValid())
-            return;
-        std::mt19937 rng(1234);
-
-        std::uniform_real_distribution<float> zDist(m_sponzaAABB.min.z, m_sponzaAABB.max.z);
-        std::uniform_real_distribution<float> xDist(m_sponzaAABB.min.x, m_sponzaAABB.max.x);
-        std::uniform_real_distribution<float> yDist(m_sponzaAABB.min.y, m_sponzaAABB.max.y);
-        std::uniform_real_distribution<float> hueDist(0.0f, 1.0f);
-
-        for (int32_t i = 0; i < m_lightSpawnSettings.count; i++)
-        {
-            float x = xDist(rng);
-            float y = yDist(rng);
-            float z = zDist(rng);
-            glm::vec3 pos{x, y, z};
-
-            glm::vec3 color = hsvToRgb(hueDist(rng), 1.0f, 1.0f);
-            auto entityHandle = m_scene.addPointLightEntity(m_lightSpawnSettings.radius, m_lightSpawnSettings.intensity, color);
-
-            if (auto *entity = m_entityStore->get(entityHandle))
-            {
-                entity->transformation.setTranslation(pos);
-                m_scene.updateEntity(entityHandle);
-            }
-        }
-    };
     void Application::handleResize()
     {
 
@@ -649,7 +613,7 @@ namespace nitro::studio
             if (ImGui::Button("Load"))
                 m_intents.post(LoadScene{std::filesystem::absolute(m_scenePath.data())});
 
-            ImGui::SliderFloat("Brush Radius", &m_brushRingParams.radius, 0.5f, 20.0f);
+            ImGui::SliderFloat("Brush Radius", &m_brushRingParams.radius, 0.05f, 20.0f);
             ImGui::SliderFloat("Brush Width", &m_brushRingParams.width, 0.005f, 2.0f);
             ImGui::End();
             ImGui::Begin("Settings");
@@ -856,12 +820,19 @@ namespace nitro::studio
 
             if (ImGui::Button("Spawn Light"))
             {
-                spawnLight();
+
+                SpawnLight spawnRequest;
+                spawnRequest.bounds = m_sponzaAABB;
+                spawnRequest.count = m_lightSpawnSettings.count;
+                spawnRequest.radius = m_lightSpawnSettings.radius;
+                spawnRequest.intensity = m_lightSpawnSettings.intensity;
+
+                m_intents.post(spawnRequest);
             }
 
             if (ImGui::Button("Clear Light"))
             {
-                m_scene.clearPointLights();
+                m_intents.post(ClearLight{});
             }
 
             static float lanternHeight = 0.45f;

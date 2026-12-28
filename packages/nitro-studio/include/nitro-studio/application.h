@@ -88,7 +88,6 @@ namespace nitro::studio
 
         void bakeEnvironment(const std::filesystem::path &path);
 
-        void spawnLight();
         void addEmitter(const renderer::ParticleEmitter &emitter, std::string name);
         void removeEmitter(int index);
 

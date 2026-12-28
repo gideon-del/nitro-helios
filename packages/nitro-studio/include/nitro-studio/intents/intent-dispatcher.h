@@ -25,6 +25,8 @@ namespace nitro::studio
         void apply(const Redo &);
         void apply(const SaveScene &);
         void apply(const LoadScene &);
+        void apply(const ClearLight &);
+        void apply(const SpawnLight &);
         void apply(const auto &);
 
         EditorContext &m_ctx;
