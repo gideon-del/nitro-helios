@@ -2,6 +2,7 @@
 #include "nitro-studio/intents/intent-queue.h"
 #include "nitro-studio/history/command-history.h"
 #include "nitro-studio/editor-context.h"
+#include "nitro-studio/settings.h"
 
 namespace nitro::studio
 {
@@ -9,7 +10,7 @@ namespace nitro::studio
     {
 
     public:
-        IntentDispatcher(EditorContext &ctx, CommandHistory &history, IntentQueue &queue) : m_ctx(ctx), m_history(history), m_queue(queue) {};
+        IntentDispatcher(EditorContext &ctx, CommandHistory &history, IntentQueue &queue, ViewSettings &viewSettings) : m_ctx(ctx), m_history(history), m_queue(queue), m_viewSettings(viewSettings) {};
         ~IntentDispatcher() = default;
 
         void drain();
@@ -27,10 +28,15 @@ namespace nitro::studio
         void apply(const LoadScene &);
         void apply(const ClearLight &);
         void apply(const SpawnLight &);
+        void apply(const SetPipelineSettings &);
+        void apply(const SetPostprocessSettings &);
+        void apply(const SetViewLighting &);
+        void apply(const SetEnvironment &);
         void apply(const auto &);
 
         EditorContext &m_ctx;
         CommandHistory &m_history;
         IntentQueue &m_queue;
+        ViewSettings &m_viewSettings;
     };
 } // namespace nitro::studio

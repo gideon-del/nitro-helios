@@ -18,6 +18,8 @@ namespace nitro::renderer
         glm::vec3 direction{0.0f, -1.0f, 0.0f};
         glm::vec3 color = glm::vec3(1.0f);
         float intensity = 1.0f;
+
+        bool operator==(const DirectionalLight &o) const = default;
     };
 
     struct ViewLighting
@@ -27,6 +29,8 @@ namespace nitro::renderer
         glm::vec4 ambient{glm::vec3(1.0f), 1.0f};
         glm::vec4 sky{glm::vec3(0.0f), 1.0f};
         GPUEnvironmentHandle environment;
+
+        bool operator==(const ViewLighting &o) const = default;
     };
 
     struct RenderRequest
@@ -39,6 +43,8 @@ namespace nitro::renderer
         ViewLighting lighting;
 
         ExtensionPassFn extension;
+
+        bool operator==(const RenderRequest &o) const = default;
     };
 
 } // namespace nitro::renderer

@@ -17,6 +17,8 @@ namespace nitro::renderer
             float biasSlope = 0.0f;
             bool enabled = true;
             float normalOffset = 1.5f;
+
+            bool operator==(const Shadow &o) const = default;
         } shadow;
 
         struct SSAO
@@ -25,6 +27,7 @@ namespace nitro::renderer
             float depthBias = 0.18f;
             float depthSigma = 0.08f;
             int blurRadius = 2;
+            bool operator==(const SSAO &o) const = default;
         } ssao;
 
         enum class DebugMode : uint32_t
@@ -57,6 +60,8 @@ namespace nitro::renderer
         float depthRange = 30.0f;
 
         float emissiveScale = 1.0f;
+
+        bool operator==(const PipelineSettings &o) const = default;
     };
 
     struct PostSettings
@@ -67,6 +72,8 @@ namespace nitro::renderer
             float strength = 0.04f;
             float radius = 1.0f;
             uint32_t levels = 6;
+
+            bool operator==(const Bloom &o) const = default;
         } bloom;
 
         enum class ToneMapMode
@@ -79,6 +86,8 @@ namespace nitro::renderer
         {
             float exposure = 0.4;
             ToneMapMode mode = ToneMapMode::ACES;
+
+            bool operator==(const ToneMap &o) const = default;
 
         } tonemap;
 
@@ -94,6 +103,8 @@ namespace nitro::renderer
             float adaptToBright = 3.0f;
             float adaptToDark = 1.0f;
             float compensationEV = 0.0f;
+
+            bool operator==(const AutoExposure &o) const = default;
         } autoExposure;
 
         struct ColorGrading
@@ -107,7 +118,7 @@ namespace nitro::renderer
             float temperature = 0.0f;
             float tint = 0.0f;
             float contrast = 1.0f;
-
+            bool operator==(const ColorGrading &o) const = default;
         } colorGrading;
 
         struct FXAA
@@ -116,7 +127,11 @@ namespace nitro::renderer
             float edgeThreshold = 0.166f;
             float edgeThresholdMin = 0.0833f;
             float subpixelQuality = 0.75f;
+
+            bool operator==(const FXAA &o) const = default;
         } fxaa;
+
+        bool operator==(const PostSettings &o) const = default;
     };
 
     struct CameraData
@@ -126,5 +141,7 @@ namespace nitro::renderer
         float nearPlane = 0.1f, farPlane = 1000.0f;
         float fovY = 0.0f;
         float aspect = 1.0f;
+
+        bool operator==(const CameraData &o) const = default;
     };
 } // namespace nitro::renderer

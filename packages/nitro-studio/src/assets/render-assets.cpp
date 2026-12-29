@@ -1,7 +1,7 @@
 #include "nitro-studio/assets/render-assets.h"
 #include "nitro-studio/constants.h"
 #include "nitro-core/logs/logs.h"
-
+#include <stb_image.h>
 namespace nitro::studio
 {
     RenderAssets::RenderAssets(rhi::RHIDevice &device, renderer::SceneRenderer &renderer, assets::AssetManager &assetManager) : m_device(device), m_renderer(renderer), m_assetManager(assetManager)
@@ -55,6 +55,34 @@ namespace nitro::studio
         m_gpuMaterialToAsset[gpuHandle] = handle;
 
         return gpuHandle;
+    }
+
+    renderer::GPUEnvironmentHandle RenderAssets::environment(const std::filesystem::path &path)
+    {
+
+        int width, height, channels;
+        float *raw = stbi_loadf(path.c_str(), &width, &height, &channels, STBI_rgb_alpha);
+
+        if (!raw)
+        {
+            log::error(kLogCategory, "Could not load {}", path.string());
+            return {};
+        }
+
+        renderer::EnvironmentDesc desc{};
+        desc.pixels = {raw, size_t(width) * height * 4};
+        desc.size = {uint32_t(width), uint32_t(height)};
+        auto created = m_renderer.createEnvironment(desc);
+
+        stbi_image_free(raw);
+
+        if (!created.isValid())
+            return {};
+
+        m_renderer.destroyEnvironment(m_currentEnvironment);
+        m_currentEnvironment = created;
+
+        return created;
     }
 
     void RenderAssets::update(const assets::MaterialAssetHandle handle, const assets::Material &edited)

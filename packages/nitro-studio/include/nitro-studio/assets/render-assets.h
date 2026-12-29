@@ -6,6 +6,7 @@
 #include "nitro-rhi/rhi-device.h"
 #include <unordered_map>
 #include <optional>
+#include <filesystem>
 namespace nitro::studio
 {
     struct TextureKey
@@ -35,8 +36,17 @@ namespace nitro::studio
         ~RenderAssets();
         renderer::GPUMeshHandle mesh(const assets::MeshAssetHandle handle);
         renderer::GPUMaterialHandle material(const assets::MaterialAssetHandle handle);
+        renderer::GPUEnvironmentHandle environment(const std::filesystem::path &path);
         void update(const assets::MaterialAssetHandle handle, const assets::Material &edited);
         void clear();
+        void destroyCurrentEnvironment()
+        {
+            if (!m_currentEnvironment.isValid())
+                return;
+
+            m_renderer.destroyEnvironment(m_currentEnvironment);
+            m_currentEnvironment = {};
+        }
 
         std::optional<assets::MeshAssetHandle> assetOf(const renderer::GPUMeshHandle handle) const;
         std::optional<assets::MaterialAssetHandle> assetOf(const renderer::GPUMaterialHandle handle) const;
@@ -57,5 +67,6 @@ namespace nitro::studio
         std::unordered_map<assets::MaterialAssetHandle, renderer::GPUMaterialHandle, assets::MaterialAssetHandleHash> m_assetToGPUMaterial;
 
         std::unordered_map<TextureKey, rhi::RHITextureHandle, TextureKeyHash> m_textures;
+        renderer::GPUEnvironmentHandle m_currentEnvironment;
     };
 } // namespace nitro::studio

@@ -66,7 +66,8 @@ namespace nitro::studio
             return;
         m_history.clear();
         m_queue.discardRest();
-        log::info(kLogCategory, "Scene loaded from {}", intent.path.c_str());
+        if (result == LoadResult::Loaded)
+            log::info(kLogCategory, "Scene loaded from {}", intent.path.c_str());
     }
     void IntentDispatcher::apply(const ClearLight &)
     {
@@ -86,7 +87,7 @@ namespace nitro::studio
     void IntentDispatcher::apply(const SpawnLight &intent)
     {
 
-        if (!intent.bounds.isValid() || intent.count == 0)
+        if (!intent.bounds.isValid() || intent.count <= 0)
             return;
         std::mt19937 rng(1234);
 
@@ -120,6 +121,38 @@ namespace nitro::studio
         }
 
         m_history.push(std::make_unique<BatchCommand>(std::move(commands)));
+    }
+
+    void IntentDispatcher::apply(const SetPipelineSettings &intent)
+    {
+        m_viewSettings.pipeline = intent.value;
+    }
+    void IntentDispatcher::apply(const SetPostprocessSettings &intent)
+    {
+        m_viewSettings.post = intent.value;
+    }
+    void IntentDispatcher::apply(const SetViewLighting &intent)
+    {
+        const auto environment = m_viewSettings.lighting.environment;
+        m_viewSettings.lighting = intent.value;
+        m_viewSettings.lighting.environment = environment;
+    }
+    void IntentDispatcher::apply(const SetEnvironment &intent)
+    {
+        if (intent.path.empty())
+        {
+            m_ctx.renderAssets.destroyCurrentEnvironment();
+            m_viewSettings.lighting.environment = {};
+            m_viewSettings.environmentPath.clear();
+            return;
+        }
+
+        const auto created = m_ctx.renderAssets.environment(intent.path);
+        if (!created.isValid())
+            return;
+
+        m_viewSettings.lighting.environment = created;
+        m_viewSettings.environmentPath = intent.path;
     }
 
 } // namespace nitro::studio

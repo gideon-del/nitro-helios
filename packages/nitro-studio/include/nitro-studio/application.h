@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <array>
 #include "nitro-studio/panels/toolbar-panel.h"
+#include "nitro-studio/panels/settings-panel.h"
 
 namespace nitro::studio
 {
@@ -85,9 +86,6 @@ namespace nitro::studio
         void renderFrame();
         renderer::SceneSnapshot flush();
         void handleCameraInput();
-        void scanEnvironments();
-
-        void bakeEnvironment(const std::filesystem::path &path);
 
         void addEmitter(const renderer::ParticleEmitter &emitter, std::string name);
         void removeEmitter(int index);
@@ -116,9 +114,8 @@ namespace nitro::studio
         EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets};
         IntentQueue m_intents;
         CommandHistory m_history{m_editorContext};
-        IntentDispatcher m_dispatcher{m_editorContext, m_history, m_intents};
-
-        renderer::ViewLighting m_lighting;
+        ViewSettings m_viewSettings;
+        IntentDispatcher m_dispatcher{m_editorContext, m_history, m_intents, m_viewSettings};
 
         SceneExtractor m_extractor;
 
@@ -133,23 +130,10 @@ namespace nitro::studio
 
         std::optional<Extent2D> m_pendingViewResize = std::nullopt;
         Extent2D m_viewportExtent;
-        renderer::PipelineSettings m_pipelineSettings{};
-        renderer::PostSettings m_postSettings;
 
         bool m_viewportHovered = false;
         bool m_viewportFocused = false;
         bool m_cameraDragging = false;
-
-        renderer::DirectionalLight m_sun{
-            .direction = glm::normalize(glm::vec3(-0.3f, -1.0f, -0.5f)),
-            .color = glm::vec3(1.0f),
-            .intensity = 3.0f,
-        };
-
-        std::vector<std::filesystem::path> m_hdrFiles;
-        int m_selectedHdr = 0;
-
-        bool m_pendingEnvironment = false;
 
         rhi::RHITimer *m_rendererTimer = nullptr;
 
@@ -159,10 +143,6 @@ namespace nitro::studio
         renderer::GPUMaterialHandle m_lanternMaterial;
 
         // Presets
-
-        renderer::PostSettings::ColorGrading m_neutral;
-        renderer::PostSettings::ColorGrading m_warm;
-        renderer::PostSettings::ColorGrading m_cold;
 
         bool m_resetParticlesRequested = false;
         std::vector<renderer::ParticleEmitter> m_emitters;
@@ -175,6 +155,7 @@ namespace nitro::studio
         BrushRingParams m_brushRingParams;
 
         ToolbarPanel m_toolbarPanel;
+        SettingsPanel m_settingPanel;
 
         ImVec2 m_viewportOrigin;
     };
