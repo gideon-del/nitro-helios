@@ -75,6 +75,18 @@ namespace nitro::assets
                 std::move(material));
         }
 
+        const Texture *getAsset(const TextureHandle &handle) const
+        {
+            return m_textureRegistry.getAsset(handle);
+        }
+        const Mesh *getAsset(const MeshAssetHandle &handle) const
+        {
+            return m_meshRegistry.getAsset(handle);
+        }
+        const Material *getAsset(const MaterialAssetHandle &handle) const
+        {
+            return m_materialRegistry.getAsset(handle);
+        }
         Texture *getAsset(const TextureHandle &handle)
         {
             return m_textureRegistry.getAsset(handle);

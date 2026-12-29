@@ -295,6 +295,8 @@ namespace nitro::renderer
                 pc.faceSize = mipSize;
                 pc.roughness = entry.prefilterMipCount > 1 ? mip / float(entry.prefilterMipCount - 1) : 0.0f;
                 pc.resolution = environment->extent().width;
+
+                log::info(kLogCategory, "Prefilter resolution {}", pc.resolution);
                 cmd.setPushConstant(&pc, sizeof(PrefilterPushConstant), 1, true);
                 uint32_t groups = (mipSize + 15) / 16;
                 cmd.dispatch(groups, groups, 1);

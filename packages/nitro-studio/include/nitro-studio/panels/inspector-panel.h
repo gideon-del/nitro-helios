@@ -1,6 +1,8 @@
 #pragma once
 #include "nitro-studio/intents/intent-queue.h"
 #include "nitro-studio/scene/scene.h"
+#include "nitro-studio/assets/render-assets.h"
+#include "nitro-assets/manager.h"
 #include "imgui.h"
 
 namespace nitro::studio
@@ -8,18 +10,18 @@ namespace nitro::studio
     class InspectorPanel
     {
     public:
-        void draw(IntentQueue &intents, const Scene &scene);
+        void draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger);
 
     private:
         template <SetIntentType T>
         struct DragState
         {
-            EntityHandle entity;
+            decltype(T::target) target;
             decltype(T::before) before;
         };
 
         template <SetIntentType T, typename DrawFn>
-        void editValue(IntentQueue &intents, std::optional<DragState<T>> &state, EntityHandle entity, const decltype(T::before) &current, DrawFn draw)
+        void editValue(IntentQueue &intents, std::optional<DragState<T>> &state, decltype(T::target) target, const decltype(T::before) &current, DrawFn draw)
         {
             const auto before = current;
             auto edited = current;
@@ -30,7 +32,7 @@ namespace nitro::studio
             if (changed)
             {
                 intents.post(T{
-                    .entity = entity,
+                    .target = target,
                     .before = current,
                     .after = edited,
                     .phase = EditPhase::Live});
@@ -38,7 +40,7 @@ namespace nitro::studio
             if (ended && state)
             {
                 intents.post(T{
-                    .entity = state->entity,
+                    .target = state->target,
                     .before = state->before,
                     .after = edited,
                     .phase = EditPhase::Commit});
@@ -46,11 +48,14 @@ namespace nitro::studio
                 state.reset();
             }
             if (ImGui::IsItemActivated())
-                state = {entity, ended ? edited : current};
+                state = {target, ended ? edited : current};
         };
+
+        void drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents);
 
         std::optional<DragState<SetTransform>> m_transformEdit;
         std::optional<DragState<SetLight>> m_lightEdit;
+        std::optional<DragState<SetMaterial>> m_materialEdit;
 
         glm::vec3 m_rotationDegrees{0.0f};
     };

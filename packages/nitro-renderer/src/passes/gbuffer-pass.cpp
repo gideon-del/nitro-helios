@@ -27,7 +27,7 @@ namespace nitro::renderer
         auto albedoHandle = ctx.builder.createTexture("GBuffer/Albedo", albedoDesc, frame::ResourceSize::textureViewRelative(), albedoOptions);
 
         rhi::TextureDesc normalDesc;
-        normalDesc.format = rhi::TextureDesc::ImageFormat::ColorRG8U;
+        normalDesc.format = rhi::TextureDesc::ImageFormat::ColorRG16F;
         normalDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
 
         frame::GPUResourceOptions normalOptions;
@@ -71,7 +71,7 @@ namespace nitro::renderer
 
         auto layout = ctx.layouts.get(bindings);
         rhi::PipelineDesc pipelineDesc;
-        pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA8, rhi::TextureDesc::ImageFormat::ColorRG8U, rhi::TextureDesc::ImageFormat::ColorRGBA8,
+        pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA8, rhi::TextureDesc::ImageFormat::ColorRG16F, rhi::TextureDesc::ImageFormat::ColorRGBA8,
                                          rhi::TextureDesc::ImageFormat::ColorRGBA16};
         pipelineDesc.depthWrite = false;
         pipelineDesc.depthTest = rhi::CompareOp::Equal;

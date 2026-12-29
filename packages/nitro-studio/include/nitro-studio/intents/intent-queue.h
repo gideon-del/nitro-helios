@@ -19,13 +19,14 @@ namespace nitro::studio
     };
     template <typename T>
     concept SetIntentType = requires(T t) {
+        t.target;
         t.before;
         t.after;
         { t.phase } -> std::convertible_to<EditPhase>;
     };
     struct SetLight
     {
-        EntityHandle entity;
+        EntityHandle target;
         PointLight before;
         PointLight after;
         EditPhase phase = EditPhase::Commit;
@@ -33,7 +34,7 @@ namespace nitro::studio
 
     struct SetTransform
     {
-        EntityHandle entity;
+        EntityHandle target;
         geometry::MeshTransformation before;
         geometry::MeshTransformation after;
         EditPhase phase = EditPhase::Commit;
@@ -54,7 +55,7 @@ namespace nitro::studio
 
     struct SetEmitter
     {
-        int index = -1;
+        int target = -1;
         renderer::ParticleEmitter before;
         renderer::ParticleEmitter after;
         EditPhase phase = EditPhase::Commit;
@@ -62,17 +63,15 @@ namespace nitro::studio
 
     struct SetMaterial
     {
-        assets::MaterialAssetHandle handle;
-        assets::Material before;
-        assets::Material after;
+        assets::MaterialAssetHandle target;
+        assets::Material before, after;
         EditPhase phase = EditPhase::Commit;
     };
 
     struct SetMeshInstance
     {
-        EntityHandle entity;
-        MeshInstance before;
-        MeshInstance after;
+        EntityHandle target;
+        MeshInstance before, after;
         EditPhase phase = EditPhase::Commit;
     };
 
@@ -146,7 +145,7 @@ namespace nitro::studio
     };
     struct RenameEntity
     {
-        EntityHandle entity;
+        EntityHandle target;
         std::string before;
         std::string after;
         EditPhase phase = EditPhase::Commit;

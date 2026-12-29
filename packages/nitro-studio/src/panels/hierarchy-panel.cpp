@@ -29,7 +29,7 @@ namespace nitro::studio
                                                     if (!m_rename->text.empty())
                                                     {
                                                         intents.post(RenameEntity{
-                                                            .entity = handle,
+                                                            .target = handle,
                                                             .before = m_rename->before,
                                                             .after = m_rename->text,
                                                             .phase = EditPhase::Commit

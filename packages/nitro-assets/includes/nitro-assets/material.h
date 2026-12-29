@@ -12,6 +12,8 @@ namespace nitro::assets
         glm::vec4 emissive{0.0f, 0.0f, 0.0f, 1.0f};
         float metallic = 0.0f;
         float roughness = 0.0f;
+
+        bool operator==(const MaterialParameters &o) const = default;
     };
 
     struct MaterialTextures
@@ -21,12 +23,15 @@ namespace nitro::assets
             metallicRoughness{},
             occlusionMap{},
             emissive{};
+        bool operator==(const MaterialTextures &o) const = default;
     };
 
     struct Material
     {
         MaterialParameters parameters;
         MaterialTextures textures;
+
+        bool operator==(const Material &o) const = default;
     };
 
     using MaterialAssetHandle = Handle<AssetEntry<Material>>;

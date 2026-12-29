@@ -5,7 +5,7 @@ namespace nitro::studio
     void applyValue(EditorContext &ctx, const SetLight &intent, const PointLight &value)
     {
 
-        auto *entity = ctx.scene.entityStore()->get(intent.entity);
+        auto *entity = ctx.scene.entityStore()->get(intent.target);
         if (!entity || !entity->pointLight)
             return;
 
@@ -13,29 +13,29 @@ namespace nitro::studio
         if (!light)
             return;
         *light = value;
-        light->entity = intent.entity;
-        ctx.scene.updateEntity(intent.entity);
+        light->entity = intent.target;
+        ctx.scene.updateEntity(intent.target);
     }
 
     void applyValue(EditorContext &ctx, const SetTransform &intent, const geometry::MeshTransformation &value)
     {
-        auto *entity = ctx.scene.entityStore()->get(intent.entity);
+        auto *entity = ctx.scene.entityStore()->get(intent.target);
 
         if (!entity)
             return;
 
         entity->transformation = value;
-        ctx.scene.updateEntity(intent.entity);
+        ctx.scene.updateEntity(intent.target);
     }
 
     void applyValue(EditorContext &ctx, const SetMaterial &intent, const assets::Material &value)
     {
-        ctx.renderAssets.update(intent.handle, value);
+        ctx.renderAssets.update(intent.target, value);
     }
 
     void applyValue(EditorContext &ctx, const SetMeshInstance &intent, const MeshInstance &value)
     {
-        auto *entity = ctx.scene.entityStore()->get(intent.entity);
+        auto *entity = ctx.scene.entityStore()->get(intent.target);
         if (!entity || !entity->meshInstance)
             return;
 
@@ -45,12 +45,12 @@ namespace nitro::studio
             return;
 
         *instance = value;
-        instance->entity = intent.entity;
-        ctx.scene.updateEntity(intent.entity);
+        instance->entity = intent.target;
+        ctx.scene.updateEntity(intent.target);
     }
     void applyValue(EditorContext &ctx, const RenameEntity &intent, const std::string &value)
     {
-        auto *entity = ctx.scene.entityStore()->get(intent.entity);
+        auto *entity = ctx.scene.entityStore()->get(intent.target);
         if (!entity)
             return;
 

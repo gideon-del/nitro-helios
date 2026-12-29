@@ -37,6 +37,10 @@ namespace nitro::studio
     {
         applySet(intent);
     }
+    void IntentDispatcher::apply(const SetMaterial &intent)
+    {
+        applySet(intent);
+    }
 
     void IntentDispatcher::apply(const Undo &)
     {

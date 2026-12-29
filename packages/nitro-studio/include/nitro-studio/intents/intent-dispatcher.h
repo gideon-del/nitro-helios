@@ -18,6 +18,7 @@ namespace nitro::studio
     private:
         void apply(const SetLight &);
         void apply(const SetTransform &);
+        void apply(const SetMaterial &);
         template <SetIntentType T>
         void applySet(const T &intent);
         void apply(const CreateEntity &);

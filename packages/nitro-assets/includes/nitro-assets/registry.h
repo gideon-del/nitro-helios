@@ -78,6 +78,17 @@ namespace nitro::assets
 
             return entry->asset.get();
         }
+        const T *getAsset(const AssetHandle &h) const
+        {
+            const auto *entry = m_assets.get(h);
+
+            if (!entry)
+            {
+                return nullptr;
+            }
+
+            return entry->asset.get();
+        }
         T *getAsset(const std::filesystem::path &path)
         {
             auto it = m_pathToHandle.find(path);

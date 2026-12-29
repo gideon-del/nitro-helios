@@ -2,7 +2,7 @@
 
 namespace nitro::studio
 {
-    void InspectorPanel::draw(IntentQueue &intents, const Scene &scene)
+    void InspectorPanel::draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger)
     {
 
         ImGui::Begin("Inspector");
@@ -72,7 +72,46 @@ namespace nitro::studio
                                         return changed; });
             }
         }
+
+        if (entity->meshInstance)
+        {
+            if (auto *instance = scene.meshes().getMeshInstance(*entity->meshInstance))
+            {
+                drawMaterial(instance->material, renderAssets, assetManger, intents);
+            }
+        }
         ImGui::End();
+    }
+
+    void InspectorPanel::drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents)
+    {
+        if (!handle.isValid())
+            return;
+
+        const auto assetHandle = renderAssets.assetOf(handle);
+
+        if (!assetHandle)
+            return;
+
+        const auto *material = assetManger.getAsset(*assetHandle);
+
+        if (!material)
+            return;
+
+        ImGui::SeparatorText("Material");
+
+        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+                               { return ImGui::ColorEdit4("Albedo", &edited.parameters.albedo.r, 0.4f); });
+        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+                               { return ImGui::ColorEdit4("Emissive", &edited.parameters.emissive.r, 0.4f); });
+        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+                               { 
+
+                                bool changed = ImGui::DragFloat("Roughness", &edited.parameters.roughness, 0.04f,0.05f, 1.0f);
+                                edited.parameters.roughness = std::max(edited.parameters.roughness, 0.05f);
+                            return changed; });
+        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+                               { return ImGui::DragFloat("Metallic", &edited.parameters.metallic, 0.4f, 0.05f, 1.0f); });
     }
 
 } // namespace nitro::studio
