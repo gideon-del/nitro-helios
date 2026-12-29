@@ -256,18 +256,18 @@ namespace nitro::studio
         const ImGuiIO &io = ImGui::GetIO();
 
         bool dragging = io.MouseDown[ImGuiMouseButton_Left] || io.MouseDown[ImGuiMouseButton_Right];
-        if (m_viewportHovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
-                                  ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
+        if (m_viewport.hovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+                                   ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
             m_cameraDragging = true;
         if (!dragging)
             m_cameraDragging = false;
 
         CameraInput input{};
-        input.enabled = m_viewportHovered || m_cameraDragging;
+        input.enabled = m_viewport.hovered || m_cameraDragging;
         input.mouseDelta = {io.MouseDelta.x, io.MouseDelta.y};
         input.orbit = m_cameraDragging && io.MouseDown[ImGuiMouseButton_Left];
-        input.scroll = m_viewportHovered ? io.MouseWheel : 0.0f;
-        if (m_viewportFocused)
+        input.scroll = m_viewport.hovered ? io.MouseWheel : 0.0f;
+        if (m_viewport.focused)
         {
             input.move.z = ImGui::IsKeyDown(ImGuiKey_W) - ImGui::IsKeyDown(ImGuiKey_S);
             input.move.x = ImGui::IsKeyDown(ImGuiKey_D) - ImGui::IsKeyDown(ImGuiKey_A);
@@ -279,12 +279,13 @@ namespace nitro::studio
     void Application::handleResize()
     {
 
-        if (m_pendingViewResize)
+        const auto wanted = m_viewport.extent;
+        if (wanted != m_viewportExtent && wanted.width >= 8 && wanted.height >= 8)
         {
-            auto e = *m_pendingViewResize;
-            m_renderer.resize(m_view, e);
-            m_editorCamera.setViewPort(e.width, e.height);
-            m_pendingViewResize = std::nullopt;
+
+            m_renderer.resize(m_view, wanted);
+            m_editorCamera.setViewPort(wanted.width, wanted.height);
+            m_viewportExtent = wanted;
         }
         int w, h;
         glfwGetFramebufferSize(m_window.get(), &w, &h);
@@ -377,24 +378,8 @@ namespace nitro::studio
         {
             NITRO_SCOPED_TIMER("ImGui Record");
             ImGui::DockSpaceOverViewport();
-            ImGui::Begin("Viewport");
 
-            ImVec2 size = ImGui::GetContentRegionAvail();
-            ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
-            m_viewportOrigin = ImGui::GetItemRectMin();
-            m_viewportHovered = ImGui::IsItemHovered();
-            m_viewportFocused = ImGui::IsWindowFocused();
-
-            float dpi = ImGui::GetWindowViewport()->DpiScale;
-            Extent2D pixels{uint32_t(size.x * dpi), uint32_t(size.y * dpi)};
-            if (pixels != m_viewportExtent && pixels.width >= 8 && pixels.height >= 8)
-            {
-                m_pendingViewResize = pixels;
-                m_viewportExtent = pixels;
-            }
-
-            ImGui::End();
-
+            m_viewport = m_viewportPanel.draw((ImTextureID)m_device->getImGuiTextureRef(renderResult.output));
             ImGui::Begin("Emitter");
             ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
             ImGui::SeparatorText("Particles");

@@ -24,6 +24,7 @@
 #include <array>
 #include "nitro-studio/panels/toolbar-panel.h"
 #include "nitro-studio/panels/settings-panel.h"
+#include "nitro-studio/panels/viewport-panel.h"
 
 namespace nitro::studio
 {
@@ -128,11 +129,7 @@ namespace nitro::studio
         Extent2D m_swapchainExtent;
         frame::RenderViewHandle m_view;
 
-        std::optional<Extent2D> m_pendingViewResize = std::nullopt;
         Extent2D m_viewportExtent;
-
-        bool m_viewportHovered = false;
-        bool m_viewportFocused = false;
         bool m_cameraDragging = false;
 
         rhi::RHITimer *m_rendererTimer = nullptr;
@@ -156,7 +153,8 @@ namespace nitro::studio
 
         ToolbarPanel m_toolbarPanel;
         SettingsPanel m_settingPanel;
+        ViewportPanel m_viewportPanel;
 
-        ImVec2 m_viewportOrigin;
+        ViewportState m_viewport;
     };
 } // namespace nitro::studio

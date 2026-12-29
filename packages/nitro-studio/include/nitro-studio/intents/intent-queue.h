@@ -126,12 +126,6 @@ namespace nitro::studio
         std::filesystem::path path;
     };
 
-    struct ResizeView
-    {
-
-        Extent2D size;
-    };
-
     struct FireBurst
     {
         int emitterIdx = -1;
@@ -186,7 +180,6 @@ namespace nitro::studio
         SaveScene,
         LoadScene,
         LoadGLTF,
-        ResizeView,
         SelectEntity,
         DuplicateEntity,
         RenameEntity,
