@@ -45,6 +45,10 @@ namespace nitro::studio
                 m_meshInstance = *instance;
             }
         }
+        const auto &selected = ctx.scene.selectedEntity();
+
+        if (selected.has_value() && selected == m_handle)
+            ctx.scene.setSelectedEntity(std::nullopt);
         ctx.scene.deactivateEntitySlot(*m_handle);
     }
     void CreateEntityCommand::OnDiscard(EditorContext &ctx, DiscardFrom from)
@@ -83,6 +87,11 @@ namespace nitro::studio
                 m_meshInstance = *instance;
             }
         }
+
+        const auto &selected = ctx.scene.selectedEntity();
+
+        if (selected.has_value() && *selected == m_intent.entity)
+            ctx.scene.setSelectedEntity(std::nullopt);
         ctx.scene.deactivateEntitySlot(m_intent.entity);
     }
     void DeleteEntityCommand::undo(EditorContext &ctx)

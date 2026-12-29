@@ -8,4 +8,5 @@ namespace nitro::studio
     void applyValue(EditorContext &, const SetTransform &, const geometry::MeshTransformation &);
     void applyValue(EditorContext &, const SetMaterial &, const assets::Material &);
     void applyValue(EditorContext &, const SetMeshInstance &, const MeshInstance &);
+    void applyValue(EditorContext &, const RenameEntity &, const std::string &);
 } // namespace nitro::studio

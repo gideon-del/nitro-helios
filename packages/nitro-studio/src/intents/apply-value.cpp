@@ -48,4 +48,12 @@ namespace nitro::studio
         instance->entity = intent.entity;
         ctx.scene.updateEntity(intent.entity);
     }
+    void applyValue(EditorContext &ctx, const RenameEntity &intent, const std::string &value)
+    {
+        auto *entity = ctx.scene.entityStore()->get(intent.entity);
+        if (!entity)
+            return;
+
+        entity->name = value;
+    }
 } // namespace nitro::studio

@@ -75,6 +75,14 @@ namespace nitro::studio
                 callback(entity);
             });
     }
+    void EntityStore::forEach(std::function<void(const EntityHandle handle, const Entity &entity)> callback) const
+    {
+        m_pool.forEach(
+            [&](const EntityHandle &handle, const Entity &entity)
+            {
+                callback(handle, entity);
+            });
+    }
 
     void EntityStore::clear()
     {

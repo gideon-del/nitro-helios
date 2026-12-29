@@ -52,6 +52,8 @@ namespace nitro::studio
     }
     void IntentDispatcher::apply(const DeleteEntity &intent)
     {
+        if (!m_ctx.scene.entityStore()->get(intent.entity))
+            return;
         m_history.push(std::make_unique<DeleteEntityCommand>(intent));
     }
     void IntentDispatcher::apply(const SaveScene &intent)
@@ -66,6 +68,7 @@ namespace nitro::studio
             return;
         m_history.clear();
         m_queue.discardRest();
+        m_ctx.scene.setSelectedEntity(std::nullopt);
         if (result == LoadResult::Loaded)
             log::info(kLogCategory, "Scene loaded from {}", intent.path.c_str());
     }
@@ -153,6 +156,54 @@ namespace nitro::studio
 
         m_viewSettings.lighting.environment = created;
         m_viewSettings.environmentPath = intent.path;
+    }
+
+    void IntentDispatcher::apply(const SelectEntity &intent)
+    {
+        if (!intent.entity || !m_ctx.scene.entityStore()->get(*intent.entity))
+            return;
+
+        m_ctx.scene.setSelectedEntity(intent.entity);
+    }
+    void IntentDispatcher::apply(const DeselectEntity &)
+    {
+
+        m_ctx.scene.setSelectedEntity(std::nullopt);
+    }
+    void IntentDispatcher::apply(const RenameEntity &intent)
+    {
+        applySet(intent);
+    }
+    void IntentDispatcher::apply(const DuplicateEntity &intent)
+    {
+
+        auto *entity = m_ctx.scene.entityStore()->get(intent.entity);
+
+        if (!entity)
+            return;
+        std::optional<MeshInstance> mesh;
+        if (entity->meshInstance)
+        {
+            if (auto *instance = m_ctx.scene.meshManager->getMeshInstance(*entity->meshInstance))
+            {
+                mesh = std::optional{*instance};
+            }
+        }
+        std::optional<PointLight> light;
+
+        if (entity->pointLight)
+        {
+            if (auto *pointLight = m_ctx.scene.lightManager()->getPointLight(*entity->pointLight))
+            {
+                light = std::optional{*pointLight};
+            }
+        }
+
+        m_history.push(std::make_unique<CreateEntityCommand>(CreateEntity{
+            .name = entity->name + " copy",
+            .transform = entity->transformation,
+            .mesh = mesh,
+            .light = light}));
     }
 
 } // namespace nitro::studio

@@ -25,6 +25,7 @@
 #include "nitro-studio/panels/toolbar-panel.h"
 #include "nitro-studio/panels/settings-panel.h"
 #include "nitro-studio/panels/viewport-panel.h"
+#include "nitro-studio/panels/hierarchy-panel.h"
 
 namespace nitro::studio
 {
@@ -154,6 +155,7 @@ namespace nitro::studio
         ToolbarPanel m_toolbarPanel;
         SettingsPanel m_settingPanel;
         ViewportPanel m_viewportPanel;
+        HierarchyPanel m_hierarchyPanel;
 
         ViewportState m_viewport;
     };

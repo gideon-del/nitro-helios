@@ -60,7 +60,7 @@ namespace nitro::studio
 
         const PickDebug &lastPick() const { return m_lastPick; }
 
-        void setSelectedInstance(const EntityHandle &handle)
+        void setSelectedEntity(const OptionalEntityHandle &handle)
         {
             m_selectedEntity = handle;
         }

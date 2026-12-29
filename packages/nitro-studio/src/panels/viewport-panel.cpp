@@ -15,7 +15,6 @@ namespace nitro::studio
             auto origin = ImGui::GetItemRectMin();
 
             state.origin = {origin.x, origin.y};
-
             state.hovered = ImGui::IsItemHovered();
             state.focused = ImGui::IsWindowFocused();
 

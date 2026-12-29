@@ -136,14 +136,20 @@ namespace nitro::studio
         OptionalEntityHandle entity;
     };
 
+    struct DeselectEntity
+    {
+    };
+
     struct DuplicateEntity
     {
         EntityHandle entity;
     };
     struct RenameEntity
     {
-        EntityHandle handle;
-        std::string name;
+        EntityHandle entity;
+        std::string before;
+        std::string after;
+        EditPhase phase = EditPhase::Commit;
     };
 
     struct Undo
@@ -181,6 +187,7 @@ namespace nitro::studio
         LoadScene,
         LoadGLTF,
         SelectEntity,
+        DeselectEntity,
         DuplicateEntity,
         RenameEntity,
         Undo,

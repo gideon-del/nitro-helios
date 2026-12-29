@@ -32,6 +32,10 @@ namespace nitro::studio
         void apply(const SetPostprocessSettings &);
         void apply(const SetViewLighting &);
         void apply(const SetEnvironment &);
+        void apply(const SelectEntity &);
+        void apply(const DeselectEntity &);
+        void apply(const DuplicateEntity &);
+        void apply(const RenameEntity &);
         void apply(const auto &);
 
         EditorContext &m_ctx;
