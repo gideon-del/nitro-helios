@@ -115,7 +115,7 @@ namespace nitro::renderer
             auto *set = m_device.resolve(m_descriptorSet);
             if (!textures.empty())
                 set->writeBindlessTextures(textures, 0);
-            set->writeSampler(m_device.defaultSamplers().linearRepeat, 1);
+            set->writeSampler(m_device.defaultSamplers().anisotropicRepeat, 1);
             set->commit();
             m_textureChanged = false;
         }

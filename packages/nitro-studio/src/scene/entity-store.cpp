@@ -22,6 +22,10 @@ namespace nitro::studio
     {
         return m_pool.get(h);
     }
+    const Entity *EntityStore::get(EntityHandle h) const
+    {
+        return m_pool.get(h);
+    }
 
     std::optional<EntityHandle> EntityStore::find(EntityID id) const
     {

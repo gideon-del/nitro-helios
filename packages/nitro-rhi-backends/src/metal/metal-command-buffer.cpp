@@ -333,6 +333,9 @@ namespace nitro::rhi::metal
             m_computeEncoder->endEncoding();
             m_computeEncoder = nullptr;
         }
+
+        if (metalTexture->mipLevels <= 1)
+            return;
         MTL::BlitCommandEncoder *blitCommandEncoder = commandBuffer->blitCommandEncoder();
 
         blitCommandEncoder->generateMipmaps(metalTexture->texture);
@@ -353,7 +356,7 @@ namespace nitro::rhi::metal
         }
     }
 
-     void MetalCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
+    void MetalCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
     {
         MetalBuffer *metalBuffer = static_cast<MetalBuffer *>(buffer);
         MTL::BlitCommandEncoder *blitEncoder = commandBuffer->blitCommandEncoder();

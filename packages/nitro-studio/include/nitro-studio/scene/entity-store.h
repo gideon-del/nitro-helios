@@ -14,6 +14,7 @@ namespace nitro::studio
         EntityHandle create(std::string name = "Entity");
         EntityHandle createWithId(EntityID id, std::string name);
         Entity *get(EntityHandle h);
+        const Entity *get(EntityHandle h) const;
         std::optional<EntityHandle> find(EntityID id) const;
         void destroy(EntityHandle h);
         void reclaimSlot(EntityHandle h);

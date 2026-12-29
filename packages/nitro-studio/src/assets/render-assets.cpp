@@ -2,6 +2,7 @@
 #include "nitro-studio/constants.h"
 #include "nitro-core/logs/logs.h"
 #include <stb_image.h>
+#include <bit>
 namespace nitro::studio
 {
     RenderAssets::RenderAssets(rhi::RHIDevice &device, renderer::SceneRenderer &renderer, assets::AssetManager &assetManager) : m_device(device), m_renderer(renderer), m_assetManager(assetManager)
@@ -183,7 +184,8 @@ namespace nitro::studio
         desc.format = format;
         desc.initialData = assetTexture->pixels.data();
         desc.size = {uint32_t(assetTexture->width), uint32_t(assetTexture->height)};
-        desc.usage = rhi::TextureDesc::Usage::ShaderRead;
+        desc.mipmaps = std::bit_width(std::max(desc.size.width, desc.size.height));
+        desc.usage = rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::CopySrc | rhi::TextureDesc::Usage::CopyDst;
 
         auto gpuHandle = m_device.create(desc);
         m_textures[key] = gpuHandle;

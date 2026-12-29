@@ -582,9 +582,9 @@ namespace nitro::rhi::vulkan
 
     void VulkanCommandBuffer::generateMipmaps(RHITexture *texture)
     {
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
+        VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(texture);
         int i = 1;
-        int totalLayer = vulkanTexture->isCubeMap() ? 6 : 1;
+        int totalLayer = (int)vulkanTexture->state().layerCount();
         if (vulkanTexture->mipmapLevels <= 1)
             return;
 

@@ -2,6 +2,7 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_GOOGLE_include_directive : require
 #include "scene-types.glsl"
+#include "utils.glsl"
 
 
 
@@ -35,7 +36,7 @@ layout(location = 3) out vec4 gEmissive;
 vec2 encodeNormal(vec3 n) {
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     if (n.z < 0.0)
-        return (1.0 - abs(n.yx)) * sign(n.xy) * 0.5 + 0.5;
+        return (1.0 - abs(n.yx)) * signNotZero(n.xy) * 0.5 + 0.5;
     return n.xy * 0.5 + 0.5;
 }
 

@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "tile-light.glsl"
 #include "brdf.glsl"
+#include "utils.glsl"
 
 #define DEBUG_NONE     0
 #define DEBUG_GGX      1
@@ -144,7 +145,7 @@ if (v.z < 0.0)
 {
     v.xy =
         (1.0 - abs(v.yx))
-        * sign(v.xy);
+        * signNotZero(v.xy);
 }
 
 return normalize(v);

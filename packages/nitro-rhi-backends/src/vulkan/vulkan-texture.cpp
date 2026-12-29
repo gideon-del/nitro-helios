@@ -273,11 +273,19 @@ namespace nitro::rhi::vulkan
                 .layerCount = 1};
 
             cmd->copyBufferToTexture(stagingBuffer, *this, {{copyRegion}});
-            if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
+
+            if (desc.mipmaps > 1)
+            {
+                assert(hasTextureUsageFlag(desc.usage, TextureDesc::Usage::CopySrc) &&
+                       "generating mips needs CopySrc");
+                cmd->generateMipmaps(this);
+            }
+            else if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
             {
                 barrier.to = rhi::ResourceState::ShaderRead;
                 cmd->barrier({{barrier}});
             }
+
             m_device->endCommandBuffer(cmd);
         }
 

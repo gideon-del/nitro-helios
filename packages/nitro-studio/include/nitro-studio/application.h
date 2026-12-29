@@ -26,6 +26,7 @@
 #include "nitro-studio/panels/settings-panel.h"
 #include "nitro-studio/panels/viewport-panel.h"
 #include "nitro-studio/panels/hierarchy-panel.h"
+#include "nitro-studio/panels/inspector-panel.h"
 
 namespace nitro::studio
 {
@@ -156,6 +157,7 @@ namespace nitro::studio
         SettingsPanel m_settingPanel;
         ViewportPanel m_viewportPanel;
         HierarchyPanel m_hierarchyPanel;
+        InspectorPanel m_inspectorPanel;
 
         ViewportState m_viewport;
     };
