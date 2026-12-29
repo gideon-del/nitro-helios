@@ -22,6 +22,7 @@
 #include <imgui.h>
 #include <filesystem>
 #include <array>
+#include "nitro-studio/panels/toolbar-panel.h"
 
 namespace nitro::studio
 {
@@ -173,7 +174,7 @@ namespace nitro::studio
 
         BrushRingParams m_brushRingParams;
 
-        std::array<char, 256> m_scenePath{"a.json"};
+        ToolbarPanel m_toolbarPanel;
 
         ImVec2 m_viewportOrigin;
     };

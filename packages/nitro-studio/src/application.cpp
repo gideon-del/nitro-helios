@@ -425,22 +425,6 @@ namespace nitro::studio
         request.postSettings = m_postSettings;
         request.lighting = m_lighting;
 
-        request.extension = [&](const renderer::ExtensionPassContext &ctx) -> frame::LogicalTextureHandle
-        {
-            if (!m_viewportHovered)
-                return ctx.color;
-            const ImVec2 mouse = ImGui::GetMousePos();
-            float dpi = ImGui::GetWindowViewport()->DpiScale;
-            BrushRingParams params;
-
-            params.mouse = glm::vec2(mouse.x - m_viewportOrigin.x,
-                                     mouse.y - m_viewportOrigin.y) *
-                           dpi;
-
-            params.radius = m_brushRingParams.radius;
-            params.width = m_brushRingParams.width;
-            return addBrushRingPass(ctx, m_shaderLocator, params);
-        };
         renderer::SceneFrameResult sceneResult;
         {
             NITRO_SCOPED_TIMER("Prepare Frame");
@@ -605,17 +589,8 @@ namespace nitro::studio
                 m_editorCamera.apply(kBenchmarkCamera);
             ImGui::End();
 
-            ImGui::Begin("Toolbar");
+            m_toolbarPanel.draw(m_intents, m_history.canUndo(), m_history.canRedo());
 
-            ImGui::InputText("Scene file", m_scenePath.data(), m_scenePath.size());
-            if (ImGui::Button("Save"))
-                m_intents.post(SaveScene{std::filesystem::absolute(m_scenePath.data())});
-            if (ImGui::Button("Load"))
-                m_intents.post(LoadScene{std::filesystem::absolute(m_scenePath.data())});
-
-            ImGui::SliderFloat("Brush Radius", &m_brushRingParams.radius, 0.05f, 20.0f);
-            ImGui::SliderFloat("Brush Width", &m_brushRingParams.width, 0.005f, 2.0f);
-            ImGui::End();
             ImGui::Begin("Settings");
 
             static constexpr const char *kModes[] = {
@@ -844,13 +819,6 @@ namespace nitro::studio
                 addLantern(m_intents, p, m_lanternMesh, m_lanternMaterial);
             }
 
-            if (!ImGui::IsAnyItemActive())
-            {
-                if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z))
-                    m_intents.post(Undo{});
-                if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
-                    m_intents.post(Redo{});
-            }
             ImGui::End();
             ImGui::Render();
         }
