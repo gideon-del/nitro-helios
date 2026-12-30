@@ -288,7 +288,12 @@ namespace nitro::studio
 
             material.parameters.emissive = glm::vec4(gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2], 1.0f);
 
-            auto materialHandle = m_assetManager->registerMaterial(std::make_unique<assets::Material>(std::move(material)), "Material");
+            auto materialName = gltfMaterial.name;
+            if (materialName.empty())
+            {
+                materialName = "Material " + std::to_string(materialIndices.size());
+            }
+            auto materialHandle = m_assetManager->registerMaterial(std::make_unique<assets::Material>(std::move(material)), materialName);
             materialIndices.push_back(m_renderAssets.material(materialHandle));
         }
 

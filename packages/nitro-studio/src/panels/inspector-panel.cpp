@@ -169,18 +169,9 @@ namespace nitro::studio
             ImGui::EndTooltip();
         }
         auto *draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(min, max, IM_COL32(30, 30, 30, 255));
-
-        if (preview.id != ImTextureID_Invalid)
-        {
-            const float scale = box / std::max(std::max(preview.width, preview.height), 0.001f);
-            const ImVec2 size{preview.width * scale, preview.height * scale};
-            const ImVec2 at{min.x + (box - size.x) * 0.5f, min.y + (box - size.y) * 0.5f};
-            draw->AddImage(preview.id, at, {at.x + size.x, at.y + size.y});
-        }
+        drawThumbnail(draw, preview, IM_COL32(30, 30, 30, 255), min, box);
 
         auto textHeight = ImGui::GetTextLineHeight();
-        draw->AddRect(min, max, IM_COL32(90, 90, 90, 255));
 
         draw->AddText({max.x + 10.0f, min.y + (box - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), name.c_str());
 
@@ -213,17 +204,8 @@ namespace nitro::studio
                 }
 
                 const ImVec2 max{min.x + big, min.y + big};
-
-                listDraw->AddRectFilled(min, max, IM_COL32(30, 30, 30, 255));
                 auto optionPreview = previewFn(option.gpu);
-                if (optionPreview.id != ImTextureID_Invalid)
-                {
-                    const float scale = big / std::max(optionPreview.width, optionPreview.height);
-                    const ImVec2 size{optionPreview.width * scale, optionPreview.height * scale};
-                    const ImVec2 at{min.x + (big - size.x) * 0.5f, min.y + (big - size.y) * 0.5f};
-                    listDraw->AddImage(optionPreview.id, at, {at.x + size.x, at.y + size.y});
-                }
-                listDraw->AddRect(min, max, IM_COL32(90, 90, 90, 255));
+                drawThumbnail(listDraw, optionPreview, IM_COL32(30, 30, 30, 255), min, big);
 
                 listDraw->AddText({max.x + 10.0f, min.y + (big - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), option.name.c_str());
                 ImGui::PopID();

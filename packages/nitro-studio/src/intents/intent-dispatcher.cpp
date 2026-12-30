@@ -54,6 +54,12 @@ namespace nitro::studio
     {
         m_history.push(std::make_unique<CreateEntityCommand>(intent));
     }
+    void IntentDispatcher::apply(const CreateMaterial &intent)
+    {
+        auto handle = m_ctx.assetManager.registerMaterial(std::make_unique<assets::Material>(std::move(intent.material)), intent.name);
+        m_ctx.renderAssets.material(handle);
+        log::info(kLogCategory, "Created material. Handle {}", handle.index);
+    }
     void IntentDispatcher::apply(const DeleteEntity &intent)
     {
         if (!m_ctx.scene.entityStore()->get(intent.entity))
@@ -175,6 +181,10 @@ namespace nitro::studio
         m_ctx.scene.setSelectedEntity(std::nullopt);
     }
     void IntentDispatcher::apply(const RenameEntity &intent)
+    {
+        applySet(intent);
+    }
+    void IntentDispatcher::apply(const RenameMaterial &intent)
     {
         applySet(intent);
     }

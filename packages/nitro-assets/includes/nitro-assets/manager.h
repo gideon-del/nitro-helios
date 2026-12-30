@@ -6,6 +6,7 @@
 #include "json.hpp"
 #include <fstream>
 #include "nitro-core/timers/scoped-timer.h"
+#include <type_traits>
 
 namespace nitro::assets
 {
@@ -52,9 +53,10 @@ namespace nitro::assets
         MeshAssetHandle registerMesh(const AssetId &id, std::unique_ptr<Mesh> mesh)
         {
             mesh->computeBounds();
+            auto name = mesh->name;
             return m_meshRegistry.registerAsset(
                 id,
-                mesh->name,
+                name,
                 std::nullopt,
                 AssetType::Mesh,
                 std::move(mesh));
@@ -114,6 +116,22 @@ namespace nitro::assets
             m_materialRegistry.destroyAsset(handle);
         }
 
+        void forEach(std::function<void(const MaterialAssetHandle &, const Material &, const AssetInfo &)> &&cb) const
+        {
+            m_materialRegistry.forEachEntry([&](const MaterialAssetHandle &handle, const Material &material, const AssetInfo &info)
+                                            { cb(handle, material, info); });
+        }
+        void forEach(std::function<void(const MeshAssetHandle &, const Mesh &, const AssetInfo &)> &&cb) const
+        {
+            m_meshRegistry.forEachEntry([&](const MeshAssetHandle &handle, const Mesh &mesh, const AssetInfo &info)
+                                        { cb(handle, mesh, info); });
+        }
+        void forEach(std::function<void(const TextureHandle &handle, const Texture &, const AssetInfo &)> &&cb) const
+        {
+            m_textureRegistry.forEachEntry([&](const TextureHandle &handle, const Texture &texture, const AssetInfo &info)
+                                           { cb(handle, texture, info); });
+        }
+
         void clear(){
 
             {NITRO_SCOPED_TIMER("assets: textures");
@@ -148,14 +166,14 @@ void serialize(json &serializer, const std::filesystem::path &outputPath)
     assets["textures"] = json::object();
 
     m_textureRegistry.forEachEntry(
-        [&](const AssetEntry<Texture> &entry)
+        [&](const TextureHandle &h, const Texture &texture, const AssetInfo &info)
         {
-            auto &asset = assets["textures"][entry.id.toString()];
+            auto &asset = assets["textures"][info.id.toString()];
 
-            asset["name"] = entry.asset->name;
+            asset["name"] = texture.name;
 
-            if (entry.path)
-                asset["path"] = entry.path->generic_string();
+            if (info.path)
+                asset["path"] = info.path->generic_string();
             else
                 asset["path"] = nullptr;
         });
@@ -163,81 +181,81 @@ void serialize(json &serializer, const std::filesystem::path &outputPath)
     assets["materials"] = json::object();
 
     m_materialRegistry.forEachEntry(
-        [&](const AssetEntry<Material> &entry)
+        [&](const MaterialAssetHandle &handle, const Material &material, const AssetInfo &info)
         {
-            auto &asset = assets["materials"][entry.id.toString()];
+            auto &asset = assets["materials"][info.id.toString()];
 
-            asset["name"] = entry.name;
+            asset["name"] = info.name;
 
-            if (entry.path)
-                asset["path"] = entry.path->generic_string();
+            if (info.path)
+                asset["path"] = info.path->generic_string();
             else
                 asset["path"] = nullptr;
 
             asset["parameters"] = {
-                {"albedo", {entry.asset->parameters.albedo.x, entry.asset->parameters.albedo.y, entry.asset->parameters.albedo.z, entry.asset->parameters.albedo.w}},
-                {"emissive", {entry.asset->parameters.emissive.x, entry.asset->parameters.emissive.y, entry.asset->parameters.emissive.z, entry.asset->parameters.emissive.w}},
-                {"metallic", entry.asset->parameters.metallic},
-                {"roughness", entry.asset->parameters.roughness}};
+                {"albedo", {material.parameters.albedo.x, material.parameters.albedo.y, material.parameters.albedo.z, material.parameters.albedo.w}},
+                {"emissive", {material.parameters.emissive.x, material.parameters.emissive.y, material.parameters.emissive.z, material.parameters.emissive.w}},
+                {"metallic", material.parameters.metallic},
+                {"roughness", material.parameters.roughness}};
 
             asset["textures"] = {
-                {"albedo", assetIdToJSON(entry.asset->textures.albedo)},
-                {"normal", assetIdToJSON(entry.asset->textures.normalMap)},
-                {"occlusion", assetIdToJSON(entry.asset->textures.occlusionMap)},
-                {"metallicRoughness", assetIdToJSON(entry.asset->textures.metallicRoughness)},
-                {"emission", assetIdToJSON(entry.asset->textures.emissive)},
+                {"albedo", assetIdToJSON(material.textures.albedo)},
+                {"normal", assetIdToJSON(material.textures.normalMap)},
+                {"occlusion", assetIdToJSON(material.textures.occlusionMap)},
+                {"metallicRoughness", assetIdToJSON(material.textures.metallicRoughness)},
+                {"emission", assetIdToJSON(material.textures.emissive)},
             };
         });
 
     assets["meshes"] = json::object();
 
     m_meshRegistry.forEachEntry(
-        [&](const AssetEntry<Mesh> &entry)
+        [&](const MeshAssetHandle &handle, const Mesh &mesh, const AssetInfo &info)
         {
-            auto &asset = assets["meshes"][entry.id.toString()];
+            auto &asset = assets["meshes"][info.id.toString()];
 
-            asset["name"] = entry.name;
+            asset["name"] = info.name;
 
-            if (entry.path)
-                asset["path"] = entry.path->generic_string();
+            if (info.path)
+                asset["path"] = info.path->generic_string();
             else
                 asset["path"] = nullptr;
 
             auto vertexOffset = static_cast<uint64_t>(binary.tellp());
 
             binary.write(
-                reinterpret_cast<const char *>(entry.asset->vertices.data()),
-                entry.asset->vertices.size() * sizeof(geometry::Vertex));
+                reinterpret_cast<const char *>(mesh.vertices.data()),
+                mesh.vertices.size() * sizeof(geometry::Vertex));
 
             auto indexOffset = static_cast<uint64_t>(binary.tellp());
 
             binary.write(
-                reinterpret_cast<const char *>(entry.asset->indices.data()),
-                entry.asset->indices.size() * sizeof(uint32_t));
+                reinterpret_cast<const char *>(mesh.indices.data()),
+                mesh.indices.size() * sizeof(uint32_t));
 
             asset["vertices"] = {
                 {"offset", vertexOffset},
-                {"count", static_cast<uint64_t>(entry.asset->vertices.size())}};
+                {"count", static_cast<uint64_t>(mesh.vertices.size())}};
 
             asset["indices"] = {
                 {"offset", indexOffset},
-                {"count", static_cast<uint64_t>(entry.asset->indices.size())}};
+                {"count", static_cast<uint64_t>(mesh.indices.size())}};
 
             asset["aabb"] = {
                 {"min", {
-                            entry.asset->aabbMin.x,
-                            entry.asset->aabbMin.y,
-                            entry.asset->aabbMin.z,
+                            mesh.aabbMin.x,
+                            mesh.aabbMin.y,
+                            mesh.aabbMin.z,
                         }},
                 {"max", {
-                            entry.asset->aabbMax.x,
-                            entry.asset->aabbMax.y,
-                            entry.asset->aabbMax.z,
+                            mesh.aabbMax.x,
+                            mesh.aabbMax.y,
+                            mesh.aabbMax.z,
                         }
 
                 },
 
-                {"radius", entry.asset->boundingSphereRadius}
+                {"radius", mesh.boundingSphereRadius}
 
             };
         });
@@ -451,7 +469,23 @@ std::optional<MaterialAssetHandle> materialHandle(const AssetId &id)
     return m_materialRegistry.getAssetHandle(id);
 }
 
+template <typename T>
+bool rename(const Handle<AssetEntry<T>> &h, std::string name)
+{
+    return registry<T>().rename(h, std::move(name));
+}
+
 private:
+template <typename T>
+auto &registry()
+{
+    if constexpr (std::is_same_v<T, Texture>)
+        return m_textureRegistry;
+    else if constexpr (std::is_same_v<T, Mesh>)
+        return m_meshRegistry;
+    else
+        return m_materialRegistry;
+}
 TextureHandle getTextureHandle(const std::string_view uuidString)
 {
     auto id = AssetId::parse(uuidString);

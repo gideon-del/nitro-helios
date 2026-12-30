@@ -22,6 +22,7 @@ namespace nitro::studio
         template <SetIntentType T>
         void applySet(const T &intent);
         void apply(const CreateEntity &);
+        void apply(const CreateMaterial &);
         void apply(const DeleteEntity &);
         void apply(const Undo &);
         void apply(const Redo &);
@@ -37,6 +38,7 @@ namespace nitro::studio
         void apply(const DeselectEntity &);
         void apply(const DuplicateEntity &);
         void apply(const RenameEntity &);
+        void apply(const RenameMaterial &);
         void apply(const auto &);
 
         EditorContext &m_ctx;

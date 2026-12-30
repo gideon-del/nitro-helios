@@ -48,6 +48,11 @@ namespace nitro::studio
         std::optional<PointLight> light;
     };
 
+    struct CreateMaterial
+    {
+        std::string name;
+        assets::Material material;
+    };
     struct CreateEmitter
     {
         renderer::ParticleEmitter emitter;
@@ -167,6 +172,14 @@ namespace nitro::studio
     {
     };
 
+    struct RenameMaterial
+    {
+        assets::MaterialAssetHandle target;
+        std::string before;
+        std::string after;
+        EditPhase phase = EditPhase::Commit;
+    };
+
     using Intent = std::variant<
         SetLight,
         SetTransform,
@@ -193,7 +206,9 @@ namespace nitro::studio
         Redo,
         FireBurst,
         SetEnvironment,
-        ResetParticles>;
+        ResetParticles,
+        CreateMaterial,
+        RenameMaterial>;
 
     class IntentQueue
     {

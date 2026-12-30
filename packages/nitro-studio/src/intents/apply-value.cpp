@@ -56,4 +56,8 @@ namespace nitro::studio
 
         entity->name = value;
     }
+    void applyValue(EditorContext &ctx, const RenameMaterial &intent, const std::string &value)
+    {
+        ctx.assetManager.rename(intent.target, value);
+    }
 } // namespace nitro::studio

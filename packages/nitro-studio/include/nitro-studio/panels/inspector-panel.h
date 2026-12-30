@@ -7,18 +7,11 @@
 #include "nitro-studio/constants.h"
 #include "imgui.h"
 #include <functional>
+#include "nitro-studio/utils.h"
 
 namespace nitro::studio
 {
 
-    struct TexturePreview
-    {
-        ImTextureID id = ImTextureID_Invalid;
-        float width = 0.0f;
-        float height = 0.0f;
-    };
-
-    using PreviewFn = std::function<TexturePreview(rhi::RHITextureHandle)>;
     class InspectorPanel
     {
     public:

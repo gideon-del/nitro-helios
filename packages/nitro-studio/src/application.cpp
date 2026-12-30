@@ -184,7 +184,7 @@ namespace nitro::studio
         if (!kOcclusionTestScene)
         {
             m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf");
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf");
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();
@@ -390,6 +390,15 @@ namespace nitro::studio
     const auto size = texture->extent();
     return {(ImTextureID)m_device->getImGuiTextureRef(handle),
             float(size.width), float(size.height)}; });
+            m_assetBrowserPanel.draw(m_intents, *m_assetManager.get(), m_renderAssets, [this](rhi::RHITextureHandle handle) -> TexturePreview
+                                     {
+    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
+    if (!texture)
+        return {};
+
+    const auto size = texture->extent();
+    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
+            float(size.width), float(size.height)}; });
 
             ImGui::Begin("Emitter");
             ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
@@ -583,6 +592,12 @@ namespace nitro::studio
                 addLantern(m_intents, p, m_lanternMesh, m_lanternMaterial);
             }
 
+            if (ImGui::Button("Create material"))
+            {
+                m_intents.post(CreateMaterial{
+                    .name = "Material",
+                    .material = assets::Material{}});
+            }
             ImGui::End();
             ImGui::Render();
         }

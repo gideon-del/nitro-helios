@@ -27,6 +27,7 @@
 #include "nitro-studio/panels/viewport-panel.h"
 #include "nitro-studio/panels/hierarchy-panel.h"
 #include "nitro-studio/panels/inspector-panel.h"
+#include "nitro-studio/panels/asset-browser-panel.h"
 
 namespace nitro::studio
 {
@@ -114,7 +115,7 @@ namespace nitro::studio
         RenderAssets m_renderAssets;
         Scene m_scene;
 
-        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets};
+        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets, .assetManager = *m_assetManager.get()};
         IntentQueue m_intents;
         CommandHistory m_history{m_editorContext};
         ViewSettings m_viewSettings;
@@ -158,6 +159,7 @@ namespace nitro::studio
         ViewportPanel m_viewportPanel;
         HierarchyPanel m_hierarchyPanel;
         InspectorPanel m_inspectorPanel;
+        AssetBrowserPanel m_assetBrowserPanel;
 
         ViewportState m_viewport;
     };
