@@ -19,6 +19,7 @@ namespace nitro::studio
         void apply(const SetLight &);
         void apply(const SetTransform &);
         void apply(const SetMaterial &);
+        void apply(const SetMeshInstance &);
         template <SetIntentType T>
         void applySet(const T &intent);
         void apply(const CreateEntity &);
@@ -39,6 +40,7 @@ namespace nitro::studio
         void apply(const DuplicateEntity &);
         void apply(const RenameEntity &);
         void apply(const RenameMaterial &);
+        void apply(const CreateMesh &);
         void apply(const auto &);
 
         EditorContext &m_ctx;

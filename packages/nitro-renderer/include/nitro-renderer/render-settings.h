@@ -53,7 +53,7 @@ namespace nitro::renderer
             TileLights
         } debugMode = DebugMode::Lit;
 
-        bool lodEnabled = true;
+        bool lodEnabled = false;
         bool frustumCullEnabled = true;
         bool occlusionCullEnabled = true;
         int32_t hizMip = 0;

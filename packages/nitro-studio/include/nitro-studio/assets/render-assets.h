@@ -56,6 +56,9 @@ namespace nitro::studio
 
         std::optional<assets::MeshAssetHandle> assetOf(const renderer::GPUMeshHandle handle) const;
         std::optional<assets::MaterialAssetHandle> assetOf(const renderer::GPUMaterialHandle handle) const;
+
+        std::optional<renderer::GPUMeshHandle> handleOf(const assets::MeshAssetHandle handle) const;
+        std::optional<renderer::GPUMaterialHandle> handleOf(const assets::MaterialAssetHandle handle) const;
         std::optional<rhi::RHITextureHandle> findTexture(const assets::TextureHandle handle, const rhi::TextureDesc::ImageFormat format) const;
 
         std::vector<RenderTextureInfo> texturesWithFormat(const rhi::TextureDesc::ImageFormat format) const;

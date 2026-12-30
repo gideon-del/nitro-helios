@@ -57,7 +57,7 @@ namespace nitro::studio
                 state = {target, ended ? edited : current};
         };
 
-        void drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn);
+        void drawMaterial(const MeshInstance &instance, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn);
 
         bool textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, const RenderAssets &renderAssets, PreviewFn &previewFn);
         std::optional<DragState<SetTransform>> m_transformEdit;

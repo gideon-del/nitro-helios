@@ -16,6 +16,7 @@ namespace nitro::studio
         renderer::GPUMeshHandle mesh;
         renderer::GPUMaterialHandle material;
         Handle<Entity> entity;
+        bool operator==(const MeshInstance &) const = default;
     };
     using MeshInstanceHandle = Handle<MeshInstance>;
 

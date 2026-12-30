@@ -135,6 +135,10 @@ namespace nitro::assets
             entry->name = std::move(name);
             return true;
         }
+        const AssetInfo *info(const AssetHandle &h) const
+        {
+            return m_assets.get(h);
+        }
         std::optional<AssetId> idOf(const AssetHandle &h)
         {
             auto *entry = m_assets.get(h);

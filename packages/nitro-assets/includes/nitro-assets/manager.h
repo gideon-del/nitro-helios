@@ -474,10 +474,25 @@ bool rename(const Handle<AssetEntry<T>> &h, std::string name)
 {
     return registry<T>().rename(h, std::move(name));
 }
+template <typename T>
+const AssetInfo *info(const Handle<AssetEntry<T>> &h) const
+{
+    return registry<T>().info(h);
+}
 
 private:
 template <typename T>
 auto &registry()
+{
+    if constexpr (std::is_same_v<T, Texture>)
+        return m_textureRegistry;
+    else if constexpr (std::is_same_v<T, Mesh>)
+        return m_meshRegistry;
+    else
+        return m_materialRegistry;
+}
+template <typename T>
+const auto &registry() const
 {
     if constexpr (std::is_same_v<T, Texture>)
         return m_textureRegistry;

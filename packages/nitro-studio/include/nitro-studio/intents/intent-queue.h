@@ -40,6 +40,13 @@ namespace nitro::studio
         EditPhase phase = EditPhase::Commit;
     };
 
+    enum class MeshShape
+    {
+        Cube,
+        Sphere,
+        COUNT
+    };
+
     struct CreateEntity
     {
         std::string name;
@@ -52,6 +59,10 @@ namespace nitro::studio
     {
         std::string name;
         assets::Material material;
+    };
+    struct CreateMesh
+    {
+        geometry::Mesh mesh;
     };
     struct CreateEmitter
     {
@@ -208,6 +219,7 @@ namespace nitro::studio
         SetEnvironment,
         ResetParticles,
         CreateMaterial,
+        CreateMesh,
         RenameMaterial>;
 
     class IntentQueue

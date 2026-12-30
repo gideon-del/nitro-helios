@@ -1,5 +1,5 @@
 #include "nitro-studio/panels/inspector-panel.h"
-
+#include "nitro-studio/constants.h"
 namespace nitro::studio
 {
     void InspectorPanel::draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, PreviewFn &&previewFn)
@@ -77,28 +77,55 @@ namespace nitro::studio
         {
             if (auto *instance = scene.meshes().getMeshInstance(*entity->meshInstance))
             {
-                drawMaterial(instance->material, renderAssets, assetManger, intents, previewFn);
+                drawMaterial(*instance, renderAssets, assetManger, intents, previewFn);
             }
         }
         ImGui::End();
     }
 
-    void InspectorPanel::drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn)
+    void InspectorPanel::drawMaterial(const MeshInstance &instance, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn)
     {
-        if (!handle.isValid())
-            return;
 
-        const auto assetHandle = renderAssets.assetOf(handle);
+        ImGui::SeparatorText("Material");
+        const auto assetHandle = renderAssets.assetOf(instance.material);
+        const float box = ImGui::GetFrameHeight() * 2.0f;
+        const ImVec2 min = ImGui::GetCursorScreenPos();
+        ImGui::InvisibleButton("slot", {box, box});
 
-        if (!assetHandle)
-            return;
+        const auto *materialInfo = assetHandle ? assetManger.info(*assetHandle) : nullptr;
+        const auto *material = assetHandle ? assetManger.getAsset(*assetHandle) : nullptr;
+        if (ImGui::BeginDragDropTarget())
+        {
 
-        const auto *material = assetManger.getAsset(*assetHandle);
+            if (const auto *payload = ImGui::AcceptDragDropPayload(NITRO_DRAG_MATERIAL))
+            {
+                auto handle = *static_cast<assets::MaterialAssetHandle *>(payload->Data);
+                auto gpuHandle = renderAssets.handleOf(handle);
+
+                if (gpuHandle && *gpuHandle != instance.material)
+                {
+                    auto copy = instance;
+                    copy.material = *gpuHandle;
+                    intents.post(SetMeshInstance{
+                        .target = instance.entity,
+                        .before = instance,
+                        .after = copy,
+                        .phase = EditPhase::Commit});
+                }
+            }
+            ImGui::EndDragDropTarget();
+        }
+        auto *drawList = ImGui::GetWindowDrawList();
+
+        auto albedoHandle = !material ? std::optional(rhi::RHITextureHandle{}) : renderAssets.findTexture(material->textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8);
+        auto materialPreview = previewFn(albedoHandle ? *albedoHandle : rhi::RHITextureHandle{});
+
+        drawThumbnail(drawList, materialPreview, IM_COL32(30, 30, 30, 255), min, box);
+        auto textHeight = ImGui::GetTextLineHeight();
+        drawList->AddText({min.x + box + 10.0f, min.y + (box - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), materialInfo ? materialInfo->name.c_str() : "Material");
 
         if (!material)
             return;
-
-        ImGui::SeparatorText("Material");
 
         editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { return ImGui::ColorEdit4("Albedo", &edited.parameters.albedo.r, 0.4f); });

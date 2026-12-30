@@ -132,6 +132,18 @@ namespace nitro::studio
 
         return it != m_gpuMaterialToAsset.end() ? std::optional{it->second} : std::nullopt;
     }
+    std::optional<renderer::GPUMeshHandle> RenderAssets::handleOf(const assets::MeshAssetHandle handle) const
+    {
+        auto it = m_assetToGPUMesh.find(handle);
+
+        return it != m_assetToGPUMesh.end() ? std::optional{it->second} : std::nullopt;
+    }
+    std::optional<renderer::GPUMaterialHandle> RenderAssets::handleOf(const assets::MaterialAssetHandle handle) const
+    {
+        auto it = m_assetToGPUMaterial.find(handle);
+
+        return it != m_assetToGPUMaterial.end() ? std::optional{it->second} : std::nullopt;
+    }
     std::optional<rhi::RHITextureHandle> RenderAssets::findTexture(const assets::TextureHandle handle, const rhi::TextureDesc::ImageFormat format) const
     {
         auto it = m_textures.find({handle, format});
