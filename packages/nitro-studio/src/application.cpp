@@ -381,7 +381,16 @@ namespace nitro::studio
 
             m_viewport = m_viewportPanel.draw((ImTextureID)m_device->getImGuiTextureRef(renderResult.output));
             m_hierarchyPanel.draw(m_intents, m_scene);
-            m_inspectorPanel.draw(m_intents, m_scene, m_renderAssets, *m_assetManager.get());
+            m_inspectorPanel.draw(m_intents, m_scene, m_renderAssets, *m_assetManager.get(), [this](rhi::RHITextureHandle handle) -> TexturePreview
+                                  {
+    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
+    if (!texture)
+        return {};
+
+    const auto size = texture->extent();
+    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
+            float(size.width), float(size.height)}; });
+
             ImGui::Begin("Emitter");
             ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
             ImGui::SeparatorText("Particles");

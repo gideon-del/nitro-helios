@@ -3,14 +3,26 @@
 #include "nitro-studio/scene/scene.h"
 #include "nitro-studio/assets/render-assets.h"
 #include "nitro-assets/manager.h"
+#include "nitro-core/logs/logs.h"
+#include "nitro-studio/constants.h"
 #include "imgui.h"
+#include <functional>
 
 namespace nitro::studio
 {
+
+    struct TexturePreview
+    {
+        ImTextureID id = ImTextureID_Invalid;
+        float width = 0.0f;
+        float height = 0.0f;
+    };
+
+    using PreviewFn = std::function<TexturePreview(rhi::RHITextureHandle)>;
     class InspectorPanel
     {
     public:
-        void draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger);
+        void draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, PreviewFn &&previewFn);
 
     private:
         template <SetIntentType T>
@@ -39,6 +51,7 @@ namespace nitro::studio
             }
             if (ended && state)
             {
+
                 intents.post(T{
                     .target = state->target,
                     .before = state->before,
@@ -51,12 +64,15 @@ namespace nitro::studio
                 state = {target, ended ? edited : current};
         };
 
-        void drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents);
+        void drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn);
 
+        bool textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, const RenderAssets &renderAssets, PreviewFn &previewFn);
         std::optional<DragState<SetTransform>> m_transformEdit;
         std::optional<DragState<SetLight>> m_lightEdit;
         std::optional<DragState<SetMaterial>> m_materialEdit;
 
         glm::vec3 m_rotationDegrees{0.0f};
+
+        ImGuiTextFilter m_textureFilter;
     };
 } // namespace nitro::studio

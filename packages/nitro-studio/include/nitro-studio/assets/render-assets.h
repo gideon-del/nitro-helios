@@ -28,6 +28,12 @@ namespace nitro::studio
             return seed;
         }
     };
+    struct RenderTextureInfo
+    {
+        std::string name;
+        assets::TextureHandle asset;
+        rhi::RHITextureHandle gpu;
+    };
 
     class RenderAssets
     {
@@ -50,6 +56,9 @@ namespace nitro::studio
 
         std::optional<assets::MeshAssetHandle> assetOf(const renderer::GPUMeshHandle handle) const;
         std::optional<assets::MaterialAssetHandle> assetOf(const renderer::GPUMaterialHandle handle) const;
+        std::optional<rhi::RHITextureHandle> findTexture(const assets::TextureHandle handle, const rhi::TextureDesc::ImageFormat format) const;
+
+        std::vector<RenderTextureInfo> texturesWithFormat(const rhi::TextureDesc::ImageFormat format) const;
 
     private:
         renderer::MeshDesc createDesc(const assets::Mesh &mesh);

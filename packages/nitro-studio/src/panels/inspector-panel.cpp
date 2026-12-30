@@ -2,7 +2,7 @@
 
 namespace nitro::studio
 {
-    void InspectorPanel::draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger)
+    void InspectorPanel::draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, PreviewFn &&previewFn)
     {
 
         ImGui::Begin("Inspector");
@@ -77,13 +77,13 @@ namespace nitro::studio
         {
             if (auto *instance = scene.meshes().getMeshInstance(*entity->meshInstance))
             {
-                drawMaterial(instance->material, renderAssets, assetManger, intents);
+                drawMaterial(instance->material, renderAssets, assetManger, intents, previewFn);
             }
         }
         ImGui::End();
     }
 
-    void InspectorPanel::drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents)
+    void InspectorPanel::drawMaterial(const renderer::GPUMaterialHandle handle, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn)
     {
         if (!handle.isValid())
             return;
@@ -107,11 +107,132 @@ namespace nitro::studio
         editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { 
 
-                                bool changed = ImGui::DragFloat("Roughness", &edited.parameters.roughness, 0.04f,0.05f, 1.0f);
+                                bool changed = ImGui::DragFloat("Roughness", &edited.parameters.roughness, 0.01f,0.05f, 1.0f);
                                 edited.parameters.roughness = std::max(edited.parameters.roughness, 0.05f);
                             return changed; });
         editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
-                               { return ImGui::DragFloat("Metallic", &edited.parameters.metallic, 0.4f, 0.05f, 1.0f); });
+                               { return ImGui::DragFloat("Metallic", &edited.parameters.metallic, 0.01f, 0.0f, 1.0f); });
+
+        ImGui::SeparatorText("Textures");
+
+        auto edited = *material;
+        bool changed = textureSlot("Albedo", edited.textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8, renderAssets, previewFn);
+
+        changed |= textureSlot("Normal", edited.textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
+        changed |= textureSlot("Metal/Roughness", edited.textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
+        changed |= textureSlot("Occlusion", edited.textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
+        changed |= textureSlot("Emissive", edited.textures.emissive, rhi::TextureDesc::ImageFormat::ColorSRGB8, renderAssets, previewFn);
+
+        if (changed)
+        {
+            intents.post(SetMaterial{
+                .target = *assetHandle,
+                .before = *material,
+                .after = edited,
+                .phase = EditPhase::Commit});
+        }
+    }
+
+    bool InspectorPanel::textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, const RenderAssets &renderAssets, PreviewFn &previewFn)
+    {
+
+        bool changed = false;
+        auto gpuHandle = renderAssets.findTexture(handle, format);
+
+        TexturePreview preview = gpuHandle ? previewFn(*gpuHandle) : TexturePreview{};
+
+        ImGui::PushID(name.c_str());
+        const float box = ImGui::GetFrameHeight() * 2.0f;
+
+        const ImVec2 min = ImGui::GetCursorScreenPos();
+        const ImVec2 max{min.x + box, min.y + box};
+
+        if (ImGui::InvisibleButton("slot", {box, box}))
+            ImGui::OpenPopup("pick");
+
+        if (preview.id != ImTextureID_Invalid && ImGui::BeginPopupContextItem("row-menu"))
+        {
+
+            if (ImGui::MenuItem("Clear"))
+            {
+
+                handle = {};
+                changed = true;
+            }
+            ImGui::EndPopup();
+        }
+        if (preview.id != ImTextureID_Invalid && ImGui::BeginItemTooltip())
+        {
+            const float big = ImGui::GetFrameHeight() * 14.0f;
+            const float scale = big / std::max(preview.width, preview.height);
+            ImGui::Image(preview.id, {preview.width * scale, preview.height * scale});
+            ImGui::EndTooltip();
+        }
+        auto *draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(min, max, IM_COL32(30, 30, 30, 255));
+
+        if (preview.id != ImTextureID_Invalid)
+        {
+            const float scale = box / std::max(std::max(preview.width, preview.height), 0.001f);
+            const ImVec2 size{preview.width * scale, preview.height * scale};
+            const ImVec2 at{min.x + (box - size.x) * 0.5f, min.y + (box - size.y) * 0.5f};
+            draw->AddImage(preview.id, at, {at.x + size.x, at.y + size.y});
+        }
+
+        auto textHeight = ImGui::GetTextLineHeight();
+        draw->AddRect(min, max, IM_COL32(90, 90, 90, 255));
+
+        draw->AddText({max.x + 10.0f, min.y + (box - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), name.c_str());
+
+        if (ImGui::BeginPopup("pick"))
+        {
+
+            if (ImGui::IsWindowAppearing())
+            {
+                m_textureFilter.Clear();
+                ImGui::SetKeyboardFocusHere();
+            }
+
+            m_textureFilter.Draw("###search");
+
+            ImGui::BeginChild("list", {300.0f, 400.0f});
+            auto *listDraw = ImGui::GetWindowDrawList();
+            for (const auto &option : renderAssets.texturesWithFormat(format))
+            {
+                if (!m_textureFilter.PassFilter(option.name.c_str()))
+                    continue;
+
+                ImGui::PushID(int(option.asset.index));
+                const ImVec2 min = ImGui::GetCursorScreenPos();
+                const float big = ImGui::GetFrameHeight() * 3.0f;
+                if (ImGui::Selectable("##row", option.asset == handle, 0, {0, big}))
+                {
+                    handle = option.asset;
+                    changed = true;
+                    ImGui::CloseCurrentPopup();
+                }
+
+                const ImVec2 max{min.x + big, min.y + big};
+
+                listDraw->AddRectFilled(min, max, IM_COL32(30, 30, 30, 255));
+                auto optionPreview = previewFn(option.gpu);
+                if (optionPreview.id != ImTextureID_Invalid)
+                {
+                    const float scale = big / std::max(optionPreview.width, optionPreview.height);
+                    const ImVec2 size{optionPreview.width * scale, optionPreview.height * scale};
+                    const ImVec2 at{min.x + (big - size.x) * 0.5f, min.y + (big - size.y) * 0.5f};
+                    listDraw->AddImage(optionPreview.id, at, {at.x + size.x, at.y + size.y});
+                }
+                listDraw->AddRect(min, max, IM_COL32(90, 90, 90, 255));
+
+                listDraw->AddText({max.x + 10.0f, min.y + (big - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), option.name.c_str());
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
+        return changed;
     }
 
 } // namespace nitro::studio

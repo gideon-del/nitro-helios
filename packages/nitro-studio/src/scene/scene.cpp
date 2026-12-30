@@ -79,15 +79,34 @@ namespace nitro::studio
         const tinygltf::Image &image = model.images[texture.source];
         std::filesystem::path baseDir = std::filesystem::path(filePath).parent_path();
 
-        return assetManager->import(baseDir / image.uri);
+        std::string name = texture.name;
+
+        if (name.empty())
+        {
+            name = image.name;
+        }
+        if (name.empty())
+        {
+            name = "Texture " + std::to_string(textureInfo.index);
+        }
+        return assetManager->import(baseDir / image.uri, name);
     };
-    assets::TextureHandle loadGltfTexture(tinygltf::Model &model, const tinygltf::Texture &texture, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath)
+    assets::TextureHandle loadGltfTexture(tinygltf::Model &model, const tinygltf::Texture &texture, rhi::TextureDesc::ImageFormat format, std::shared_ptr<assets::AssetManager> assetManager, std::string &filePath, int index)
     {
 
         const auto &image = model.images[texture.source];
         std::filesystem::path baseDir = std::filesystem::path(filePath).parent_path();
+        std::string name = texture.name;
 
-        return assetManager->import(baseDir / image.uri);
+        if (name.empty())
+        {
+            name = image.name;
+        }
+        if (name.empty())
+        {
+            name = "Texture " + std::to_string(index);
+        }
+        return assetManager->import(baseDir / image.uri, name);
     };
 
     static int specularTextureIndex(const tinygltf::Material &m)
@@ -232,19 +251,19 @@ namespace nitro::studio
             if (gltfMaterial.normalTexture.index >= 0)
             {
                 auto normalTexture = model.textures[gltfMaterial.normalTexture.index];
-                material.textures.normalMap = loadGltfTexture(model, normalTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.normalMap = loadGltfTexture(model, normalTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath, gltfMaterial.normalTexture.index);
             }
 
             if (gltfMaterial.occlusionTexture.index >= 0)
             {
                 auto occlusionTexture = model.textures[gltfMaterial.occlusionTexture.index];
-                material.textures.occlusionMap = loadGltfTexture(model, occlusionTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.occlusionMap = loadGltfTexture(model, occlusionTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath, gltfMaterial.occlusionTexture.index);
             }
 
             if (gltfMaterial.emissiveTexture.index >= 0)
             {
                 auto emissiveTexture = model.textures[gltfMaterial.emissiveTexture.index];
-                material.textures.emissive = loadGltfTexture(model, emissiveTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                material.textures.emissive = loadGltfTexture(model, emissiveTexture, rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath, gltfMaterial.emissiveTexture.index);
             }
 
             auto &pbr = gltfMaterial.pbrMetallicRoughness;
@@ -259,7 +278,7 @@ namespace nitro::studio
                 {
 
                     material.textures.metallicRoughness = loadGltfTexture(model, model.textures[specIdx],
-                                                                          rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath);
+                                                                          rhi::TextureDesc::ImageFormat::ColorRGBA8, m_assetManager, filePath, specIdx);
 
                     material.parameters.metallic = 1.0f;
                     material.parameters.roughness = 1.0f;

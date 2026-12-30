@@ -23,11 +23,11 @@ namespace nitro::assets
         {
             clear();
         }
-        TextureHandle import(const std::filesystem::path &path)
+        TextureHandle import(const std::filesystem::path &path, const std::string_view name = "Texture")
         {
-            return import(AssetId::generate(), path);
+            return import(AssetId::generate(), path, name);
         };
-        TextureHandle import(const AssetId &id, const std::filesystem::path &path)
+        TextureHandle import(const AssetId &id, const std::filesystem::path &path, const std::string_view name = "Texture")
         {
             auto existingHandle = m_textureRegistry.getAssetHandle(path);
 
@@ -39,6 +39,7 @@ namespace nitro::assets
             TextureImporter importer;
 
             auto texture = importer.import(path);
+            texture.name = std::string(name);
 
             return m_textureRegistry.registerAsset(id, path.filename(), OptionalAssetPath{path}, AssetType::Texture, std::make_unique<Texture>(std::move(texture)));
         };
@@ -151,7 +152,7 @@ void serialize(json &serializer, const std::filesystem::path &outputPath)
         {
             auto &asset = assets["textures"][entry.id.toString()];
 
-            asset["name"] = entry.name;
+            asset["name"] = entry.asset->name;
 
             if (entry.path)
                 asset["path"] = entry.path->generic_string();
@@ -281,7 +282,8 @@ void load(const json &serializer, const std::filesystem::path &path)
         {
             std::filesystem::path path =
                 asset.at("path").get<std::string>();
-            import(*textureId, path);
+
+            import(*textureId, path, asset.at("name").get<std::string>());
         }
     }
 
