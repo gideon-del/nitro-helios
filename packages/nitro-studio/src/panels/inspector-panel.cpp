@@ -2,12 +2,12 @@
 #include "nitro-studio/constants.h"
 namespace nitro::studio
 {
-    void InspectorPanel::draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, PreviewFn &&previewFn)
+    void InspectorPanel::draw(PanelContext &ctx)
     {
 
         ImGui::Begin("Inspector");
 
-        const auto &selected = scene.selectedEntity();
+        const auto &selected = ctx.scene.selectedEntity();
 
         if (!selected)
         {
@@ -16,7 +16,7 @@ namespace nitro::studio
             return;
         }
 
-        const auto *entity = scene.entities().get(*selected);
+        const auto *entity = ctx.scene.entities().get(*selected);
         if (!entity)
         {
             ImGui::End();
@@ -25,7 +25,7 @@ namespace nitro::studio
 
         if (!m_transformEdit)
             m_rotationDegrees = entity->transformation.baseRotationEuler();
-        editValue<SetTransform>(intents, m_transformEdit, *selected, entity->transformation, [&](geometry::MeshTransformation &edited)
+        editValue<SetTransform>(ctx.intents, m_transformEdit, *selected, entity->transformation, [&](geometry::MeshTransformation &edited)
                                 {
                                     auto position = edited.baseTranslation();
                                     bool changed = ImGui::DragFloat3("Position", &position.x, 0.4f);
@@ -33,7 +33,7 @@ namespace nitro::studio
                                         edited.setTranslation(position);
                                     return changed; });
 
-        editValue<SetTransform>(intents, m_transformEdit, *selected, entity->transformation, [&](geometry::MeshTransformation &edited)
+        editValue<SetTransform>(ctx.intents, m_transformEdit, *selected, entity->transformation, [&](geometry::MeshTransformation &edited)
                                 {
                                     auto scale = edited.baseScale();
                                     bool changed = ImGui::DragFloat3("Scale", &scale.x, 0.01f);
@@ -41,7 +41,7 @@ namespace nitro::studio
                                         edited.setScale(glm::max(scale, glm::vec3(0.001f)));
                                     return changed; });
 
-        editValue<SetTransform>(intents, m_transformEdit, *selected, entity->transformation,
+        editValue<SetTransform>(ctx.intents, m_transformEdit, *selected, entity->transformation,
                                 [&](geometry::MeshTransformation &edited)
                                 {
                                     const bool changed = ImGui::DragFloat3("Rotation", &m_rotationDegrees.x, 0.5f);
@@ -52,19 +52,19 @@ namespace nitro::studio
 
         if (entity->pointLight)
         {
-            if (auto *light = scene.lights().getPointLight(*entity->pointLight))
+            if (auto *light = ctx.scene.lights().getPointLight(*entity->pointLight))
             {
                 ImGui::SeparatorText("Point Light");
 
-                editValue<SetLight>(intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
+                editValue<SetLight>(ctx.intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
                                     { return ImGui::ColorEdit4("Color", &edited.color.r, 0.4f); });
-                editValue<SetLight>(intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
+                editValue<SetLight>(ctx.intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
                                     { 
 
                                         bool changed = ImGui::DragFloat("Radius", &edited.radius, 0.4f, 0.01f);
                                         edited.radius = std::max(edited.radius, 0.001f);
                                         return changed; });
-                editValue<SetLight>(intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
+                editValue<SetLight>(ctx.intents, m_lightEdit, *selected, *light, [&](PointLight &edited)
                                     { 
 
                                         bool changed = ImGui::DragFloat("Intensity", &edited.intensity, 0.4f, 0.0f);
@@ -75,38 +75,38 @@ namespace nitro::studio
 
         if (entity->meshInstance)
         {
-            if (auto *instance = scene.meshes().getMeshInstance(*entity->meshInstance))
+            if (auto *instance = ctx.scene.meshes().getMeshInstance(*entity->meshInstance))
             {
-                drawMaterial(*instance, renderAssets, assetManger, intents, previewFn);
+                drawMaterial(*instance, ctx);
             }
         }
         ImGui::End();
     }
 
-    void InspectorPanel::drawMaterial(const MeshInstance &instance, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn)
+    void InspectorPanel::drawMaterial(const MeshInstance &instance, PanelContext &ctx)
     {
 
         ImGui::SeparatorText("Material");
-        const auto assetHandle = renderAssets.assetOf(instance.material);
+        const auto assetHandle = ctx.renderAssets.assetOf(instance.material);
         const float box = ImGui::GetFrameHeight() * 2.0f;
         const ImVec2 min = ImGui::GetCursorScreenPos();
         ImGui::InvisibleButton("slot", {box, box});
 
-        const auto *materialInfo = assetHandle ? assetManger.info(*assetHandle) : nullptr;
-        const auto *material = assetHandle ? assetManger.getAsset(*assetHandle) : nullptr;
+        const auto *materialInfo = assetHandle ? ctx.assetManager.info(*assetHandle) : nullptr;
+        const auto *material = assetHandle ? ctx.assetManager.getAsset(*assetHandle) : nullptr;
         if (ImGui::BeginDragDropTarget())
         {
 
             if (const auto *payload = ImGui::AcceptDragDropPayload(NITRO_DRAG_MATERIAL))
             {
                 auto handle = *static_cast<assets::MaterialAssetHandle *>(payload->Data);
-                auto gpuHandle = renderAssets.handleOf(handle);
+                auto gpuHandle = ctx.renderAssets.handleOf(handle);
 
                 if (gpuHandle && *gpuHandle != instance.material)
                 {
                     auto copy = instance;
                     copy.material = *gpuHandle;
-                    intents.post(SetMeshInstance{
+                    ctx.intents.post(SetMeshInstance{
                         .target = instance.entity,
                         .before = instance,
                         .after = copy,
@@ -117,8 +117,8 @@ namespace nitro::studio
         }
         auto *drawList = ImGui::GetWindowDrawList();
 
-        auto albedoHandle = !material ? std::optional(rhi::RHITextureHandle{}) : renderAssets.findTexture(material->textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8);
-        auto materialPreview = previewFn(albedoHandle ? *albedoHandle : rhi::RHITextureHandle{});
+        auto albedoHandle = !material ? std::optional(rhi::RHITextureHandle{}) : ctx.renderAssets.findTexture(material->textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8);
+        auto materialPreview = ctx.previewFn(albedoHandle ? *albedoHandle : rhi::RHITextureHandle{});
 
         drawThumbnail(drawList, materialPreview, IM_COL32(30, 30, 30, 255), min, box);
         auto textHeight = ImGui::GetTextLineHeight();
@@ -127,32 +127,32 @@ namespace nitro::studio
         if (!material)
             return;
 
-        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+        editValue<SetMaterial>(ctx.intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { return ImGui::ColorEdit4("Albedo", &edited.parameters.albedo.r, 0.4f); });
-        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+        editValue<SetMaterial>(ctx.intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { return ImGui::ColorEdit4("Emissive", &edited.parameters.emissive.r, 0.4f); });
-        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+        editValue<SetMaterial>(ctx.intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { 
 
                                 bool changed = ImGui::DragFloat("Roughness", &edited.parameters.roughness, 0.01f,0.05f, 1.0f);
                                 edited.parameters.roughness = std::max(edited.parameters.roughness, 0.05f);
                             return changed; });
-        editValue<SetMaterial>(intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
+        editValue<SetMaterial>(ctx.intents, m_materialEdit, *assetHandle, *material, [&](assets::Material &edited)
                                { return ImGui::DragFloat("Metallic", &edited.parameters.metallic, 0.01f, 0.0f, 1.0f); });
 
         ImGui::SeparatorText("Textures");
 
         auto edited = *material;
-        bool changed = textureSlot("Albedo", edited.textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8, renderAssets, previewFn);
+        bool changed = textureSlot("Albedo", edited.textures.albedo, rhi::TextureDesc::ImageFormat::ColorSRGB8, ctx);
 
-        changed |= textureSlot("Normal", edited.textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
-        changed |= textureSlot("Metal/Roughness", edited.textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
-        changed |= textureSlot("Occlusion", edited.textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, renderAssets, previewFn);
-        changed |= textureSlot("Emissive", edited.textures.emissive, rhi::TextureDesc::ImageFormat::ColorSRGB8, renderAssets, previewFn);
+        changed |= textureSlot("Normal", edited.textures.normalMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, ctx);
+        changed |= textureSlot("Metal/Roughness", edited.textures.metallicRoughness, rhi::TextureDesc::ImageFormat::ColorRGBA8, ctx);
+        changed |= textureSlot("Occlusion", edited.textures.occlusionMap, rhi::TextureDesc::ImageFormat::ColorRGBA8, ctx);
+        changed |= textureSlot("Emissive", edited.textures.emissive, rhi::TextureDesc::ImageFormat::ColorSRGB8, ctx);
 
         if (changed)
         {
-            intents.post(SetMaterial{
+            ctx.intents.post(SetMaterial{
                 .target = *assetHandle,
                 .before = *material,
                 .after = edited,
@@ -160,13 +160,13 @@ namespace nitro::studio
         }
     }
 
-    bool InspectorPanel::textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, const RenderAssets &renderAssets, PreviewFn &previewFn)
+    bool InspectorPanel::textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, PanelContext &ctx)
     {
 
         bool changed = false;
-        auto gpuHandle = renderAssets.findTexture(handle, format);
+        auto gpuHandle = ctx.renderAssets.findTexture(handle, format);
 
-        TexturePreview preview = gpuHandle ? previewFn(*gpuHandle) : TexturePreview{};
+        TexturePreview preview = gpuHandle ? ctx.previewFn(*gpuHandle) : TexturePreview{};
 
         ImGui::PushID(name.c_str());
         const float box = ImGui::GetFrameHeight() * 2.0f;
@@ -215,7 +215,7 @@ namespace nitro::studio
 
             ImGui::BeginChild("list", {300.0f, 400.0f});
             auto *listDraw = ImGui::GetWindowDrawList();
-            for (const auto &option : renderAssets.texturesWithFormat(format))
+            for (const auto &option : ctx.renderAssets.texturesWithFormat(format))
             {
                 if (!m_textureFilter.PassFilter(option.name.c_str()))
                     continue;
@@ -231,7 +231,7 @@ namespace nitro::studio
                 }
 
                 const ImVec2 max{min.x + big, min.y + big};
-                auto optionPreview = previewFn(option.gpu);
+                auto optionPreview = ctx.previewFn(option.gpu);
                 drawThumbnail(listDraw, optionPreview, IM_COL32(30, 30, 30, 255), min, big);
 
                 listDraw->AddText({max.x + 10.0f, min.y + (big - textHeight) * 0.5f}, IM_COL32(255, 255, 255, 255), option.name.c_str());

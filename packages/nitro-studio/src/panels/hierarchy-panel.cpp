@@ -2,13 +2,13 @@
 #include "misc/cpp/imgui_stdlib.h"
 namespace nitro::studio
 {
-    void HierarchyPanel::draw(IntentQueue &intents, const Scene &scene)
+    void HierarchyPanel::draw(PanelContext &ctx)
     {
-        auto &entityStore = scene.entities();
+        auto &entityStore = ctx.scene.entities();
 
         ImGui::Begin("Hierarchy");
 
-        const auto &selected = scene.selectedEntity();
+        const auto &selected = ctx.scene.selectedEntity();
         entityStore.forEach([&](const EntityHandle handle, const Entity &entity)
                             {
                                 ImGui::PushID(int(handle.index));
@@ -28,7 +28,7 @@ namespace nitro::studio
                                                 {
                                                     if (!m_rename->text.empty())
                                                     {
-                                                        intents.post(RenameEntity{
+                                                        ctx.intents.post(RenameEntity{
                                                             .target = handle,
                                                             .before = m_rename->before,
                                                             .after = m_rename->text,
@@ -46,7 +46,7 @@ namespace nitro::studio
                                     if (ImGui::Selectable(label, isSelected, ImGuiSelectableFlags_AllowDoubleClick))
                                     {
 
-                                        intents.post(SelectEntity{handle});
+                                        ctx.intents.post(SelectEntity{handle});
 
                                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                                         {
@@ -62,9 +62,9 @@ namespace nitro::studio
                                     if (ImGui::BeginPopupContextItem("row-menu"))
                                     {
                                         if (ImGui::MenuItem("Duplicate"))
-                                            intents.post(DuplicateEntity{handle});
+                                            ctx.intents.post(DuplicateEntity{handle});
                                         if (ImGui::MenuItem("Delete"))
-                                            intents.post(DeleteEntity{handle});
+                                            ctx.intents.post(DeleteEntity{handle});
                                         ImGui::EndPopup();
                                     }
                                 }

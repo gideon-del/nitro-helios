@@ -62,7 +62,7 @@ namespace nitro::studio
     };
     struct CreateMesh
     {
-        geometry::Mesh mesh;
+        MeshShape shape;
     };
     struct CreateEmitter
     {

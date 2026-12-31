@@ -1,6 +1,5 @@
 #pragma once
-#include "nitro-studio/settings.h"
-#include "nitro-studio/intents/intent-queue.h"
+#include "nitro-studio/panels/panel-context.h"
 #include <filesystem>
 namespace nitro::studio
 {
@@ -8,7 +7,7 @@ namespace nitro::studio
     {
     public:
         SettingsPanel();
-        void draw(IntentQueue &intents, const ViewSettings &current);
+        void draw(PanelContext &ctx);
 
     private:
         void drawPipeline(renderer::PipelineSettings &pipelineSettings);

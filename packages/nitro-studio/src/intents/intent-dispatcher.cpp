@@ -9,6 +9,19 @@
 namespace nitro::studio
 {
 
+    static geometry::Mesh convertShapeToMesh(const MeshShape shape)
+    {
+        switch (shape)
+        {
+        case MeshShape::Cube:
+            return geometry::MeshGenerator::createCube(1.0f);
+        case MeshShape::Sphere:
+            return geometry::MeshGenerator::createUVSphere(0.5f, 100, 100);
+        }
+
+        assert(false && "Unhandled Mesh Shape");
+        return geometry::Mesh{};
+    }
     void IntentDispatcher::drain()
     {
 
@@ -65,8 +78,13 @@ namespace nitro::studio
     }
     void IntentDispatcher::apply(const CreateMesh &intent)
     {
-        auto handle = m_ctx.assetManager.registerMesh(std::make_unique<assets::Mesh>(std::move(intent.mesh)));
-        m_ctx.renderAssets.mesh(handle);
+        auto &currentShape = m_shapes[static_cast<size_t>(intent.shape)];
+
+        if (!currentShape.isValid())
+        {
+            currentShape = m_ctx.assetManager.registerMesh(std::make_unique<assets::Mesh>(std::move(convertShapeToMesh(intent.shape))));
+        }
+        m_ctx.renderAssets.mesh(currentShape);
     }
     void IntentDispatcher::apply(const DeleteEntity &intent)
     {
@@ -74,6 +92,7 @@ namespace nitro::studio
             return;
         m_history.push(std::make_unique<DeleteEntityCommand>(intent));
     }
+
     void IntentDispatcher::apply(const SaveScene &intent)
     {
         m_ctx.scene.serialize(intent.path);
@@ -87,6 +106,7 @@ namespace nitro::studio
         m_history.clear();
         m_queue.discardRest();
         m_ctx.scene.setSelectedEntity(std::nullopt);
+        m_shapes.fill(assets::MeshAssetHandle{});
         if (result == LoadResult::Loaded)
             log::info(kLogCategory, "Scene loaded from {}", intent.path.c_str());
     }

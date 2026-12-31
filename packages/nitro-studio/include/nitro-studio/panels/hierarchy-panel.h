@@ -1,7 +1,5 @@
 #pragma once
-#include "nitro-studio/scene/handles.h"
-#include "nitro-studio/scene/scene.h"
-#include "nitro-studio/intents/intent-queue.h"
+#include "nitro-studio/panels/panel-context.h"
 #include <optional>
 #include <string>
 namespace nitro::studio
@@ -10,7 +8,7 @@ namespace nitro::studio
     class HierarchyPanel
     {
     public:
-        void draw(IntentQueue &intents, const Scene &scene);
+        void draw(PanelContext &ctx);
 
     private:
         struct RenameState

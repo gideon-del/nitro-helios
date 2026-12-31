@@ -34,24 +34,24 @@ namespace nitro::studio
         m_warm.enabled = m_cold.enabled = m_neutral.enabled = true;
     };
 
-    void SettingsPanel::draw(IntentQueue &intents, const ViewSettings &current)
+    void SettingsPanel::draw(PanelContext &ctx)
     {
-        auto pipeline = current.pipeline;
-        auto post = current.post;
-        auto lighting = current.lighting;
+        auto pipeline = ctx.settings.pipeline;
+        auto post = ctx.settings.post;
+        auto lighting = ctx.settings.lighting;
 
         ImGui::Begin("Settings");
-        drawLighting(lighting, intents, current.environmentPath);
+        drawLighting(lighting, ctx.intents, ctx.settings.environmentPath);
         drawPipeline(pipeline);
         drawPost(post);
         ImGui::End();
 
-        if (pipeline != current.pipeline)
-            intents.post(SetPipelineSettings{pipeline});
-        if (post != current.post)
-            intents.post(SetPostprocessSettings{post});
-        if (lighting != current.lighting)
-            intents.post(SetViewLighting{lighting});
+        if (pipeline != ctx.settings.pipeline)
+            ctx.intents.post(SetPipelineSettings{pipeline});
+        if (post != ctx.settings.post)
+            ctx.intents.post(SetPostprocessSettings{post});
+        if (lighting != ctx.settings.lighting)
+            ctx.intents.post(SetViewLighting{lighting});
     }
 
     void SettingsPanel::drawLighting(renderer::ViewLighting &lighting, IntentQueue &intents, const std::filesystem::path &environmentPath)

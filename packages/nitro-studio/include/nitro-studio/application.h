@@ -28,6 +28,8 @@
 #include "nitro-studio/panels/hierarchy-panel.h"
 #include "nitro-studio/panels/inspector-panel.h"
 #include "nitro-studio/panels/asset-browser-panel.h"
+#include "nitro-studio/panels/panel-context.h"
+#include "nitro-studio/utils.h"
 
 namespace nitro::studio
 {
@@ -151,8 +153,27 @@ namespace nitro::studio
         int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
         rhi::TimerStats m_cpuFrameStats;
+        PreviewFn m_previewFn = [this](rhi::RHITextureHandle handle) -> TexturePreview
+        {
+    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
+    if (!texture)
+        return {};
+
+    const auto size = texture->extent();
+    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
+            float(size.width), float(size.height)}; };
 
         BrushRingParams m_brushRingParams;
+        PanelContext m_panelCtx{
+            .intents = m_intents,
+            .scene = m_scene,
+            .assetManager = *m_assetManager.get(),
+            .renderAssets = m_renderAssets,
+            .settings = m_viewSettings,
+            .previewFn = m_previewFn,
+            .spawnPoint = glm::vec3{0.0f}
+
+        };
 
         ToolbarPanel m_toolbarPanel;
         SettingsPanel m_settingPanel;

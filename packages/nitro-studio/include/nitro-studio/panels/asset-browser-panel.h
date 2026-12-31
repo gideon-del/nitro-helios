@@ -1,9 +1,6 @@
 #pragma once
 #include "imgui.h"
-#include "nitro-studio/intents/intent-queue.h"
-#include "nitro-studio/assets/render-assets.h"
-#include "nitro-assets/manager.h"
-#include "nitro-studio/utils.h"
+#include "nitro-studio/panels/panel-context.h"
 #include <string>
 #include "imgui.h"
 
@@ -12,14 +9,16 @@ namespace nitro::studio
     class AssetBrowserPanel
     {
     public:
-        void draw(IntentQueue &intents, const assets::AssetManager &assetManager, const RenderAssets &renderAssets, const PreviewFn &prefviewFn);
+        void draw(PanelContext &ctx);
 
     private:
-        void drawMaterials(IntentQueue &intents, const assets::AssetManager &assetManager, const RenderAssets &renderAssets, const PreviewFn &previewFn);
-        void drawMaterialCell(const assets::MaterialAssetHandle &handle, const assets::Material &material, const assets::AssetInfo &info, const PreviewFn &previewFn, IntentQueue &intents, const RenderAssets &renderAssets);
+        void drawMaterials(PanelContext &ctx);
+        void drawMaterialCell(const assets::MaterialAssetHandle &handle, const assets::Material &material, const assets::AssetInfo &info, PanelContext &ctx);
         void drawMaterialMenu(const assets::MaterialAssetHandle &handle, const assets::AssetInfo &info, IntentQueue &intents, const assets::Material &material);
 
-        void drawMeshes(IntentQueue &intents, const assets::AssetManager &assetManager, const RenderAssets &renderAssets, const PreviewFn &previewFn);
+        void drawMeshes(PanelContext &ctx);
+        void drawMeshCell(const assets::MeshAssetHandle &handle, const assets::Mesh &mesh, const assets::AssetInfo &info, PanelContext &ctx);
+        void drawMeshMenu(const assets::MeshAssetHandle &handle, const assets::AssetInfo &info, PanelContext &ctx);
 
         std::string m_renameBuffer = "";
         ImGuiTextFilter m_materialFilter;

@@ -3,6 +3,7 @@
 #include "nitro-studio/history/command-history.h"
 #include "nitro-studio/editor-context.h"
 #include "nitro-studio/settings.h"
+#include <array>
 
 namespace nitro::studio
 {
@@ -47,5 +48,7 @@ namespace nitro::studio
         CommandHistory &m_history;
         IntentQueue &m_queue;
         ViewSettings &m_viewSettings;
+
+        std::array<assets::MeshAssetHandle, static_cast<size_t>(MeshShape::COUNT)> m_shapes{};
     };
 } // namespace nitro::studio

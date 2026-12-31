@@ -1,13 +1,5 @@
 #pragma once
-#include "nitro-studio/intents/intent-queue.h"
-#include "nitro-studio/scene/scene.h"
-#include "nitro-studio/assets/render-assets.h"
-#include "nitro-assets/manager.h"
-#include "nitro-core/logs/logs.h"
-#include "nitro-studio/constants.h"
-#include "imgui.h"
-#include <functional>
-#include "nitro-studio/utils.h"
+#include "nitro-studio/panels/panel-context.h"
 
 namespace nitro::studio
 {
@@ -15,7 +7,7 @@ namespace nitro::studio
     class InspectorPanel
     {
     public:
-        void draw(IntentQueue &intents, const Scene &scene, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, PreviewFn &&previewFn);
+        void draw(PanelContext &ctx);
 
     private:
         template <SetIntentType T>
@@ -57,9 +49,9 @@ namespace nitro::studio
                 state = {target, ended ? edited : current};
         };
 
-        void drawMaterial(const MeshInstance &instance, const RenderAssets &renderAssets, const assets::AssetManager &assetManger, IntentQueue &intents, PreviewFn &previewFn);
+        void drawMaterial(const MeshInstance &instance, PanelContext &ctx);
 
-        bool textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, const RenderAssets &renderAssets, PreviewFn &previewFn);
+        bool textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, PanelContext &ctx);
         std::optional<DragState<SetTransform>> m_transformEdit;
         std::optional<DragState<SetLight>> m_lightEdit;
         std::optional<DragState<SetMaterial>> m_materialEdit;

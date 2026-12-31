@@ -274,6 +274,11 @@ namespace nitro::studio
             input.move.y = ImGui::IsKeyDown(ImGuiKey_E) - ImGui::IsKeyDown(ImGuiKey_Q);
         }
         m_cameraController.update(m_editorCamera, input, m_frameClock.dt);
+
+        auto target = m_editorCamera.target();
+        auto eye = m_editorCamera.getEye();
+        auto forward = glm::normalize(target - eye);
+        m_panelCtx.spawnPoint = eye + forward * 5.0f;
     }
 
     void Application::handleResize()
@@ -380,25 +385,9 @@ namespace nitro::studio
             ImGui::DockSpaceOverViewport();
 
             m_viewport = m_viewportPanel.draw((ImTextureID)m_device->getImGuiTextureRef(renderResult.output));
-            m_hierarchyPanel.draw(m_intents, m_scene);
-            m_inspectorPanel.draw(m_intents, m_scene, m_renderAssets, *m_assetManager.get(), [this](rhi::RHITextureHandle handle) -> TexturePreview
-                                  {
-    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
-    if (!texture)
-        return {};
-
-    const auto size = texture->extent();
-    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
-            float(size.width), float(size.height)}; });
-            m_assetBrowserPanel.draw(m_intents, *m_assetManager.get(), m_renderAssets, [this](rhi::RHITextureHandle handle) -> TexturePreview
-                                     {
-    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
-    if (!texture)
-        return {};
-
-    const auto size = texture->extent();
-    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
-            float(size.width), float(size.height)}; });
+            m_hierarchyPanel.draw(m_panelCtx);
+            m_inspectorPanel.draw(m_panelCtx);
+            m_assetBrowserPanel.draw(m_panelCtx);
 
             ImGui::Begin("Emitter");
             ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
@@ -522,7 +511,7 @@ namespace nitro::studio
             ImGui::End();
 
             m_toolbarPanel.draw(m_intents, m_history.canUndo(), m_history.canRedo());
-            m_settingPanel.draw(m_intents, m_viewSettings);
+            m_settingPanel.draw(m_panelCtx);
             ImGui::Begin("Debug");
             ImGui::Text("Frame Timers");
 
@@ -592,12 +581,6 @@ namespace nitro::studio
                 addLantern(m_intents, p, m_lanternMesh, m_lanternMaterial);
             }
 
-            if (ImGui::Button("Create material"))
-            {
-                m_intents.post(CreateMaterial{
-                    .name = "Material",
-                    .material = assets::Material{}});
-            }
             ImGui::End();
             ImGui::Render();
         }
