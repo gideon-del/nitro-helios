@@ -6,7 +6,7 @@
 #include "nitro-assets/manager.h"
 #include "nitro-studio/settings.h"
 #include "nitro-studio/utils.h"
-
+#include "nitro-studio/scene/emitter-manager.h"
 namespace nitro::studio
 {
     struct PanelContext
@@ -15,6 +15,7 @@ namespace nitro::studio
         const Scene &scene;
         const assets::AssetManager &assetManager;
         const RenderAssets &renderAssets;
+        const EmitterManager &emitterManager;
         const ViewSettings &settings;
         const PreviewFn &previewFn;
         glm::vec3 spawnPoint;

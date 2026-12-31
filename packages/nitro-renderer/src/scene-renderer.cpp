@@ -207,7 +207,7 @@ namespace nitro::renderer
             .deltaTime = frameInfo.deltaTime,
             .simulatedDeltaTime = frameInfo.simulationDeltaTime,
             .time = frameInfo.time};
-        m_impl->particleSystem.update(snapshot.emitters, frameInfo.simulationDeltaTime, snapshot.resetParticles);
+        m_impl->particleSystem.update(snapshot.emitters, frameInfo.simulationDeltaTime, snapshot.emitterVersion);
 
         m_impl->particleSystem.declare(ctx);
 

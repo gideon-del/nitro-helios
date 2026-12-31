@@ -3,10 +3,11 @@
 namespace nitro::studio
 {
     renderer::SceneSnapshot SceneExtractor::extract(const Scene &scene,
-                                                    std::span<const renderer::ParticleEmitter> emitters)
+                                                    const EmitterManager &emitterManager)
     {
         m_instances.clear();
         m_pointLights.clear();
+        m_emitters.clear();
 
         const auto &meshManager = scene.meshes();
         const auto &lightManager = scene.lights();
@@ -40,12 +41,15 @@ namespace nitro::studio
                                         }
                                      } });
 
+        emitterManager.forEach([&](const EmitterHandle handle, const EmitterEntry &entry)
+                               { m_emitters.push_back(entry.emitter); });
         renderer::SceneSnapshot snapshot;
         snapshot.instances = m_instances;
         snapshot.pointLights = m_pointLights;
-        snapshot.emitters = emitters;
+        snapshot.emitters = m_emitters;
         snapshot.meshInstanceVersion = scene.meshInstanceVersion();
         snapshot.pointLightVersion = scene.lightVersion();
+        snapshot.emitterVersion = emitterManager.version();
 
         return snapshot;
     }

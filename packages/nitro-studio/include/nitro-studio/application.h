@@ -28,7 +28,9 @@
 #include "nitro-studio/panels/hierarchy-panel.h"
 #include "nitro-studio/panels/inspector-panel.h"
 #include "nitro-studio/panels/asset-browser-panel.h"
+#include "nitro-studio/panels/emitter-panel.h"
 #include "nitro-studio/panels/panel-context.h"
+#include "nitro-studio/scene/emitter-manager.h"
 #include "nitro-studio/utils.h"
 
 namespace nitro::studio
@@ -93,9 +95,6 @@ namespace nitro::studio
         renderer::SceneSnapshot flush();
         void handleCameraInput();
 
-        void addEmitter(const renderer::ParticleEmitter &emitter, std::string name);
-        void removeEmitter(int index);
-
     private:
         GlfwContext m_glfw;
         std::unique_ptr<GLFWwindow, WindowDeleter> m_window;
@@ -114,10 +113,11 @@ namespace nitro::studio
 
         std::shared_ptr<MeshManager> m_meshManager;
         std::shared_ptr<LightManager> m_lightManager;
+        EmitterManager m_emitterManager;
         RenderAssets m_renderAssets;
         Scene m_scene;
 
-        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets, .assetManager = *m_assetManager.get()};
+        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets, .assetManager = *m_assetManager.get(), .emitterManager = m_emitterManager};
         IntentQueue m_intents;
         CommandHistory m_history{m_editorContext};
         ViewSettings m_viewSettings;
@@ -144,13 +144,6 @@ namespace nitro::studio
         renderer::GPUMeshHandle m_lanternMesh;
         renderer::GPUMaterialHandle m_lanternMaterial;
 
-        // Presets
-
-        bool m_resetParticlesRequested = false;
-        std::vector<renderer::ParticleEmitter> m_emitters;
-        std::vector<std::string> m_emitterNames;
-
-        int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
         rhi::TimerStats m_cpuFrameStats;
         PreviewFn m_previewFn = [this](rhi::RHITextureHandle handle) -> TexturePreview
@@ -169,6 +162,7 @@ namespace nitro::studio
             .scene = m_scene,
             .assetManager = *m_assetManager.get(),
             .renderAssets = m_renderAssets,
+            .emitterManager = m_emitterManager,
             .settings = m_viewSettings,
             .previewFn = m_previewFn,
             .spawnPoint = glm::vec3{0.0f}
@@ -181,7 +175,7 @@ namespace nitro::studio
         HierarchyPanel m_hierarchyPanel;
         InspectorPanel m_inspectorPanel;
         AssetBrowserPanel m_assetBrowserPanel;
-
+        EmitterPanel m_emitterPanel;
         ViewportState m_viewport;
     };
 } // namespace nitro::studio

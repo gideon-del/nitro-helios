@@ -31,7 +31,6 @@ namespace nitro::studio
         {78.798f, 7.030f, 54.976f},
         {62.191f, 7.011f, 54.294f},
     };
-    static const auto kEmitterPresets = emitterPresets();
 
     static void addRandomSpheres(uint32_t count, float areaSize, Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
@@ -244,9 +243,8 @@ namespace nitro::studio
     renderer::SceneSnapshot Application::flush()
     {
 
-        auto snapshot = m_extractor.extract(m_scene, m_emitters);
+        auto snapshot = m_extractor.extract(m_scene, m_emitterManager);
 
-        snapshot.resetParticles = std::exchange(m_resetParticlesRequested, false);
         return snapshot;
     }
 
@@ -304,19 +302,7 @@ namespace nitro::studio
         m_swapchain->requestResize(extent.width, extent.height);
         m_swapchainExtent = extent;
     }
-    void Application::addEmitter(const renderer::ParticleEmitter &e, std::string name)
-    {
 
-        m_emitters.push_back(e);
-        m_emitterNames.push_back(std::move(name));
-        m_selectedEmitter = int(m_emitters.size()) - 1;
-    }
-    void Application::removeEmitter(int i)
-    {
-        m_emitters.erase(m_emitters.begin() + i);
-        m_emitterNames.erase(m_emitterNames.begin() + i);
-        m_selectedEmitter = std::min(m_selectedEmitter, int(m_emitters.size()) - 1);
-    }
     void Application::renderFrame()
     {
 
@@ -388,115 +374,7 @@ namespace nitro::studio
             m_hierarchyPanel.draw(m_panelCtx);
             m_inspectorPanel.draw(m_panelCtx);
             m_assetBrowserPanel.draw(m_panelCtx);
-
-            ImGui::Begin("Emitter");
-            ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
-            ImGui::SeparatorText("Particles");
-            if (sceneResult.stats.particle)
-            {
-                const auto &s = *sceneResult.stats.particle;
-                ImGui::Text("Alive: %u  Dead: %u  Sum: %u / %u", s.alive, s.dead, s.alive + s.dead, s.capacity);
-                if (s.alive + s.dead != s.capacity)
-                    ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
-            }
-
-            if (ImGui::Button("Reset particles"))
-                m_resetParticlesRequested = true;
-
-            for (int i = 0; i < int(m_emitters.size()); i++)
-            {
-                ImGui::PushID(i);
-                char label[128];
-                std::snprintf(label, sizeof(label), "%d · %s", i, m_emitterNames[i].c_str());
-                if (ImGui::Selectable(label, m_selectedEmitter == i))
-                    m_selectedEmitter = i;
-                ImGui::PopID();
-            }
-            if (m_selectedEmitter >= 0)
-            {
-                if (ImGui::Button("Duplicate"))
-                    addEmitter(m_emitters[m_selectedEmitter], m_emitterNames[m_selectedEmitter] + " copy");
-                ImGui::SameLine();
-                if (ImGui::Button("Remove"))
-                    removeEmitter(m_selectedEmitter);
-            }
-
-            if (ImGui::BeginCombo("Preset", "Apply preset..."))
-            {
-                for (const auto &preset : kEmitterPresets)
-                    if (ImGui::Selectable(preset.name))
-                    {
-                        auto e = preset.emitter;
-                        e.position = m_editorCamera.target();
-                        addEmitter(e, preset.name);
-                    }
-                ImGui::EndCombo();
-            }
-            if (!m_emitters.empty())
-                if (ImGui::Button("Fire all bursts"))
-                    for (auto &e : m_emitters)
-                        if (e.type == renderer::EmitterType::Burst)
-                            e.burstTrigger++;
-            if (!m_emitters.empty() && m_selectedEmitter >= 0)
-            {
-                auto &e = m_emitters[m_selectedEmitter];
-
-                char buf[64];
-                std::snprintf(buf, sizeof(buf), "%s", m_emitterNames[m_selectedEmitter].c_str());
-                if (ImGui::InputText("Name", buf, sizeof(buf)))
-                    m_emitterNames[m_selectedEmitter] = buf;
-                if (ImGui::Button("Place at camera target"))
-                    e.position = m_editorCamera.target();
-                ImGui::DragFloat3("Position", &e.position.x, 0.05f);
-                ImGui::DragFloat3("Direction", &e.direction.x, 0.01f, -1.f, 1.f);
-                ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
-
-                ImGui::SeparatorText("Emission");
-
-                int type = int(e.type);
-                if (ImGui::Combo("Type", &type, "Continuous\0Burst\0"))
-                    e.type = renderer::EmitterType(type);
-
-                if (e.type == renderer::EmitterType::Burst)
-                {
-                    int count = int(e.burstCount);
-                    if (ImGui::DragInt("Burst count", &count, 1, 0, 65536))
-                        e.burstCount = uint32_t(count);
-                    if (ImGui::Button("Fire"))
-                        e.burstTrigger++;
-                }
-                else
-                {
-                    ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
-                }
-
-                ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
-                ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
-                ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
-                ImGui::DragFloatRange2("Lifetime", &e.minLifetime, &e.maxLifetime, 0.05f, 0.05f, 30.f);
-
-                ImGui::SeparatorText("Forces");
-                ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
-                ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
-                ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
-                ImGui::DragFloat("Sway Amplitude", &e.swayAmplitude, 0.005f, 0.f, 2.f);
-                ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
-
-                ImGui::SeparatorText("Look");
-                const auto hdr = ImGuiColorEditFlags_Float;
-                ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
-                ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
-                ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
-                ImGui::DragFloat("Soft distance", &e.softDistance, 0.005f, 0.f, 2.f);
-                int renderMode = int(e.renderMode);
-                if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
-                    e.renderMode = renderer::ParticleRenderMode(renderMode);
-                if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
-                    ImGui::DragFloat("Stretch factor", &e.stretchFactor, 0.002f, 0.f, 1.f);
-                ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
-                ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
-            }
-            ImGui::End();
+            m_emitterPanel.draw(m_panelCtx, m_timeScale, sceneResult.stats);
             ImGui::Begin("Camera");
             if (ImGui::Button("Copy camera"))
             {

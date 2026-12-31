@@ -5,6 +5,7 @@
 #include "nitro-renderer/render-settings.h"
 #include "nitro-renderer/render-request.h"
 #include "nitro-renderer/particles/particle-type.h"
+#include "nitro-studio/scene/emitter-manager.h"
 #include <filesystem>
 #include <variant>
 #include <vector>
@@ -66,14 +67,15 @@ namespace nitro::studio
     };
     struct CreateEmitter
     {
+        std::string name;
         renderer::ParticleEmitter emitter;
     };
 
     struct SetEmitter
     {
-        int target = -1;
-        renderer::ParticleEmitter before;
-        renderer::ParticleEmitter after;
+        EmitterHandle target;
+        EmitterEntry before;
+        EmitterEntry after;
         EditPhase phase = EditPhase::Commit;
     };
 
@@ -98,7 +100,7 @@ namespace nitro::studio
 
     struct DeleteEmitter
     {
-        int index = -1;
+        EmitterHandle target;
     };
 
     struct SpawnLight
@@ -143,7 +145,7 @@ namespace nitro::studio
 
     struct FireBurst
     {
-        int emitterIdx = -1;
+        EmitterHandle target;
     };
 
     struct SelectEntity

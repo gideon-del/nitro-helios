@@ -49,6 +49,10 @@ namespace nitro::studio
     {
         applySet(intent);
     }
+    void IntentDispatcher::apply(const SetEmitter &intent)
+    {
+        m_ctx.emitterManager.update(intent.target, intent.after);
+    }
 
     void IntentDispatcher::apply(const SetTransform &intent)
     {
@@ -86,11 +90,19 @@ namespace nitro::studio
         }
         m_ctx.renderAssets.mesh(currentShape);
     }
+    void IntentDispatcher::apply(const CreateEmitter &intent)
+    {
+        m_ctx.emitterManager.create(intent.name, intent.emitter);
+    }
     void IntentDispatcher::apply(const DeleteEntity &intent)
     {
         if (!m_ctx.scene.entityStore()->get(intent.entity))
             return;
         m_history.push(std::make_unique<DeleteEntityCommand>(intent));
+    }
+    void IntentDispatcher::apply(const DeleteEmitter &intent)
+    {
+        m_ctx.emitterManager.destroy(intent.target);
     }
 
     void IntentDispatcher::apply(const SaveScene &intent)
@@ -246,6 +258,15 @@ namespace nitro::studio
             .transform = entity->transformation,
             .mesh = mesh,
             .light = light}));
+    }
+
+    void IntentDispatcher::apply(const FireBurst &intent)
+    {
+        m_ctx.emitterManager.fireBurst(intent.target);
+    }
+    void IntentDispatcher::apply(const ResetParticles &)
+    {
+        m_ctx.emitterManager.resetParticles();
     }
 
 } // namespace nitro::studio

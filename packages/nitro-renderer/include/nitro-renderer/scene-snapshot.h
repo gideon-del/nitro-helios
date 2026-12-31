@@ -30,6 +30,6 @@ namespace nitro::renderer
         uint64_t pointLightVersion = 1;
 
         std::span<const ParticleEmitter> emitters;
-        bool resetParticles = false;
+        uint64_t emitterVersion = 1;
     };
 } // namespace nitro::renderer

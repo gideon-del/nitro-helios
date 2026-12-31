@@ -52,4 +52,11 @@ namespace nitro::studio
     using EntityHandleHash = HandleHash<Entity>;
 
     using OptionalEntityHandle = std::optional<EntityHandle>;
+
+    struct EmitterTag
+    {
+    };
+
+    using EmitterHandle = Handle<EmitterTag>;
+    using EmitterHandleHash = HandleHash<EmitterTag>;
 } // namespace nitro::studio

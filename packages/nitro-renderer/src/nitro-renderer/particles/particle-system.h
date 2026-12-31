@@ -14,7 +14,7 @@ namespace nitro::renderer
     public:
         static EmitterGPU toGPU(const ParticleEmitter &particleEmitter);
 
-        void update(std::span<const ParticleEmitter> particleEmitters, float dt, bool reset);
+        void update(std::span<const ParticleEmitter> particleEmitters, float dt, const uint64_t version);
         void declare(SceneContext &ctx);
         ParticleResources declareResources(frame::RenderGraphBuilder &b) const;
         std::optional<ParticleStats> readback(const frame::ResourceManager &rm, const frame::ResourceFrameInfo &frameInfo);
@@ -33,5 +33,6 @@ namespace nitro::renderer
 
         frame::PhysicalBufferHandle m_statsReadbackHandle;
         std::bitset<rhi::kMaxFramesInFlight> m_readbackWritten;
+        uint64_t m_version = 0;
     };
 } // namespace nitro::renderer

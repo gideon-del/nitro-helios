@@ -21,11 +21,13 @@ namespace nitro::studio
         void apply(const SetTransform &);
         void apply(const SetMaterial &);
         void apply(const SetMeshInstance &);
+        void apply(const SetEmitter &);
         template <SetIntentType T>
         void applySet(const T &intent);
         void apply(const CreateEntity &);
         void apply(const CreateMaterial &);
         void apply(const DeleteEntity &);
+        void apply(const DeleteEmitter &);
         void apply(const Undo &);
         void apply(const Redo &);
         void apply(const SaveScene &);
@@ -42,6 +44,9 @@ namespace nitro::studio
         void apply(const RenameEntity &);
         void apply(const RenameMaterial &);
         void apply(const CreateMesh &);
+        void apply(const CreateEmitter &);
+        void apply(const FireBurst &);
+        void apply(const ResetParticles &);
         void apply(const auto &);
 
         EditorContext &m_ctx;
