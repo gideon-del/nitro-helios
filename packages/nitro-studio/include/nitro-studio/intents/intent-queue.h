@@ -138,11 +138,6 @@ namespace nitro::studio
         std::filesystem::path path;
     };
 
-    struct LoadGLTF
-    {
-        std::filesystem::path path;
-    };
-
     struct FireBurst
     {
         EmitterHandle target;
@@ -210,7 +205,6 @@ namespace nitro::studio
         SetViewLighting,
         SaveScene,
         LoadScene,
-        LoadGLTF,
         SelectEntity,
         DeselectEntity,
         DuplicateEntity,

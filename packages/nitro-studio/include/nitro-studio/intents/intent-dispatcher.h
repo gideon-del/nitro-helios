@@ -47,7 +47,6 @@ namespace nitro::studio
         void apply(const CreateEmitter &);
         void apply(const FireBurst &);
         void apply(const ResetParticles &);
-        void apply(const auto &);
 
         EditorContext &m_ctx;
         CommandHistory &m_history;

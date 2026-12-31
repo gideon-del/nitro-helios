@@ -91,15 +91,6 @@ namespace nitro::studio
             .mesh = instance,
             .light = light,
         });
-        // scene.addMeshEntity(mesh, material, transform, "Lantern Mesh");
-
-        // auto entityHandle = scene.addPointLightEntity(8.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
-
-        // if (auto *entity = entityStore.get(entityHandle))
-        // {
-        //     entity->transformation.setTranslation(position);
-        //     scene.updateEntity(entityHandle);
-        // }
     }
 
     static void addLanternLight(Scene &scene, EntityStore &store, glm::vec3 position)

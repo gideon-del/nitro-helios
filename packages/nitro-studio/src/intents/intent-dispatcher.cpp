@@ -28,10 +28,6 @@ namespace nitro::studio
         m_queue.drain([this](const auto &intent)
                       { apply(intent); });
     };
-    void IntentDispatcher::apply(const auto &)
-    {
-        log::warn(kLogCategory, "intent not handled yet");
-    }
 
     template <SetIntentType T>
     void IntentDispatcher::applySet(const T &intent)
