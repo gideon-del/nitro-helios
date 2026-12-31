@@ -171,6 +171,8 @@ namespace nitro
             m_aliveCount = 0;
         }
 
+        size_t inactiveCount() const { return m_slots.size() - m_free.size() - size(); }
+
     private:
         bool isAlive(PoolHandle h) const
         {

@@ -22,6 +22,7 @@ namespace nitro::studio
         void destroy(const PointLightHandle handle);
 
         uint32_t pointLightCount() const { return m_pool.size(); };
+        size_t inactiveCount() const { return m_pool.inactiveCount(); }
 
     private:
         ResourcePool<PointLight> m_pool;

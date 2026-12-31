@@ -85,7 +85,7 @@ namespace nitro::studio
 
         OptionalEntityHandle pickEntity(const geometry::Ray &ray);
         void clear();
-        void serialize(const std::filesystem::path &filepath);
+        bool serialize(const std::filesystem::path &filepath);
         LoadResult load(const std::filesystem::path &filepath);
 
         std::shared_ptr<MeshManager> meshManager;

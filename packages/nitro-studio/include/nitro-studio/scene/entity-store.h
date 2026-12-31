@@ -23,5 +23,7 @@ namespace nitro::studio
         void forEach(std::function<void(const Entity &entity)> callback) const;
         void forEach(std::function<void(const EntityHandle handle, const Entity &entity)> callback) const;
         void clear();
+
+        size_t inactiveCount() const { return m_pool.inactiveCount(); }
     };
 } // namespace nitro::studio

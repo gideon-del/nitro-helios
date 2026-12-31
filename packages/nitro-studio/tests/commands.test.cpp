@@ -1,26 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
-#include "nitro-studio/history/entity-commands.h"
-#include "nitro-studio/history/command-history.h"
-#include "nitro-studio/editor-context.h"
-#include "nitro-rhi-backends/vulkan/vulkan-device.h"
-
+#include "fixtures.h"
 using namespace nitro;
-
-struct SceneFixtures
-{
-    std::shared_ptr<assets::AssetManager> assetManager = std::make_shared<assets::AssetManager>();
-    std::shared_ptr<studio::EntityStore> entityStore = std::make_shared<studio::EntityStore>();
-    std::shared_ptr<studio::LightManager> lightManager = std::make_shared<studio::LightManager>(entityStore);
-    std::shared_ptr<studio::MeshManager> meshManager = std::make_shared<studio::MeshManager>(entityStore);
-
-    rhi::vulkan::VulkanDevice device;
-    renderer::SceneRenderer renderer{device, std::string(SHADER_DIR), false};
-    studio::RenderAssets renderAssets{device, renderer, *assetManager.get()};
-    studio::Scene scene{renderAssets, meshManager, assetManager, entityStore, lightManager};
-    studio::EditorContext ctx{
-        .scene = scene,
-        .renderAssets = renderAssets};
-};
 
 struct FakeCommand : studio::ICommand
 {
@@ -37,22 +17,8 @@ struct FakeCommand : studio::ICommand
         log.push_back((from == studio::DiscardFrom::Done ? "done-drop " : "undone-drop ") + id);
     }
 };
-TEST_CASE("Commands can undo and redo")
+TEST_CASE_METHOD(SceneFixtures, "Commands can undo and redo")
 {
-    auto assetManager = std::make_shared<assets::AssetManager>();
-    auto entityStore = std::make_shared<studio::EntityStore>();
-    auto lightManager = std::make_shared<studio::LightManager>(entityStore);
-    auto meshManager = std::make_shared<studio::MeshManager>(entityStore);
-
-    rhi::vulkan::VulkanDevice device;
-    renderer::SceneRenderer renderer(device, std::string(SHADER_DIR), false);
-    studio::RenderAssets renderAssets(device, renderer, *assetManager.get());
-
-    studio::Scene scene(renderAssets, meshManager, assetManager, entityStore, lightManager);
-
-    studio::EditorContext ctx{
-        .scene = scene,
-        .renderAssets = renderAssets};
 
     studio::CreateEntity intent;
     intent.name = "Entity 1";

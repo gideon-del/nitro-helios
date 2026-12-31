@@ -10,4 +10,7 @@ namespace nitro::studio
     void applyValue(EditorContext &, const SetMeshInstance &, const MeshInstance &);
     void applyValue(EditorContext &, const RenameEntity &, const std::string &);
     void applyValue(EditorContext &, const RenameMaterial &, const std::string &);
+
+    bool targetExists(EditorContext &, const EntityHandle);
+    bool targetExists(EditorContext &, const assets::MaterialAssetHandle);
 } // namespace nitro::studio

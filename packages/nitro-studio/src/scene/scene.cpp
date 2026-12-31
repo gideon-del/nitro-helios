@@ -7,6 +7,7 @@
 #include "json.hpp"
 #include "nitro-core/logs/logs.h"
 #include "nitro-core/timers/stop-watch.h"
+#include "nitro-studio/constants.h"
 #include <map>
 namespace nitro::studio
 {
@@ -485,7 +486,7 @@ namespace nitro::studio
         m_grid.addEntity(handle, ent->cells);
     }
 
-    void Scene::serialize(const std::filesystem::path &filepath)
+    bool Scene::serialize(const std::filesystem::path &filepath)
     {
 
         try
@@ -577,7 +578,10 @@ namespace nitro::studio
         catch (const std::exception &e)
         {
             log::error("renderer", "{}", e.what());
+            return false;
         }
+
+        return true;
     };
 
     void Scene::clear()
@@ -600,13 +604,17 @@ namespace nitro::studio
     LoadResult Scene::load(const std::filesystem::path &filepath)
     {
 
+        bool cleared = false;
         try
         {
 
             std::ifstream file(filepath);
 
             if (!file)
+            {
+                log::error(kLogCategory, "File not found at {}", filepath.c_str());
                 return LoadResult::Unchanged;
+            }
 
             json serializer;
 
@@ -616,15 +624,13 @@ namespace nitro::studio
 
             if (version != s_VERSION)
                 throw std::runtime_error("Old scene detected. Rebuild it with the new one");
-            // m_device->waitIdle();
+
+            serializer.at("assets");
+            const auto &entities = serializer.at("scene").at("entities");
+
             clear();
-
+            cleared = true;
             m_assetManager->load(serializer, filepath);
-
-            const auto &scene = serializer.at("scene");
-
-            const auto &entities = scene.at("entities");
-
             for (auto &entityJSON : entities)
             {
                 auto entityId = EntityID::parse(entityJSON.at("id").get<std::string>());
@@ -674,6 +680,9 @@ namespace nitro::studio
         {
             log::error("renderer", "{}", e.what());
 
+            if (!cleared)
+                return LoadResult::Unchanged;
+            clear();
             return LoadResult::Failed;
         }
     }

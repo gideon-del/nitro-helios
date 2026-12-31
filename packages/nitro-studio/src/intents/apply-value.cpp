@@ -2,6 +2,14 @@
 
 namespace nitro::studio
 {
+    bool targetExists(EditorContext &ctx, const EntityHandle handle)
+    {
+        return ctx.scene.entityStore()->get(handle) != nullptr;
+    }
+    bool targetExists(EditorContext &ctx, const assets::MaterialAssetHandle handle)
+    {
+        return ctx.assetManager.getAsset(handle) != nullptr;
+    }
     void applyValue(EditorContext &ctx, const SetLight &intent, const PointLight &value)
     {
 

@@ -35,6 +35,7 @@ namespace nitro::studio
 
         size_t poolCapacity() const { return m_instances.size(); }
         void clear();
+        size_t inactiveCount() const { return m_instances.inactiveCount(); }
 
     private:
         ResourcePool<MeshInstance> m_instances;

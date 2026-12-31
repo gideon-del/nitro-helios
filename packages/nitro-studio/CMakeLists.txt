@@ -36,7 +36,7 @@ target_compile_definitions(nitro-studio-lib  PRIVATE
 if(APPLE)
     target_link_libraries(nitro-studio-lib PRIVATE nitro-rhi-metal)
     target_sources(nitro-studio-lib PRIVATE src/native-surface-mac.mm)
-      target_link_libraries(nitro-studio-lib PRIVATE "-framework Cocoa" "-framework QuartzCore")
+    target_link_libraries(nitro-studio-lib PRIVATE "-framework Cocoa" "-framework QuartzCore")
 
 endif()
 add_executable(nitro-studio main.cpp)
@@ -50,6 +50,7 @@ file(GLOB_RECURSE NITRO_STUDIO_TEST_SOURCES CONFIGURE_DEPENDS tests/*.test.cpp)
       target_compile_definitions(nitro-studio-tests PRIVATE
     SHADER_DIR="${CMAKE_BINARY_DIR}/bin/shaders"
 )
+target_include_directories(nitro-studio-tests PRIVATE tests)
     catch_discover_tests(nitro-studio-tests)
 endif()
 

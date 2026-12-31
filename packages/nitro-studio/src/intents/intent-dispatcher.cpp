@@ -32,6 +32,8 @@ namespace nitro::studio
     template <SetIntentType T>
     void IntentDispatcher::applySet(const T &intent)
     {
+        if (!targetExists(m_ctx, intent.target))
+            return;
         if (intent.phase == EditPhase::Commit && intent.before != intent.after)
             m_history.push(std::make_unique<SetCommand<T>>(intent));
         else
@@ -103,8 +105,9 @@ namespace nitro::studio
 
     void IntentDispatcher::apply(const SaveScene &intent)
     {
-        m_ctx.scene.serialize(intent.path);
-        log::info(kLogCategory, "Scene saved at {}", intent.path.c_str());
+        auto saved = m_ctx.scene.serialize(intent.path);
+        if (saved)
+            log::info(kLogCategory, "Scene saved at {}", intent.path.c_str());
     }
     void IntentDispatcher::apply(const LoadScene &intent)
     {
