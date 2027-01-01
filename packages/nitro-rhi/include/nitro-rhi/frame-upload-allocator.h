@@ -27,6 +27,7 @@ namespace nitro::rhi
         Storage,
         Index,
         Vertex,
+        CopySrc
     };
 
     class RHIDevice;

@@ -143,7 +143,7 @@ namespace nitro::rhi
         RHITexture *texture = nullptr;
         LoadOp load = LoadOp::Clear;
         StoreOp store = StoreOp::Store;
-        float clear[4] = {0, 0, 0, 1};
+        std::array<float, 4> clear{0, 0, 0, 1};
     };
     struct DepthStencilAttachment
     {

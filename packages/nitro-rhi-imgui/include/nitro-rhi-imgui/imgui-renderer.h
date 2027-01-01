@@ -29,9 +29,14 @@ namespace nitro::rhi::imgui
         ~ImGuiRenderer();
         ImGuiRenderer(const ImGuiRenderer &) = delete;
         ImGuiRenderer &operator=(const ImGuiRenderer &) = delete;
-        void render(rhi::RHICommandBuffer &cmd, const ImDrawData &drawData);
+        void prepare(rhi::RHICommandBuffer &cmd, const ImDrawData &drawData);
+        void draw(rhi::RHICommandBuffer &cmd, const ImDrawData &drawData);
 
     private:
+        void updateTexture(rhi::RHICommandBuffer &cmd, ImTextureData *data);
+        void destroyTexture(ImTextureData *data);
+
+        void uploadRect(rhi::RHICommandBuffer &cmd, RHITextureHandle texture, ImTextureRect rect, ImTextureData *tex);
         RHIDevice &m_device;
         TextureDesc::ImageFormat m_colorFormat;
         PipelineHandle m_pipeline;

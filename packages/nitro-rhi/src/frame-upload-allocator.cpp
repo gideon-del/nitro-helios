@@ -44,7 +44,7 @@ namespace nitro::rhi
 
         m_lastBlockSize = std::max(m_lastBlockSize, size * 2);
         BufferDesc blockDesc{};
-        blockDesc.usage = BufferDesc::Usage::Uniform | BufferDesc::Usage::Storage | BufferDesc::Usage::Index | BufferDesc::Usage::Vertex;
+        blockDesc.usage = BufferDesc::Usage::Uniform | BufferDesc::Usage::Storage | BufferDesc::Usage::Index | BufferDesc::Usage::Vertex | BufferDesc::Usage::Staging;
 
         blockDesc.size = m_lastBlockSize;
         blockDesc.storage = BufferDesc::StorageMode::Shared;
@@ -87,6 +87,9 @@ namespace nitro::rhi
         case UploadUsage::Index:
         case UploadUsage::Vertex:
             align = 4;
+            break;
+        case UploadUsage::CopySrc:
+            align = 16;
             break;
         }
 

@@ -156,7 +156,7 @@ namespace nitro::studio
         return {};
 
     const auto size = texture->extent();
-    return {(ImTextureID)m_device->getImGuiTextureRef(handle),
+    return {rhi::imgui::toImTextureID(handle),
             float(size.width), float(size.height)}; };
 
         BrushRingParams m_brushRingParams;

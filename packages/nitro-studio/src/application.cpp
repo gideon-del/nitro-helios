@@ -129,6 +129,7 @@ namespace nitro::studio
         ImGui::DestroyContext();
     }
 
+    static constexpr bool kUseNewImGui = true;
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
@@ -153,7 +154,10 @@ namespace nitro::studio
                                 m_surface->getFormat(),
                                 m_shaderLocator.vertex("imgui"),
                                 m_shaderLocator.fragment("imgui"));
-        m_device->imguiInit(*m_surface);
+        if (!kUseNewImGui)
+        {
+            m_device->imguiInit(*m_surface);
+        }
         m_view = m_renderer.createView({800, 600});
         m_viewportExtent = {800, 600};
 
@@ -228,7 +232,11 @@ namespace nitro::studio
             m_frameClock.tick(glfwGetTime());
             m_dispatcher.drain();
             ImGui_ImplGlfw_NewFrame();
-            m_device->beginImGuiFrame();
+
+            if (!kUseNewImGui)
+            {
+                m_device->beginImGuiFrame();
+            };
             ImGui::NewFrame();
             handleCameraInput();
             handleResize();
@@ -352,21 +360,11 @@ namespace nitro::studio
             renderResult = m_renderer.render(m_view, request, frameInfo);
         }
 
-        rhi::RHIRenderPassDesc rpDesc{};
-        rpDesc.clearColor[0] = 0.0f;
-        rpDesc.clearColor[1] = 1.0f;
-        rpDesc.clearColor[2] = 1.0f;
-        rpDesc.clearColor[3] = 1.0f;
-        rpDesc.clearDepth = 1.0f;
-        rpDesc.hasDepth = true;
-
-        cmd->beginRenderPass(rpDesc);
-
         {
             NITRO_SCOPED_TIMER("ImGui Record");
             ImGui::DockSpaceOverViewport();
 
-            m_viewport = m_viewportPanel.draw((ImTextureID)m_device->getImGuiTextureRef(renderResult.output));
+            m_viewport = m_viewportPanel.draw(rhi::imgui::toImTextureID(renderResult.output));
             m_hierarchyPanel.draw(m_panelCtx);
             m_inspectorPanel.draw(m_panelCtx);
             m_assetBrowserPanel.draw(m_panelCtx);
@@ -458,12 +456,49 @@ namespace nitro::studio
             ImGui::End();
             ImGui::Render();
         }
+
+        auto *drawData = ImGui::GetDrawData();
+        if (kUseNewImGui)
+        {
+            m_imguiRenderer->prepare(*cmd, *drawData);
+        }
+
+        auto *backbuffer = m_swapchain->getCurrentBackbuffer();
+
+        cmd->discard(*backbuffer);
+        rhi::TextureBarrier barrier;
+        barrier.texture = backbuffer;
+        barrier.to = rhi::ResourceState::RenderTarget;
+
+        cmd->barrier({{barrier}});
+
+        rhi::ColorAttachment colorAttachment;
+        colorAttachment.clear = {0.0, 1.0f, 1.0f, 1.0f};
+        colorAttachment.load = rhi::LoadOp::Clear;
+        colorAttachment.store = rhi::StoreOp::Store;
+        colorAttachment.texture = backbuffer;
+
+        std::array colors{colorAttachment};
+
+        rhi::RenderingDesc renderPassDesc;
+        renderPassDesc.colors = colors;
+
+        cmd->beginRendering(renderPassDesc);
         {
             NITRO_SCOPED_TIMER("Imgui Draw");
-            m_device->drawImGui(cmd);
+            if (!kUseNewImGui)
+            {
+                m_device->drawImGui(cmd);
+            }
+            else
+            {
+                m_imguiRenderer->draw(*cmd, *drawData);
+            }
         }
-        cmd->endRenderPass();
+        cmd->endRendering();
+        barrier.to = rhi::ResourceState::Present;
 
+        cmd->barrier({{barrier}});
         m_rendererTimer->end(cmd, "frame-time");
         m_rendererTimer->endFrame();
         {
