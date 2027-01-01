@@ -463,6 +463,7 @@ namespace nitro::studio
             m_imguiRenderer->prepare(*cmd, *drawData);
         }
 
+        m_rendererTimer->begin(cmd, "ImGui");
         auto *backbuffer = m_swapchain->getCurrentBackbuffer();
 
         cmd->discard(*backbuffer);
@@ -473,7 +474,7 @@ namespace nitro::studio
         cmd->barrier({{barrier}});
 
         rhi::ColorAttachment colorAttachment;
-        colorAttachment.clear = {0.0, 1.0f, 1.0f, 1.0f};
+        colorAttachment.clear = {0.0, 0.0f, 0.0f, 1.0f};
         colorAttachment.load = rhi::LoadOp::Clear;
         colorAttachment.store = rhi::StoreOp::Store;
         colorAttachment.texture = backbuffer;
@@ -499,6 +500,7 @@ namespace nitro::studio
         barrier.to = rhi::ResourceState::Present;
 
         cmd->barrier({{barrier}});
+        m_rendererTimer->end(cmd, "ImGui");
         m_rendererTimer->end(cmd, "frame-time");
         m_rendererTimer->endFrame();
         {

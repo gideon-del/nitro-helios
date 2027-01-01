@@ -151,5 +151,113 @@ namespace nitro::rhi::imgui
     }
     void ImGuiRenderer::draw(rhi::RHICommandBuffer &cmd, const ImDrawData &drawData)
     {
+
+        const ImVec2 size = drawData.DisplaySize;
+        const ImVec2 scale = drawData.FramebufferScale;
+
+        const float fbWidth = size.x * scale.x;
+        const float fbHeight = size.y * scale.y;
+        if (drawData.TotalVtxCount == 0 || fbWidth <= 0 || fbHeight <= 0)
+            return;
+
+        auto vertexAllocation = cmd.allocateUpload(sizeof(ImDrawVert) * drawData.TotalVtxCount, UploadUsage::Vertex);
+        auto indexAllocation = cmd.allocateUpload(sizeof(ImDrawIdx) * drawData.TotalIdxCount, UploadUsage::Index);
+
+        size_t vertexOffset = 0;
+        size_t indexOffset = 0;
+        for (int i = 0; i < drawData.CmdListsCount; i++)
+        {
+            auto *drawList = drawData.CmdLists.Data[i];
+            memcpy(static_cast<std::byte *>(vertexAllocation.cpu) + vertexOffset, drawList->VtxBuffer.Data, drawList->VtxBuffer.Size * sizeof(ImDrawVert));
+            memcpy(static_cast<std::byte *>(indexAllocation.cpu) + indexOffset, drawList->IdxBuffer.Data, drawList->IdxBuffer.Size * sizeof(ImDrawIdx));
+
+            vertexOffset += drawList->VtxBuffer.Size * sizeof(ImDrawVert);
+            indexOffset += drawList->IdxBuffer.Size * sizeof(ImDrawIdx);
+        }
+
+        cmd.bindPipeline(m_device.resolve(m_pipeline));
+        RHIViewport viewport;
+        viewport.width = fbWidth;
+        viewport.height = fbHeight;
+
+        cmd.setViewPort(viewport);
+        cmd.bindVertexBuffer(vertexAllocation.buffer, vertexAllocation.offset);
+        cmd.bindIndexBuffer(indexAllocation.buffer, indexAllocation.offset, IndexType::UInt16);
+
+        auto displayPos = drawData.DisplayPos;
+        ImguiPushConstant pc;
+        pc.scale = {2.0f / drawData.DisplaySize.x, 2.0f / drawData.DisplaySize.y};
+        pc.translate = {-1.0f - displayPos.x * pc.scale.x, -1.0f - displayPos.y * pc.scale.y};
+
+        cmd.setPushConstant(&pc, sizeof(ImguiPushConstant), 1);
+
+        uint32_t globalIdx = 0;
+        uint32_t globalVtx = 0;
+
+        ImTextureID lastTexture = ImTextureID_Invalid;
+
+        for (int i = 0; i < drawData.CmdListsCount; i++)
+        {
+
+            auto *drawList = drawData.CmdLists.Data[i];
+
+            for (const ImDrawCmd &pcmd : drawList->CmdBuffer)
+            {
+                if (pcmd.ElemCount == 0 || pcmd.UserCallback)
+                    continue;
+
+                ImVec2 clipOffset{(pcmd.ClipRect.x - displayPos.x) * scale.x, (pcmd.ClipRect.y - displayPos.y) * scale.y};
+                ImVec2 clipExtent{(pcmd.ClipRect.z - displayPos.x) * scale.x, (pcmd.ClipRect.w - displayPos.y) * scale.y};
+
+                if (clipOffset.x < 0.0f)
+                {
+                    clipOffset.x = 0.0f;
+                }
+                if (clipOffset.y < 0.0f)
+                {
+                    clipOffset.y = 0.0f;
+                }
+                if (clipExtent.x > (float)fbWidth)
+                {
+                    clipExtent.x = (float)fbWidth;
+                }
+                if (clipExtent.y > (float)fbHeight)
+                {
+                    clipExtent.y = (float)fbHeight;
+                }
+
+                if (clipExtent.x <= clipOffset.x || clipExtent.y <= clipOffset.y)
+                    continue;
+
+                RHIScissor scissor;
+                scissor.width = (uint32_t)(clipExtent.x - clipOffset.x);
+                scissor.height = (uint32_t)(clipExtent.y - clipOffset.y);
+                scissor.x = (int32_t)clipOffset.x;
+                scissor.y = (int32_t)clipOffset.y;
+
+                cmd.setScissor(scissor);
+
+                if (lastTexture != pcmd.GetTexID())
+                {
+                    lastTexture = pcmd.GetTexID();
+                    auto handle = fromImTextureID(lastTexture);
+                    auto *set = cmd.allocateDescriptorSet(m_device.resolve(m_descriptorLayout));
+
+                    rhi::TextureBinding binding;
+                    binding.texture = m_device.resolve(handle);
+                    binding.sampler = m_device.defaultSamplers().linearClamp;
+
+                    set->writeTexture(binding, 0, ImageLayout::ShaderReadOnly);
+                    set->commit();
+
+                    cmd.bindDescriptorSet(set, 0);
+                }
+
+                cmd.drawIndexed(pcmd.ElemCount, 1, pcmd.IdxOffset + globalIdx, pcmd.VtxOffset + globalVtx);
+            }
+
+            globalIdx += drawList->IdxBuffer.Size;
+            globalVtx += drawList->VtxBuffer.Size;
+        }
     }
 } // namespace nitro::rhi::imgui
