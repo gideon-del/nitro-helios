@@ -18,6 +18,8 @@ namespace nitro::rhi::metal
             return MTL::VertexFormatFloat3;
         case RHIVertexLayout::Attributes::Format::Float4:
             return MTL::VertexFormatFloat4;
+        case RHIVertexLayout::Attributes::Format::UByte4Norm:
+            return MTL::VertexFormatUChar4Normalized;
         }
 
         return MTL::VertexFormatFloat;

@@ -57,6 +57,8 @@ namespace nitro::rhi::vulkan
             return VK_FORMAT_R32G32B32_SFLOAT;
         case RHIVertexLayout::Attributes::Format::Float4:
             return VK_FORMAT_R32G32B32A32_SFLOAT;
+        case RHIVertexLayout::Attributes::Format::UByte4Norm:
+            return VK_FORMAT_R8G8B8A8_UNORM;
         }
     }
     VkVertexInputBindingDescription convertToVertexBinding(const RHIVertexLayout &vertexLayout)
@@ -412,7 +414,7 @@ namespace nitro::rhi::vulkan
         for (auto &colorAttachment : desc.colorAttachments)
         {
 
-            colorFormats.push_back(convertToFormat(colorAttachment.format));
+            colorFormats.push_back(toVkFormat(colorAttachment.format));
         }
 
         if (!desc.colorAttachments.empty())
@@ -425,8 +427,8 @@ namespace nitro::rhi::vulkan
         if (desc.hasDepth)
         {
             renderingInfo.depthAttachmentFormat =
-                convertToFormat(desc.depthAttachmentFormat);
-            renderingInfo.stencilAttachmentFormat = desc.stencil.enabled ? convertToFormat(desc.depthAttachmentFormat) : VK_FORMAT_UNDEFINED;
+                toVkFormat(desc.depthAttachmentFormat);
+            renderingInfo.stencilAttachmentFormat = desc.stencil.enabled ? toVkFormat(desc.depthAttachmentFormat) : VK_FORMAT_UNDEFINED;
         }
 
         pipelineInfo.pNext = &renderingInfo;

@@ -162,6 +162,12 @@ namespace nitro::rhi
         std::span<const ColorAttachment> colors;
         DepthStencilAttachment depth;
     };
+
+    enum class IndexType
+    {
+        UInt16,
+        UInt32
+    };
     class RHICommandBuffer
     {
     public:
@@ -176,8 +182,8 @@ namespace nitro::rhi
 
         virtual void bindPipeline(RHIPipeline *pipeline) = 0;
         virtual void bindComputePipeline(RHIComputePipeline *pipeline) = 0;
-        virtual void bindVertexBuffer(RHIBuffer *buffer) = 0;
-        virtual void bindIndexBuffer(RHIBuffer *buffer) = 0;
+        virtual void bindVertexBuffer(RHIBuffer *buffer, size_t offset = 0) = 0;
+        virtual void bindIndexBuffer(RHIBuffer *buffer, size_t offset = 0, IndexType type = IndexType::UInt32) = 0;
         virtual void bindUniformBuffer(RHIBuffer *buffer, uint32_t binding) = 0;
         virtual void bindDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) = 0;
         virtual void bindComputeDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) = 0;
@@ -192,7 +198,7 @@ namespace nitro::rhi
         virtual void drawIndirect(RHIBuffer *indirectBuffer, size_t offset = 0) = 0;
         virtual void drawIndexedIndirect(RHIBuffer *indirectBuffer, size_t offset, uint32_t drawCount, uint32_t stride) = 0;
         virtual void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) = 0;
-        virtual void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1) = 0;
+        virtual void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1, uint32_t firstIndex = 0, int32_t vertexOffset = 0) = 0;
 
         virtual void copyTextureToTexture(RHITexture *src, RHITexture *dst) = 0;
         virtual FrameStats getFrameStats() = 0;

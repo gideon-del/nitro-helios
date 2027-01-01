@@ -43,8 +43,6 @@ namespace nitro::renderer
         ViewLighting lighting;
 
         ExtensionPassFn extension;
-
-        bool operator==(const RenderRequest &o) const = default;
     };
 
 } // namespace nitro::renderer

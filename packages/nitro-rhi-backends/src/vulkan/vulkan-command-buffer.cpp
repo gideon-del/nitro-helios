@@ -336,19 +336,28 @@ namespace nitro::rhi::vulkan
             VK_STENCIL_FRONT_AND_BACK,
             reference);
     }
-    void VulkanCommandBuffer::bindVertexBuffer(RHIBuffer *buffer)
+    void VulkanCommandBuffer::bindVertexBuffer(RHIBuffer *buffer, size_t offset)
     {
         VulkanBuffer *vertexBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
 
-        VkDeviceSize offset[] = {0};
-        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer->buffer, offset);
+        VkDeviceSize deviceSize[] = {offset};
+        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer->buffer, deviceSize);
     }
-    void VulkanCommandBuffer::bindIndexBuffer(RHIBuffer *buffer)
+    void VulkanCommandBuffer::bindIndexBuffer(RHIBuffer *buffer, size_t offset, IndexType type)
     {
         VulkanBuffer *indexBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
 
-        VkDeviceSize offset[] = {0};
-        vkCmdBindIndexBuffer(cmd, indexBuffer->buffer, 0, VK_INDEX_TYPE_UINT32);
+        auto indexType = VK_INDEX_TYPE_UINT32;
+        switch (type)
+        {
+        case IndexType::UInt16:
+            indexType = VK_INDEX_TYPE_UINT16;
+            break;
+        case IndexType::UInt32:
+            indexType = VK_INDEX_TYPE_UINT32;
+            break;
+        }
+        vkCmdBindIndexBuffer(cmd, indexBuffer->buffer, offset, indexType);
     }
 
     void VulkanCommandBuffer::bindDescriptorSet(RHIDescriptorSet *set, uint32_t binding)
@@ -412,7 +421,7 @@ namespace nitro::rhi::vulkan
             1,
             sizeof(VkDrawIndirectCommand));
     }
-    void VulkanCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount)
+    void VulkanCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset)
     {
         m_FrameStats.triangles += indexCount / 3;
         m_FrameStats.drawCalls += 1;
@@ -420,8 +429,8 @@ namespace nitro::rhi::vulkan
             cmd,
             indexCount,
             instanceCount,
-            0,
-            0,
+            firstIndex,
+            vertexOffset,
             0);
     }
     void VulkanCommandBuffer::dispatchIndirect(RHIBuffer *indirectBuffer, size_t offset)

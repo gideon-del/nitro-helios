@@ -4,7 +4,7 @@
 namespace nitro::rhi::vulkan
 {
 
-    static VkFormat query_device_format(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
+    static TextureDesc::ImageFormat query_device_format(VkPhysicalDevice &physicalDevice, VkSurfaceKHR &surface)
     {
 
         uint32_t formatCount;
@@ -12,16 +12,18 @@ namespace nitro::rhi::vulkan
         std::vector<VkSurfaceFormatKHR> formats(formatCount);
         vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, formats.data());
 
-        for (const auto &format : formats)
-        {
+        static constexpr TextureDesc::ImageFormat kPreferred[] = {
+            TextureDesc::ImageFormat::ColorBGRA8_SRGB,
+            TextureDesc::ImageFormat::ColorSRGB8,
+        };
 
-            if (format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR && format.format == VK_FORMAT_B8G8R8A8_SRGB)
-            {
-                return format.format;
-            }
-        }
+        for (auto wanted : kPreferred)
+            for (const auto &available : formats)
+                if (available.format == toVkFormat(wanted) &&
+                    available.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+                    return wanted;
 
-        return formats[0].format;
+        throw std::runtime_error("No supported surface format");
     }
 
     void createSurface(const NativeSurfaceDesc &desc, VkSurfaceKHR &surface, VkInstance instance)
@@ -55,8 +57,8 @@ namespace nitro::rhi::vulkan
     {
 
         createSurface(desc, surface, instance);
-
-        format = query_device_format(physicalDevice, surface);
+        setFormat(query_device_format(physicalDevice, surface));
+        format = toVkFormat(m_format);
     }
 
     VulkanSurface::~VulkanSurface()

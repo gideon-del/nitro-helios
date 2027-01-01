@@ -122,16 +122,18 @@ namespace nitro::rhi::metal
         m_computeEncoder->setComputePipelineState(computePipeline->pipelineState);
         m_computePipeline = computePipeline;
     }
-    void MetalCommandBuffer::bindVertexBuffer(RHIBuffer *buffer)
+    void MetalCommandBuffer::bindVertexBuffer(RHIBuffer *buffer, size_t offset)
     {
         MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
-        encoder->setVertexBuffer(metalBuffer->buffer, NS::UInteger(0), NS::UInteger(0));
+        encoder->setVertexBuffer(metalBuffer->buffer, NS::UInteger(offset), NS::UInteger(0));
     }
 
-    void MetalCommandBuffer::bindIndexBuffer(RHIBuffer *buffer)
+    void MetalCommandBuffer::bindIndexBuffer(RHIBuffer *buffer, size_t offset, IndexType type)
     {
         MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
         m_currentIndexBuffer = metalBuffer;
+        m_currentIndexOffset = offset;
+        m_currentIndextype = type;
     }
 
     void MetalCommandBuffer::bindUniformBuffer(RHIBuffer *buffer, uint32_t binding)
@@ -236,7 +238,21 @@ namespace nitro::rhi::metal
             m_computeEncoder->setTexture(texture, MetalDescriptorSet::s_getMetalTextureBinding(mainBinding, binding));
         }
     }
-    void MetalCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount)
+    static MTL::IndexType convertToIndexType(IndexType type)
+    {
+        switch (type)
+        {
+        case IndexType::UInt16:
+            return MTL::IndexTypeUInt16;
+
+        case IndexType::UInt32:
+            return MTL::IndexTypeUInt32;
+        }
+
+        assert(false && "Unhandled IndexType");
+        return MTL::IndexTypeUInt32;
+    }
+    void MetalCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset)
     {
         if (!m_pipeline)
         {
@@ -246,12 +262,16 @@ namespace nitro::rhi::metal
         m_FrameStats.drawCalls += 1;
         m_FrameStats.triangles += indexCount / 3;
 
+        assert(false && "Need to work on offset calculation for index buffer");
+
         encoder->drawIndexedPrimitives(m_pipeline->topology,
                                        NS::UInteger(indexCount),
-                                       MTL::IndexTypeUInt32,
+                                       convertToIndexType(m_currentIndextype),
                                        m_currentIndexBuffer->buffer,
-                                       NS::UInteger(0),
-                                       NS::UInteger(instanceCount));
+                                       NS::UInteger(firstIndex),
+                                       NS::UInteger(instanceCount),
+                                       NS::Integer(vertexOffset),
+                                       NS::UInteger(0));
     }
     void MetalCommandBuffer::dispatch(uint32_t x, uint32_t y, uint32_t z)
     {

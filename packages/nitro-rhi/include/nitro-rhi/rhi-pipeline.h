@@ -33,7 +33,8 @@ namespace nitro::rhi
                 Float,
                 Float2,
                 Float3,
-                Float4
+                Float4,
+                UByte4Norm
             } format;
 
             bool operator==(const Attributes &) const = default;

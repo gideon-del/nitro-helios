@@ -32,6 +32,7 @@
 #include "nitro-studio/panels/panel-context.h"
 #include "nitro-studio/scene/emitter-manager.h"
 #include "nitro-studio/utils.h"
+#include "nitro-rhi-imgui/imgui-renderer.h"
 
 namespace nitro::studio
 {
@@ -102,6 +103,7 @@ namespace nitro::studio
         const Backend m_backend;
         ImGuiContextOwner m_imgui;
         std::shared_ptr<rhi::RHIDevice> m_device;
+
         renderer::SceneRenderer m_renderer;
         rhi::RHISurface *m_surface = nullptr;
         rhi::RHISwapchain *m_swapchain = nullptr;
@@ -111,6 +113,7 @@ namespace nitro::studio
 
         ShaderLocator m_shaderLocator;
 
+        std::optional<rhi::imgui::ImGuiRenderer> m_imguiRenderer;
         std::shared_ptr<MeshManager> m_meshManager;
         std::shared_ptr<LightManager> m_lightManager;
         EmitterManager m_emitterManager;

@@ -25,8 +25,8 @@ namespace nitro::rhi::metal
 
         void bindPipeline(RHIPipeline *pipeline) override;
         void bindComputePipeline(RHIComputePipeline *pipeline) override;
-        void bindVertexBuffer(RHIBuffer *buffer) override;
-        void bindIndexBuffer(RHIBuffer *buffer) override;
+        void bindVertexBuffer(RHIBuffer *buffer, size_t offset = 0) override;
+        void bindIndexBuffer(RHIBuffer *buffer, size_t offset = 0, IndexType type = IndexType::UInt32) override;
         void bindUniformBuffer(RHIBuffer *buffer, uint32_t binding) override;
         void bindDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override;
         void bindComputeDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override;
@@ -38,7 +38,7 @@ namespace nitro::rhi::metal
 
         void draw(uint32_t vertexCount, uint32_t instanceCount = 1) override;
         void drawIndirect(RHIBuffer *indirectBuffer, size_t offset = 0) override;
-        void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1) override;
+        void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1, uint32_t firstIndex = 0, int32_t vertexOffset = 0) override;
         void dispatch(uint32_t x, uint32_t y, uint32_t z) override;
         void dispatchIndirect(RHIBuffer *indirectBuffer, size_t offset = 0) override;
         void submit() override;
@@ -48,7 +48,7 @@ namespace nitro::rhi::metal
         void updateVertexCount(uint32_t count) override;
         void generateMipmaps(RHITexture *texture) override;
 
-           void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
+        void copyTextureToTexture(RHITexture *src, RHITexture *dst) override;
         void fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value) override;
         void drawIndexedIndirect(RHIBuffer *indirectBuffer, size_t offset, uint32_t drawCount, uint32_t stride) override;
         void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) override;
@@ -67,6 +67,8 @@ namespace nitro::rhi::metal
     private:
         MetalDevice *m_device;
         MetalBuffer *m_currentIndexBuffer = nullptr;
+        size_t m_currentIndexOffset = 0;
+        IndexType m_currentIndextype = IndexType::UInt32;
         MetalPipeline *m_pipeline = nullptr;
         FrameStats m_FrameStats;
         MTL::ComputeCommandEncoder *m_computeEncoder = nullptr;

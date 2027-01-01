@@ -23,6 +23,7 @@ target_link_libraries(nitro-studio-lib PUBLIC
     tiny_gltf
     nlohmann_json
      stb_image
+     nitro-rhi-imgui
 )
 
 target_include_directories(nitro-studio-lib

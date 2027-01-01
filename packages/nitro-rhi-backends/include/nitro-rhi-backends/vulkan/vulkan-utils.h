@@ -142,6 +142,37 @@ namespace nitro::rhi::vulkan
         assert(false && "unhandled ResourceState");
         return VK_ACCESS_2_NONE;
     }
+    inline VkFormat toVkFormat(TextureDesc::ImageFormat format)
+    {
+        switch (format)
+        {
+        case TextureDesc::ImageFormat::ColorRGBA8:
+            return VK_FORMAT_R8G8B8A8_UNORM;
+        case TextureDesc::ImageFormat::ColorRG8U:
+            return VK_FORMAT_R8G8_UNORM;
+        case TextureDesc::ImageFormat::ColorSRGB8:
+            return VK_FORMAT_R8G8B8A8_SRGB;
+        case TextureDesc::ImageFormat::ColorRGBA16:
+            return VK_FORMAT_R16G16B16A16_SFLOAT;
+        case TextureDesc::ImageFormat::ColorRG16F:
+            return VK_FORMAT_R16G16_SFLOAT;
+        case TextureDesc::ImageFormat::ColorRGBA32:
+            return VK_FORMAT_R32G32B32A32_SFLOAT;
+        case TextureDesc::ImageFormat::ColorR32:
+            return VK_FORMAT_R32_SFLOAT;
+        case TextureDesc::ImageFormat::Depth32Float:
+            return VK_FORMAT_D32_SFLOAT;
+        case TextureDesc::ImageFormat::Depth32FloatStencil8:
+            return VK_FORMAT_D32_SFLOAT_S8_UINT;
+        case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
+            return VK_FORMAT_B8G8R8A8_SRGB;
+        case TextureDesc::ImageFormat::Undefined:
+            assert(false && "Texture Format if required");
+            break;
+        }
+
+        return VK_FORMAT_R8G8B8A8_SRGB;
+    };
     VkStateInfo inline toVkState(ResourceState s)
     {
         VkStateInfo info;

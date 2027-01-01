@@ -148,6 +148,11 @@ namespace nitro::studio
 
         m_surface = m_device->createSurface(makeSurfaceDesc(m_window.get()));
         m_swapchain = m_device->createSwapchain(*m_surface);
+
+        m_imguiRenderer.emplace(*m_device,
+                                m_surface->getFormat(),
+                                m_shaderLocator.vertex("imgui"),
+                                m_shaderLocator.fragment("imgui"));
         m_device->imguiInit(*m_surface);
         m_view = m_renderer.createView({800, 600});
         m_viewportExtent = {800, 600};

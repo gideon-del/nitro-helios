@@ -68,7 +68,7 @@ namespace nitro::rhi::vulkan
             for (const auto &format : formats)
             {
 
-                if (format.format == convertToFormat(f) && format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+                if (format.format == toVkFormat(f) && format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
                 {
                     return {f, format};
                 }
@@ -88,7 +88,7 @@ namespace nitro::rhi::vulkan
         Extent2D size = {surface.getWidth(), surface.getHeight()};
         auto swapchainFormat = choose_surface_format(m_device->physicalDevice, m_surface.surface);
         format = swapchainFormat.surface;
-        imageFormat = swapchainFormat.format;
+        imageFormat = surface.getFormat();
         extent = choose_swap_extent(capabilities, size);
 
         VkSwapchainCreateInfoKHR swapchainInfo{};
