@@ -5,37 +5,6 @@
 namespace nitro::rhi::vulkan
 {
 
-    VkFormat convertToFormat(TextureDesc::ImageFormat format)
-    {
-        switch (format)
-        {
-        case TextureDesc::ImageFormat::ColorRGBA8:
-            return VK_FORMAT_R8G8B8A8_UNORM;
-        case TextureDesc::ImageFormat::ColorRG8U:
-            return VK_FORMAT_R8G8_UNORM;
-        case TextureDesc::ImageFormat::ColorSRGB8:
-            return VK_FORMAT_R8G8B8A8_SRGB;
-        case TextureDesc::ImageFormat::ColorRGBA16:
-            return VK_FORMAT_R16G16B16A16_SFLOAT;
-        case TextureDesc::ImageFormat::ColorRG16F:
-            return VK_FORMAT_R16G16_SFLOAT;
-        case TextureDesc::ImageFormat::ColorRGBA32:
-            return VK_FORMAT_R32G32B32A32_SFLOAT;
-        case TextureDesc::ImageFormat::ColorR32:
-            return VK_FORMAT_R32_SFLOAT;
-        case TextureDesc::ImageFormat::Depth32Float:
-            return VK_FORMAT_D32_SFLOAT;
-        case TextureDesc::ImageFormat::Depth32FloatStencil8:
-            return VK_FORMAT_D32_SFLOAT_S8_UINT;
-        case TextureDesc::ImageFormat::ColorBGRA8_SRGB:
-            return VK_FORMAT_B8G8R8A8_SRGB;
-        case TextureDesc::ImageFormat::Undefined:
-            assert(false && "Texture Format if required");
-            break;
-        }
-
-        return VK_FORMAT_R8G8B8A8_SRGB;
-    };
     VkImageAspectFlags convertToAspectFlag(TextureDesc::Usage usage)
     {
         VkImageAspectFlags flags = 0;
@@ -71,8 +40,17 @@ namespace nitro::rhi::vulkan
         }
         if (hasTextureUsageFlag(usage, TextureDesc::Usage::ShaderRead))
         {
-            flags |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            flags |= VK_IMAGE_USAGE_SAMPLED_BIT;
         }
+        if (hasTextureUsageFlag(usage, TextureDesc::Usage::CopyDst))
+        {
+            flags |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
+        if (hasTextureUsageFlag(usage, TextureDesc::Usage::CopySrc))
+        {
+            flags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        }
+
         if (hasTextureUsageFlag(usage, TextureDesc::Usage::Storage))
         {
             flags |= VK_IMAGE_USAGE_STORAGE_BIT;
@@ -122,7 +100,7 @@ namespace nitro::rhi::vulkan
         imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
         imageInfo.arrayLayers = totalLayers;
         imageInfo.extent = {desc.size.width, desc.size.height, 1};
-        imageInfo.format = convertToFormat(desc.format);
+        imageInfo.format = toVkFormat(desc.format);
         imageInfo.imageType = convertVkImageType(desc.type);
         imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
@@ -132,6 +110,11 @@ namespace nitro::rhi::vulkan
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
         imageInfo.usage = convertToImageUsage(desc.usage);
+
+        if (desc.initialData != nullptr)
+        {
+            imageInfo.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        }
 
         if (desc.isAliased)
         {
@@ -165,7 +148,7 @@ namespace nitro::rhi::vulkan
                       "Unable to create Image");
         createImageViews(desc);
     }
-    VulkanTexture::VulkanTexture(VulkanDevice *device, VkImage existingImage, uint32_t width, uint32_t height, TextureDesc::ImageFormat surfaceFormat) : m_device(device), width(width), height(height), image(existingImage), format(convertToFormat(surfaceFormat)), m_ownerShip(ImageOwnership::External)
+    VulkanTexture::VulkanTexture(VulkanDevice *device, VkImage existingImage, uint32_t width, uint32_t height, TextureDesc::ImageFormat surfaceFormat) : m_device(device), width(width), height(height), image(existingImage), format(toVkFormat(surfaceFormat)), m_ownerShip(ImageOwnership::External)
     {
         VkImageViewCreateInfo imageViewInfo{};
         imageViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -209,7 +192,7 @@ namespace nitro::rhi::vulkan
 
     void VulkanTexture::createImageViews(const TextureDesc &desc)
     {
-        format = convertToFormat(desc.format);
+        format = toVkFormat(desc.format);
         width = desc.size.width;
         height = desc.size.height;
         assert(desc.mipmaps > 0);
@@ -225,12 +208,9 @@ namespace nitro::rhi::vulkan
 
         m_isCubeMap = desc.type == rhi::TextureDesc::Type::Cube;
 
-        imageAspect = convertToAspectFlag(desc.usage);
-        if (desc.format == TextureDesc::ImageFormat::Depth32FloatStencil8)
-        {
-            imageAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-        if (desc.initialData != nullptr && hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
+        imageAspect = aspectFromFormat(desc.format);
+
+        if (desc.initialData != nullptr)
         {
             size_t bytePerPixel = getImageFormatSize(desc.format);
             BufferDesc stagingDesc;
@@ -262,8 +242,19 @@ namespace nitro::rhi::vulkan
                 .layerCount = 1};
 
             cmd->copyBufferToTexture(stagingBuffer, *this, {{copyRegion}});
-            barrier.to = rhi::ResourceState::ShaderRead;
-            cmd->barrier({{barrier}});
+
+            if (desc.mipmaps > 1)
+            {
+                assert(hasTextureUsageFlag(desc.usage, TextureDesc::Usage::CopySrc) &&
+                       "generating mips needs CopySrc");
+                cmd->generateMipmaps(this);
+            }
+            else if (hasTextureUsageFlag(desc.usage, TextureDesc::Usage::ShaderRead))
+            {
+                barrier.to = rhi::ResourceState::ShaderRead;
+                cmd->barrier({{barrier}});
+            }
+
             m_device->endCommandBuffer(cmd);
         }
 
@@ -284,7 +275,7 @@ namespace nitro::rhi::vulkan
         imageViewInfo.format = format;
         imageViewInfo.image = image;
 
-        imageViewInfo.subresourceRange.aspectMask = convertToAspectFlag(desc.usage);
+        imageViewInfo.subresourceRange.aspectMask = aspectFromFormat(desc.format);
 
         imageViewInfo.subresourceRange.baseArrayLayer = 0;
         imageViewInfo.subresourceRange.baseMipLevel = 0;

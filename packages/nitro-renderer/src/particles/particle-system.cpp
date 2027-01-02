@@ -5,7 +5,7 @@
 #include "nitro-renderer/passes/particle-spawn-pass.h"
 #include "nitro-renderer/passes/particle-args-pass.h"
 #include "nitro-rhi/rhi-command-buffer.h"
-#include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/render-result.h"
 
 #include <cmath>
 #include <algorithm>
@@ -38,16 +38,16 @@ namespace nitro::renderer
             .softDistance = e.softDistance};
     }
 
-    void ParticleSystem::update(std::span<const ParticleEmitter> emitters, float dt, bool reset)
+    void ParticleSystem::update(std::span<const ParticleEmitter> emitters, float dt, const uint64_t version)
     {
 
-        bool countChanged = emitters.size() != m_emitterRuntimes.size();
-        m_pendingReset |= reset || countChanged;
+        m_pendingReset |= m_version != version;
         m_simDt = std::min(dt, 0.1f);
 
         if (m_pendingReset)
         {
             m_emitterRuntimes.assign(emitters.size(), {});
+            m_version = version;
         }
         m_emitters.clear();
 

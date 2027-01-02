@@ -1,7 +1,9 @@
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-layout.h>
 #include <nitro-rhi-backends/vulkan/vulkan-device.h>
 #include <nitro-rhi-backends/vulkan/vulkan-utils.h>
+#include <nitro-rhi-backends/vulkan/vulkan-constants.h>
 #include "nitro-rhi/rhi-constants.h"
+#include "nitro-core/logs/logs.h"
 
 namespace nitro::rhi::vulkan
 {
@@ -147,7 +149,9 @@ namespace nitro::rhi::vulkan
 
         if (result != VK_SUCCESS || descriptorSet == VK_NULL_HANDLE)
         {
-            std::cerr << "vkAllocateDescriptorSets failed with " << result << std::endl;
+
+            log::error(kLogCategory, "vkAllocateDescriptorSets failed with {}", std::to_string(result));
+
             throw std::runtime_error("Failed to allocate descriptor sets");
         }
         return descriptorSet;

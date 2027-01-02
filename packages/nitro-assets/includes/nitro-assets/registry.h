@@ -28,15 +28,19 @@ namespace nitro::assets
 
     using OptionalAssetPath = std::optional<std::filesystem::path>;
 
-    template <typename T>
-    struct AssetEntry
+    struct AssetInfo
     {
         AssetId id = AssetId::generate();
         std::string name;
-        std::unique_ptr<T> asset;
         AssetType type;
         OptionalAssetPath path{std::nullopt};
         AssetState state = AssetState::Ready;
+    };
+    template <typename T>
+    struct AssetEntry : public AssetInfo
+    {
+
+        std::unique_ptr<T> asset;
     };
 
     template <typename T>
@@ -78,6 +82,17 @@ namespace nitro::assets
 
             return entry->asset.get();
         }
+        const T *getAsset(const AssetHandle &h) const
+        {
+            const auto *entry = m_assets.get(h);
+
+            if (!entry)
+            {
+                return nullptr;
+            }
+
+            return entry->asset.get();
+        }
         T *getAsset(const std::filesystem::path &path)
         {
             auto it = m_pathToHandle.find(path);
@@ -111,6 +126,19 @@ namespace nitro::assets
 
             return std::make_optional(it->second);
         }
+
+        bool rename(const AssetHandle &h, std::string name)
+        {
+            auto *entry = m_assets.get(h);
+            if (!entry)
+                return false;
+            entry->name = std::move(name);
+            return true;
+        }
+        const AssetInfo *info(const AssetHandle &h) const
+        {
+            return m_assets.get(h);
+        }
         std::optional<AssetId> idOf(const AssetHandle &h)
         {
             auto *entry = m_assets.get(h);
@@ -133,22 +161,22 @@ namespace nitro::assets
             m_assets.free(h);
         };
 
-        void forEach(std::function<void(const T *)> callback)
+        void forEach(std::function<void(const AssetHandle &, const T *)> callback)
         {
             m_assets.forEach(
                 [&](const AssetHandle &h, const AssetEntry<T> &entry)
                 {
-                    callback(entry.asset.get());
+                    callback(h, entry.asset.get());
                 }
 
             );
         }
-        void forEachEntry(std::function<void(const AssetEntry<T> &)> callback)
+        void forEachEntry(std::function<void(const AssetHandle &, const T &, const AssetInfo &)> callback) const
         {
             m_assets.forEach(
                 [&](const AssetHandle &h, const AssetEntry<T> &entry)
                 {
-                    callback(entry);
+                    callback(h, *entry.asset.get(), entry);
                 }
 
             );

@@ -1,57 +1,64 @@
 #pragma once
-#include "nitro-frame/resources/resource-manager.h"
-#include "nitro-frame/view/view-system.h"
-#include "nitro-frame/graph/render-graph-executor.h"
-#include "nitro-renderer/render-pipeline/render-pipeline.h"
-#include "nitro-renderer/render-context.h"
-#include "nitro-renderer/shader-locator.h"
-#include "nitro-rhi/rhi-device.h"
-#include "nitro-rhi/pipeline-cache.h"
-#include "nitro-rhi/descriptor-layout-cache.h"
-#include "nitro-renderer/stage-outputs.h"
-#include "nitro-renderer/renderer-defaults.h"
-#include "nitro-renderer/particles/particle-system.h"
-#include "nitro-renderer/scene-request.h"
-#include <unordered_map>
+#include "nitro-renderer/render-request.h"
+#include "nitro-frame/view/render-view.h"
+#include "nitro-renderer/render-result.h"
+#include "nitro-renderer/scene-snapshot.h"
+#include "nitro-renderer/mesh.h"
+#include "nitro-renderer/material.h"
+#include "nitro-renderer/environment.h"
 #include <memory>
 
+namespace nitro::rhi
+{
+    class RHIDevice;
+    class RHICommandBuffer;
+    class RHITimer;
+}
 namespace nitro::renderer
 {
+    enum class PipelineKind
+    {
+        Deferred
+    };
 
-    using SceneBuildFn = std::function<void(frame::RenderGraphBuilder &)>;
-
+    struct FrameParams
+    {
+        rhi::RHICommandBuffer &cmd;
+        uint64_t frameNumber = 0;
+        float deltaTime = 0.0f;
+        float simulationDeltaTime = 0.0f;
+        double time = 0.0f;
+        rhi::RHITimer *timer = nullptr;
+    };
     class SceneRenderer
     {
     public:
-        explicit SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : m_defaultSamplers(device.defaultSamplers()), m_defaults(device), m_layoutCache(device), m_pipelineCache(device), m_resourceManager(device), m_viewSystem(m_resourceManager), m_shaderLocator(shaderDir, isMetal) {}
+        explicit SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal);
         ~SceneRenderer();
 
-        frame::RenderViewHandle createView(const Extent2D &extent, std::unique_ptr<IRenderPipeline> pipeline);
-        void setViewPipeline(frame::RenderViewHandle view, std::unique_ptr<IRenderPipeline> pipeline);
+        GPUMeshHandle createMesh(const MeshDesc &desc);
+        void destroyMesh(const GPUMeshHandle handle);
+
+        GPUMaterialHandle createMaterial(const MaterialDesc &desc);
+        void destroyMaterial(const GPUMaterialHandle handle);
+        void updateMaterial(const GPUMaterialHandle handle, const MaterialDesc &desc);
+
+        GPUEnvironmentHandle createEnvironment(const EnvironmentDesc &desc);
+        void destroyEnvironment(const GPUEnvironmentHandle handle);
+        frame::RenderViewHandle createView(const Extent2D &extent, PipelineKind pipeline = PipelineKind::Deferred);
+        void setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline);
         void resize(frame::RenderViewHandle view, const Extent2D &extent);
 
         void destroyView(frame::RenderViewHandle view);
 
-        SceneFrameResult prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo);
-        RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo);
+        SceneFrameResult prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo);
+        RenderResult render(frame::RenderViewHandle view, const RenderRequest &request, const FrameParams &frameInfo);
 
         SceneRenderer(const SceneRenderer &) = delete;
         SceneRenderer &operator=(const SceneRenderer &) = delete;
 
     private:
-        const rhi::DefaultSamplers &m_defaultSamplers;
-        RendererDefaults m_defaults;
-        rhi::DescriptorLayoutCache m_layoutCache;
-        rhi::PipelineCache m_pipelineCache;
-        frame::ResourceManager m_resourceManager;
-        frame::ViewSystem m_viewSystem;
-
-        ShaderLocator m_shaderLocator;
-        frame::RenderGraphExecutor m_renderGraphExecutor;
-        uint64_t m_lastSceneFrameNumber = UINT64_MAX;
-        SceneBuildFn m_sceneBuild;
-        std::unordered_map<frame::RenderViewHandle, std::unique_ptr<IRenderPipeline>, frame::RenderViewHandleHash> m_viewPipelineLookup;
-
-        ParticleSystem m_particleSystem;
+        struct Impl;
+        std::unique_ptr<Impl> m_impl;
     };
 } // namespace nitro::renderer

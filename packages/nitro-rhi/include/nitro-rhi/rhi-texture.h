@@ -38,7 +38,9 @@ namespace nitro::rhi
             RenderTarget = 1 << 0,
             ShaderRead = 1 << 1,
             DepthStencil = 1 << 2,
-            Storage = 1 << 3
+            Storage = 1 << 3,
+            CopySrc = 1 << 4,
+            CopyDst = 1 << 5,
         } usage = Usage::None;
 
         struct Size
@@ -285,6 +287,27 @@ namespace nitro::rhi
         TextureDesc::ImageFormat depthFormats[] = {
             TextureDesc::ImageFormat::Depth32Float,
             TextureDesc::ImageFormat::Depth32FloatStencil8};
+
+        for (auto &format : depthFormats)
+        {
+            if (format == f)
+                return true;
+        }
+
+        return false;
+    }
+    inline bool formatHasColor(TextureDesc::ImageFormat f)
+    {
+        TextureDesc::ImageFormat depthFormats[] = {
+            TextureDesc::ImageFormat::ColorBGRA8_SRGB,
+            TextureDesc::ImageFormat::ColorR32,
+            TextureDesc::ImageFormat::ColorRG16F,
+            TextureDesc::ImageFormat::ColorRG8U,
+            TextureDesc::ImageFormat::ColorRGBA16,
+            TextureDesc::ImageFormat::ColorRGBA32,
+            TextureDesc::ImageFormat::ColorRGBA8,
+            TextureDesc::ImageFormat::ColorSRGB8,
+        };
 
         for (auto &format : depthFormats)
         {

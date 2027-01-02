@@ -18,6 +18,8 @@ namespace nitro::rhi::metal
             return MTL::VertexFormatFloat3;
         case RHIVertexLayout::Attributes::Format::Float4:
             return MTL::VertexFormatFloat4;
+        case RHIVertexLayout::Attributes::Format::UByte4Norm:
+            return MTL::VertexFormatUChar4Normalized;
         }
 
         return MTL::VertexFormatFloat;
@@ -98,9 +100,13 @@ namespace nitro::rhi::metal
             return MTL::BlendFactorOne;
         case RHIBlendDesc::BlendFactor::Zero:
             return MTL::BlendFactorZero;
-        default:
-            return MTL::BlendFactorOne;
+        case RHIBlendDesc::BlendFactor::OneMinusSrcAlpha:
+            return MTL::BlendFactorOneMinusSourceAlpha;
         }
+
+        assert("Unhandled blend up");
+
+        return MTL::BlendFactorOne;
     }
     MTL::CullMode convertCullMode(PipelineDesc::CullMode cullMode)
     {
@@ -208,6 +214,9 @@ namespace nitro::rhi::metal
                         pipeDesc->colorAttachments()->object(i)->setRgbBlendOperation(convertBlendOp(colorAttachment.blend.operation));
                         pipeDesc->colorAttachments()->object(i)->setSourceRGBBlendFactor(convertBlendFactor(colorAttachment.blend.srcBlendFactor));
                         pipeDesc->colorAttachments()->object(i)->setDestinationRGBBlendFactor(convertBlendFactor(colorAttachment.blend.dstBlendFactor));
+                        pipeDesc->colorAttachments()->object(i)->setBlendingEnabled(convertBlendOp(colorAttachment.blend.operation));
+                        pipeDesc->colorAttachments()->object(i)->setSourceAlphaBlendFactor(convertBlendFactor(colorAttachment.blend.srcBlendFactor));
+                        pipeDesc->colorAttachments()->object(i)->setDestinationAlphaBlendFactor(convertBlendFactor(colorAttachment.blend.dstBlendFactor));
                     }
                 }
             }

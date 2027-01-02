@@ -19,7 +19,6 @@ src/vulkan/vulkan-swapchain.cpp
 src/vulkan/vulkan-command-buffer.cpp
 src/vulkan/vulkan-descriptor-layout.cpp
 src/vulkan/vulkan-descriptor-set.cpp
-src/vulkan/vulkan-render-pass.cpp
 src/vulkan/vulkan-timer.cpp
 src/vulkan/vulkan-compute-pipeline.cpp
 src/vulkan/vulkan-sampler.cpp
@@ -47,7 +46,6 @@ if(APPLE)
         src/metal/metal-texture.cpp
         src/metal/metal-descriptor-layout.cpp
         src/metal/metal-descriptor-set.cpp
-        src/metal/metal-render-pass.cpp
         src/metal/metal-cocoa-bridge.mm
         src/metal/metal-timer.cpp
         src/metal/metal-compute-pipeline.cpp
@@ -65,10 +63,7 @@ if(APPLE)
     PUBLIC metal-cpp
        PUBLIC nitro-core
         PUBLIC nitro-rhi
-        PUBLIC glfw
-        PUBLIC imgui-backend-metal
-        PUBLIC imnodes
-        PUBLIC imguizmo
+        PRIVATE glfw
         "-framework Metal"
         "-framework Foundation"
         "-framework QuartzCore"
@@ -76,16 +71,16 @@ if(APPLE)
    
 endif()
 
+if(NITRO_BUILD_TESTS)
+add_executable(nitro-rhi-backend-test ${CMAKE_CURRENT_SOURCE_DIR}/tests/main.cpp)
+target_link_libraries(nitro-rhi-backend-test PRIVATE nitro-rhi-backends nitro-core)
+endif()
+
 target_link_libraries(nitro-rhi-backends
 PUBLIC nitro-core
 PUBLIC nitro-rhi
 PUBLIC Vulkan::Vulkan
-PUBLIC glfw
 PUBLIC glm::glm
- PUBLIC imgui-core
-PUBLIC imgui-backend-glfw
- PUBLIC imnodes
- PUBLIC imguizmo
- PUBLIC imgui-backend-vulkan
+
  $<$<PLATFORM_ID:Darwin>:nitro-rhi-metal>
 )

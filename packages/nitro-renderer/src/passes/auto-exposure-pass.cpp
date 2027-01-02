@@ -149,7 +149,7 @@ namespace nitro::renderer
             .maxExposure = ctx.request.postSettings.autoExposure.maxExposure,
             .adaptToBright = ctx.request.postSettings.autoExposure.adaptToBright,
             .adaptToDark = ctx.request.postSettings.autoExposure.adaptToDark,
-            .dt = ctx.request.deltaTime,
+            .dt = ctx.deltaTime,
         };
 
         ctx.builder.addRenderPass("Exposure Adapt", [=](const frame::PassContext &p)

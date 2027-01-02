@@ -34,6 +34,6 @@ passCtx.cmd.beginRendering({ .colors = std::span(&color, 1) });
 passCtx.cmd.endRendering(); })
             .write(outputHandle, rhi::ResourceState::RenderTarget);
 
-        ctx.builder.blackboard().add<SceneColor>().texture = outputHandle;
+        ctx.builder.blackboard().add<RenderPipelineOutput>().color = outputHandle;
     }
 } // namespace nitro::renderer

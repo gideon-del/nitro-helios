@@ -1,166 +1,292 @@
 #include "nitro-renderer/scene-renderer.h"
+#include "nitro-frame/graph/render-graph-executor.h"
+#include "nitro-renderer/shader-locator.h"
+#include "nitro-renderer/renderer-defaults.h"
+#include "nitro-renderer/particles/particle-system.h"
+#include "nitro-rhi/pipeline-cache.h"
+#include "nitro-rhi/descriptor-layout-cache.h"
+#include "nitro-frame/resources/resource-manager.h"
+#include "nitro-renderer/render-pipeline/deferred-pipeline.h"
+#include "nitro-rhi/rhi-device.h"
+#include "nitro-frame/view/view-system.h"
 #include "nitro-renderer/stage-outputs.h"
+#include "nitro-renderer/gpu-scene.h"
+#include "nitro-renderer/mesh-store.h"
+#include "nitro-renderer/material-store.h"
+#include "nitro-renderer/environment-store.h"
+
+#include <unordered_map>
 namespace nitro::renderer
 {
 
-    static SceneGraphResources importScene(frame::RenderGraphBuilder &b, const RendererDefaults &defaults, const ParticleSystem &particleSystem, const SceneRenderData *data)
+    static std::unique_ptr<IRenderPipeline> makePipeline(PipelineKind kind)
     {
-        SceneGraphResources r{};
-        if (!data)
+        switch (kind)
+        {
+        case PipelineKind::Deferred:
+            return std::make_unique<DeferredPipeline>();
+        }
+        throw std::runtime_error("unknown PipelineKind");
+    }
+
+    struct SceneRenderer::Impl
+    {
+        rhi::RHIDevice &device;
+        const rhi::DefaultSamplers &defaultSamplers;
+        RendererDefaults defaults;
+        rhi::DescriptorLayoutCache layoutCache;
+        rhi::PipelineCache pipelineCache;
+        frame::ResourceManager resourceManager;
+        frame::ViewSystem viewSystem;
+
+        ShaderLocator shaderLocator;
+        frame::RenderGraphExecutor renderGraphExecutor;
+        uint64_t lastSceneFrameNumber = UINT64_MAX;
+        std::unordered_map<frame::RenderViewHandle, std::unique_ptr<IRenderPipeline>, frame::RenderViewHandleHash> viewPipelineLookup;
+
+        ParticleSystem particleSystem;
+
+        GPUScene gpuScene;
+        MeshStore meshStore;
+        MaterialStore materialStore;
+        EnvironmentStore environmentStore;
+        Impl(rhi::RHIDevice &device, std::string shaderDir, bool isMetal)
+            : device(device), defaultSamplers(device.defaultSamplers()),
+              defaults(device),
+              layoutCache(device),
+              pipelineCache(device),
+              resourceManager(device),
+              viewSystem(resourceManager),
+              shaderLocator(shaderDir, isMetal),
+              meshStore(device),
+              materialStore(device),
+              environmentStore(device, pipelineCache, layoutCache, shaderLocator)
+        {
+        }
+        ~Impl()
+        {
+
+            for (auto &[handle, pipeline] : viewPipelineLookup)
+            {
+                viewSystem.destroyView(handle);
+            }
+            viewPipelineLookup.clear();
+        }
+
+        SceneGraphResources importScene(frame::RenderGraphBuilder &b, const GPUEnvironmentHandle environmentHandle)
+        {
+
+            SceneGraphResources r{};
+            auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
+            {
+                return h.isValid() ? b.importTexture(name, h) : frame::LogicalTextureHandle{};
+            };
+            auto imp = [&](const char *name, rhi::RHIBufferHandle h)
+            {
+                return h.isValid() ? b.importBuffer(name, h) : frame::LogicalBufferHandle{};
+            };
+            r.particle = particleSystem.declareResources(b);
+            r.defaults.ssaoNoise = impTexture("Scene/OcclusionNoise", defaults.ssaoNoise);
+            r.defaults.ssaoKernel = imp("Scene/OcclusionSampleBuffer", defaults.ssaoKernel);
+            r.defaults.ssaoKernelCount = defaults.ssaoKernelCount;
+            r.defaults.black = impTexture("Scene/Default/Black", defaults.black);
+            r.defaults.white = impTexture("Scene/Default/White", defaults.white);
+            r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
+            r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
+
+            r.vertices = imp("Scene/Vertices", meshStore.vertexHandle());
+            r.indices = imp("Scene/Indices", meshStore.indexHandle());
+            r.meshes = imp("Scene/Meshes", meshStore.descriptorHandle());
+            r.instances = b.createBuffer(gpuScene.instances);
+            r.meshInstanceCount = gpuScene.instanceCount;
+            r.materials = b.createBuffer(materialStore.materialBuffer());
+            r.materialTextureSet = materialStore.descriptorSet();
+            r.materialTextureLayout = materialStore.descriptorLayoutHandle();
+            r.lights = b.createBuffer(gpuScene.pointLights);
+            r.lightCount = gpuScene.pointLightCount;
+
+            const auto &environment = environmentStore.get(environmentHandle);
+            r.environment = impTexture("Scene/Environment", environment.cubemap);
+            r.irradiance = impTexture("Scene/Irradiance", environment.irradianceMap);
+            r.prefilter = impTexture("Scene/Prefilter", environment.prefilterMap);
+            r.brdfLUT = impTexture("Scene/BRDFLUT", environmentStore.brdfLUT());
+            r.prefilterMipCount = environment.prefilterMipCount;
+            r.environmentValid = environmentStore.contains(environmentHandle);
+
             return r;
-        auto imp = [&](const char *name, rhi::RHIBufferHandle h)
-        {
-            return h.isValid() ? b.importBuffer(name, h) : frame::LogicalBufferHandle{};
-        };
-        auto impTexture = [&](const char *name, rhi::RHITextureHandle h)
-        {
-            return h.isValid() ? b.importTexture(name, h) : frame::LogicalTextureHandle{};
-        };
-        r.vertices = imp("Scene/Vertices", data->vertexBuffer);
-        r.indices = imp("Scene/Indices", data->indexBuffer);
-        r.meshes = imp("Scene/Meshes", data->meshBuffer);
-        r.instances = imp("Scene/Instances", data->meshInstanceBuffer);
-        r.sceneInstanceIds = imp("Scene/SceneInstanceIds", data->sceneInstanceIdBuffer);
-        r.materials = imp("Scene/Materials", data->materialBuffer);
-        r.lights = imp("Scene/Lights", data->lightBuffer);
-
-        r.defaults.ssaoNoise = impTexture("Scene/OcclusionNoise", defaults.ssaoNoise);
-        r.defaults.ssaoKernel = imp("Scene/OcclusionSampleBuffer", defaults.ssaoKernel);
-        r.defaults.ssaoKernelCount = defaults.ssaoKernelCount;
-        r.defaults.black = impTexture("Scene/Default/Black", defaults.black);
-        r.defaults.white = impTexture("Scene/Default/White", defaults.white);
-        r.defaults.flatNormal = impTexture("Scene/Default/Normal", defaults.flatNormal);
-        r.defaults.hiZ = impTexture("Scene/Default/HiZ", defaults.hizPlaceholder);
-
-        if (data->environment.valid())
-        {
-            r.environment = impTexture("Scene/Environment", data->environment.environment);
-            r.irradiance = impTexture("Scene/Irradiance", data->environment.irradiance);
-            r.prefilter = impTexture("Scene/Prefilter", data->environment.prefiltered);
-            r.brdfLUT = impTexture("Scene/BRDFLUT", data->environment.brdfLut);
         }
+    };
 
-        r.particle = particleSystem.declareResources(b);
-        return r;
-    }
-    SceneRenderer::~SceneRenderer()
+    SceneRenderer::SceneRenderer(rhi::RHIDevice &device, std::string shaderDir, bool isMetal) : m_impl(std::make_unique<SceneRenderer::Impl>(device, shaderDir, isMetal)) {}
+    SceneRenderer::~SceneRenderer() = default;
+    GPUMeshHandle SceneRenderer::createMesh(const MeshDesc &desc)
     {
-        for (auto &[handle, pipeline] : m_viewPipelineLookup)
-        {
-            m_viewSystem.destroyView(handle);
-        }
-        m_viewPipelineLookup.clear();
+        return m_impl->meshStore.create(desc);
+    }
+    void SceneRenderer::destroyMesh(const GPUMeshHandle handle)
+    {
+        m_impl->meshStore.destroy(handle);
     }
 
-    frame::RenderViewHandle SceneRenderer::createView(const Extent2D &extent, std::unique_ptr<IRenderPipeline> pipeline)
+    GPUMaterialHandle SceneRenderer::createMaterial(const MaterialDesc &desc)
     {
-        assert(pipeline);
+        return m_impl->materialStore.create(desc);
+    }
 
-        auto viewHandle = m_viewSystem.createView(extent);
+    void SceneRenderer::destroyMaterial(const GPUMaterialHandle handle)
+    {
+        m_impl->materialStore.destroy(handle);
+    }
+    void SceneRenderer::updateMaterial(const GPUMaterialHandle handle, const MaterialDesc &desc)
+    {
+        m_impl->materialStore.update(handle, desc);
+    }
+    frame::RenderViewHandle SceneRenderer::createView(const Extent2D &extent, PipelineKind pipeline)
+    {
 
-        m_viewPipelineLookup[viewHandle] = std::move(pipeline);
+        auto viewHandle = m_impl->viewSystem.createView(extent);
+
+        m_impl->viewPipelineLookup[viewHandle] = makePipeline(pipeline);
 
         return viewHandle;
     }
 
-    void SceneRenderer::setViewPipeline(frame::RenderViewHandle view, std::unique_ptr<IRenderPipeline> pipeline)
+    void SceneRenderer::setViewPipeline(frame::RenderViewHandle view, PipelineKind pipeline)
     {
-        assert(pipeline);
-        auto it = m_viewPipelineLookup.find(view);
-        if (it == m_viewPipelineLookup.end())
+
+        auto it = m_impl->viewPipelineLookup.find(view);
+        if (it == m_impl->viewPipelineLookup.end())
             return;
 
-        m_viewSystem.resetView(view);
+        m_impl->viewSystem.resetView(view);
 
-        it->second = std::move(pipeline);
+        it->second = makePipeline(pipeline);
     }
 
     void SceneRenderer::resize(frame::RenderViewHandle view, const Extent2D &extent)
     {
-        m_viewSystem.resize(view, extent);
+        m_impl->viewSystem.resize(view, extent);
     }
 
     void SceneRenderer::destroyView(frame::RenderViewHandle view)
     {
-        m_viewPipelineLookup.erase(view);
-        m_viewSystem.destroyView(view);
+        m_impl->viewPipelineLookup.erase(view);
+        m_impl->viewSystem.destroyView(view);
     }
 
-    SceneFrameResult SceneRenderer::prepareFrame(const SceneRequest &req, const frame::FrameInfo &frameInfo)
+    GPUEnvironmentHandle SceneRenderer::createEnvironment(const EnvironmentDesc &desc)
     {
-        frame::RenderGraphBuilder graphBuilder{m_resourceManager};
+        return m_impl->environmentStore.create(desc);
+    }
+    void SceneRenderer::destroyEnvironment(const GPUEnvironmentHandle handle)
+    {
+        m_impl->environmentStore.destroy(handle);
+    }
 
-        assert(m_lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
-        SceneContext ctx{
-            .builder = graphBuilder,
-            .pipelines = m_pipelineCache,
-            .layouts = m_layoutCache,
-            .request = req,
-            .shaders = m_shaderLocator,
-            .samplers = m_defaultSamplers};
-        m_particleSystem.update(req.emitters, req.deltaTime, req.resetParticles);
-        if (m_sceneBuild)
-            m_sceneBuild(graphBuilder);
+    SceneFrameResult SceneRenderer::prepareFrame(const SceneSnapshot &snapshot, const FrameParams &frameInfo)
+    {
+        assert(m_impl->lastSceneFrameNumber != frameInfo.frameNumber && "Scene has prepared twice");
+        m_impl->meshStore.flush();
 
-        m_particleSystem.declare(ctx);
+        frame::RenderGraphBuilder graphBuilder{m_impl->resourceManager};
         frame::ResourceFrameInfo resourceFrameInfo{
-            .rhiFrame = frameInfo.frameIndex,
+            .rhiFrame = m_impl->device.getCurrentFrameIndex(),
             .viewFrame = uint32_t(frameInfo.frameNumber),
             .globalFrame = uint32_t(frameInfo.frameNumber),
             .viewHandle = frame::RenderViewHandle{}};
+        m_impl->materialStore.flush(m_impl->resourceManager, resourceFrameInfo);
+        m_impl->gpuScene.upload(m_impl->resourceManager, snapshot, resourceFrameInfo, m_impl->meshStore, m_impl->materialStore);
+
+        SceneContext ctx{
+            .builder = graphBuilder,
+            .pipelines = m_impl->pipelineCache,
+            .layouts = m_impl->layoutCache,
+            .snapshot = snapshot,
+            .shaders = m_impl->shaderLocator,
+            .samplers = m_impl->defaultSamplers,
+            .deltaTime = frameInfo.deltaTime,
+            .simulatedDeltaTime = frameInfo.simulationDeltaTime,
+            .time = frameInfo.time};
+        m_impl->particleSystem.update(snapshot.emitters, frameInfo.simulationDeltaTime, snapshot.emitterVersion);
+
+        m_impl->particleSystem.declare(ctx);
+
         frame::GraphExecuteInfo executeInfo{
             .cmd = frameInfo.cmd,
             .view = nullptr,
             .frameInfo = resourceFrameInfo,
             .timer = frameInfo.timer};
-        m_renderGraphExecutor.prepare(graphBuilder, m_resourceManager, executeInfo);
-        m_renderGraphExecutor.run(graphBuilder, executeInfo);
-        SceneFrameResult result;
-        result.stats.particle = m_particleSystem.readback(m_resourceManager, resourceFrameInfo);
 
-        m_lastSceneFrameNumber = frameInfo.frameNumber;
+        m_impl->renderGraphExecutor.prepare(graphBuilder, m_impl->resourceManager, executeInfo);
+        m_impl->renderGraphExecutor.run(graphBuilder, executeInfo);
+        SceneFrameResult result;
+        result.stats.particle = m_impl->particleSystem.readback(m_impl->resourceManager, resourceFrameInfo);
+
+        m_impl->lastSceneFrameNumber = frameInfo.frameNumber;
 
         return result;
     }
-    RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const frame::FrameInfo &frameInfo)
+
+    RenderResult SceneRenderer::render(frame::RenderViewHandle view, const RenderRequest &request, const FrameParams &frameParams)
     {
 
-        assert(m_lastSceneFrameNumber == frameInfo.frameNumber && "render() called before prepareFrame() this frame");
-        auto it = m_viewPipelineLookup.find(view);
+        assert(m_impl->lastSceneFrameNumber == frameParams.frameNumber && "render() called before prepareFrame() this frame");
+        auto it = m_impl->viewPipelineLookup.find(view);
 
-        assert(it != m_viewPipelineLookup.end() && "View not found");
+        assert(it != m_impl->viewPipelineLookup.end() && "View not found");
 
         auto pipeline = it->second.get();
 
         RenderResult result;
-        result.output = m_viewSystem.render(view, frameInfo, [&](frame::RenderGraphBuilder &builder, const frame::RenderView &renderView)
-                                            {
-         RenderContext ctx{
-            .builder = builder,
-            .view = renderView,
-            .request = request,
-            .pipelines = m_pipelineCache,
-            .layouts = m_layoutCache,
-            .shaders = m_shaderLocator,
-            .scene = importScene(builder, m_defaults,m_particleSystem,request.sceneData),
-            .samplers = m_defaultSamplers
-         };
 
-         pipeline->declare(ctx);
-        
+        frame::FrameInfo frameInfo{
+            .cmd = frameParams.cmd,
+            .frameIndex = m_impl->device.getCurrentFrameIndex(),
+            .frameNumber = frameParams.frameNumber,
+            .timer = frameParams.timer};
+        result.output = m_impl->viewSystem.render(view, frameInfo, [&](frame::RenderGraphBuilder &builder, const frame::RenderView &renderView)
+                                                  {
+                                                      RenderContext ctx{
+                                                          .builder = builder,
+                                                          .view = renderView,
+                                                          .request = request,
+                                                          .pipelines = m_impl->pipelineCache,
+                                                          .layouts = m_impl->layoutCache,
+                                                          .shaders = m_impl->shaderLocator,
+                                                          .scene = m_impl->importScene(builder, request.lighting.environment),
+                                                          .samplers = m_impl->defaultSamplers,
+                                                          .deltaTime = frameParams.deltaTime,
+                                                          .time = frameParams.time};
 
-         pipeline->readback({
-            .resources = m_resourceManager,
-            .view = ctx.view.handle,
-            .frame = {
-                .rhiFrame = frameInfo.frameIndex,
-                .viewFrame = ctx.view.frameIdx,
-                .viewHandle = ctx.view.handle
-            }
-         }, result.stats);
+                                                      pipeline->declare(ctx);
 
+                                                      pipeline->readback({.resources = m_impl->resourceManager,
+                                                                          .view = ctx.view.handle,
+                                                                          .frame = {
+                                                                              .rhiFrame = frameInfo.frameIndex,
+                                                                              .viewFrame = ctx.view.frameIdx,
+                                                                              .viewHandle = ctx.view.handle}},
+                                                                         result.stats);
 
-       return builder.blackboard().get<SceneColor>().texture; });
+                                                      auto &output = builder.blackboard().get<RenderPipelineOutput>();
+
+                                                      if (!request.extension || output.isDebugView)
+                                                          return output.color;
+
+                                                      ExtensionPassContext extensionCtx{
+                                                          .builder = builder,
+                                                          .pipelineCache = ctx.pipelines,
+                                                          .layoutCache = ctx.layouts,
+                                                          .samplers = m_impl->defaultSamplers,
+                                                          .color = output.color,
+                                                          .colorFormat = m_impl->resourceManager.info(builder.get(output.color)->physicalHandle).descriptor.format,
+                                                          .depth = output.depth,
+                                                          .depthFormat = m_impl->resourceManager.info(builder.get(output.depth)->physicalHandle).descriptor.format,
+                                                          .extent = ctx.view.size,
+                                                          .camera = request.camera,
+                                                      };                                                     
+                                                
+                                                return request.extension(extensionCtx); });
 
         return result;
     }

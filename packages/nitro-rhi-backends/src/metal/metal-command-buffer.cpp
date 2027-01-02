@@ -5,7 +5,6 @@
 #include <nitro-rhi-backends/metal/metal-buffer.h>
 #include <nitro-rhi-backends/metal/metal-texture.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-set.h>
-#include <nitro-rhi-backends/metal/metal-render-pass.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-layout.h>
 #include <nitro-rhi-backends/metal/metal-compute-pipeline.h>
 
@@ -23,52 +22,6 @@ namespace nitro::rhi::metal
 
     void MetalCommandBuffer::beginRendering(const RenderingDesc &) { assert(false && "beginRendering: Metal implementation lands in card 5"); }
     void MetalCommandBuffer::endRendering() { assert(false && "endRendering: Metal implementation lands in card 5"); }
-    void MetalCommandBuffer::beginRenderPass(const RHIRenderPassDesc &desc)
-    {
-        rpd = MTL::RenderPassDescriptor::alloc()->init();
-
-        rpd->colorAttachments()->object(0)->setTexture(
-            swapchain->currentDrawable->texture());
-        rpd->colorAttachments()->object(0)->setLoadAction(MTL::LoadActionClear);
-        rpd->colorAttachments()->object(0)->setStoreAction(MTL::StoreActionStore);
-        rpd->colorAttachments()->object(0)->setClearColor(
-            MTL::ClearColor(desc.clearColor[0], desc.clearColor[1],
-                            desc.clearColor[2], desc.clearColor[3]));
-
-        rpd->depthAttachment()->setTexture(swapchain->depthTexture->texture);
-        rpd->depthAttachment()->setLoadAction(MTL::LoadActionClear);
-        rpd->depthAttachment()->setStoreAction(MTL::StoreActionDontCare);
-        rpd->depthAttachment()->setClearDepth(desc.clearDepth);
-
-        encoder = commandBuffer->renderCommandEncoder(rpd);
-    }
-    void MetalCommandBuffer::beginRenderPass(RHIRenderPass *renderPass)
-    {
-        MetalRenderPass *metalRenderPass = reinterpret_cast<MetalRenderPass *>(renderPass);
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-            m_computeEncoder = nullptr;
-        }
-        encoder = commandBuffer->renderCommandEncoder(metalRenderPass->renderPassDescriptor);
-        encoder->setDepthBias(metalRenderPass->depthBiasConstant, metalRenderPass->depthBiasSlopScale, metalRenderPass->depthBiasSlopScale);
-    }
-    void MetalCommandBuffer::endRenderPass()
-    {
-
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-
-            m_computeEncoder = nullptr;
-        }
-        if (encoder)
-        {
-            encoder->endEncoding();
-
-            encoder = nullptr;
-        }
-    }
 
     void MetalCommandBuffer::setViewPort(const RHIViewport &viewport)
     {
@@ -122,16 +75,18 @@ namespace nitro::rhi::metal
         m_computeEncoder->setComputePipelineState(computePipeline->pipelineState);
         m_computePipeline = computePipeline;
     }
-    void MetalCommandBuffer::bindVertexBuffer(RHIBuffer *buffer)
+    void MetalCommandBuffer::bindVertexBuffer(RHIBuffer *buffer, size_t offset)
     {
         MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
-        encoder->setVertexBuffer(metalBuffer->buffer, NS::UInteger(0), NS::UInteger(0));
+        encoder->setVertexBuffer(metalBuffer->buffer, NS::UInteger(offset), NS::UInteger(0));
     }
 
-    void MetalCommandBuffer::bindIndexBuffer(RHIBuffer *buffer)
+    void MetalCommandBuffer::bindIndexBuffer(RHIBuffer *buffer, size_t offset, IndexType type)
     {
         MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
         m_currentIndexBuffer = metalBuffer;
+        m_currentIndexOffset = offset;
+        m_currentIndextype = type;
     }
 
     void MetalCommandBuffer::bindUniformBuffer(RHIBuffer *buffer, uint32_t binding)
@@ -236,7 +191,21 @@ namespace nitro::rhi::metal
             m_computeEncoder->setTexture(texture, MetalDescriptorSet::s_getMetalTextureBinding(mainBinding, binding));
         }
     }
-    void MetalCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount)
+    static MTL::IndexType convertToIndexType(IndexType type)
+    {
+        switch (type)
+        {
+        case IndexType::UInt16:
+            return MTL::IndexTypeUInt16;
+
+        case IndexType::UInt32:
+            return MTL::IndexTypeUInt32;
+        }
+
+        assert(false && "Unhandled IndexType");
+        return MTL::IndexTypeUInt32;
+    }
+    void MetalCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset)
     {
         if (!m_pipeline)
         {
@@ -246,12 +215,16 @@ namespace nitro::rhi::metal
         m_FrameStats.drawCalls += 1;
         m_FrameStats.triangles += indexCount / 3;
 
+        assert(false && "Need to work on offset calculation for index buffer");
+
         encoder->drawIndexedPrimitives(m_pipeline->topology,
                                        NS::UInteger(indexCount),
-                                       MTL::IndexTypeUInt32,
+                                       convertToIndexType(m_currentIndextype),
                                        m_currentIndexBuffer->buffer,
-                                       NS::UInteger(0),
-                                       NS::UInteger(instanceCount));
+                                       NS::UInteger(firstIndex),
+                                       NS::UInteger(instanceCount),
+                                       NS::Integer(vertexOffset),
+                                       NS::UInteger(0));
     }
     void MetalCommandBuffer::dispatch(uint32_t x, uint32_t y, uint32_t z)
     {
@@ -333,6 +306,9 @@ namespace nitro::rhi::metal
             m_computeEncoder->endEncoding();
             m_computeEncoder = nullptr;
         }
+
+        if (metalTexture->mipLevels <= 1)
+            return;
         MTL::BlitCommandEncoder *blitCommandEncoder = commandBuffer->blitCommandEncoder();
 
         blitCommandEncoder->generateMipmaps(metalTexture->texture);
@@ -351,37 +327,6 @@ namespace nitro::rhi::metal
             encoder->endEncoding();
             encoder = nullptr;
         }
-    }
-
-    void MetalCommandBuffer::copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer)
-    {
-        MetalTexture *metalTexture = reinterpret_cast<MetalTexture *>(texture);
-        MetalBuffer *metalBuffer = reinterpret_cast<MetalBuffer *>(buffer);
-
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-            m_computeEncoder = nullptr;
-        }
-        if (encoder)
-        {
-            encoder->endEncoding();
-            encoder = nullptr;
-        }
-
-        MTL::BlitCommandEncoder *blitEncoder = commandBuffer->blitCommandEncoder();
-
-        blitEncoder->copyFromTexture(
-            metalTexture->texture,
-            0,
-            0,
-            MTL::Origin::Make(0, 0, 0),
-            MTL::Size::Make(metalTexture->width, metalTexture->height, 1),
-            metalBuffer->buffer,
-            0,
-            16,
-            16);
-        blitEncoder->endEncoding();
     }
 
     void MetalCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
@@ -462,6 +407,10 @@ namespace nitro::rhi::metal
             }
         }
         blitEncoder->endEncoding();
+    }
+    void MetalCommandBuffer::emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions)
+    {
+        assert(false && "Not yet implemented");
     }
 
     RHIDescriptorSet *MetalCommandBuffer::allocateDescriptorSet(RHIDescriptorLayout *layout)

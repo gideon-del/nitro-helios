@@ -87,7 +87,8 @@ namespace nitro::rhi::vulkan
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         bufferInfo.size = (VkDeviceSize)desc.size;
         bufferInfo.usage = convertToBufferUsage(desc.usage);
-
+        if (desc.initialData && desc.storage == BufferDesc::StorageMode::GPU)
+            bufferInfo.usage |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         VmaAllocationInfo info{};
         checkVkResult(vmaCreateBuffer(
             m_device->allocator,

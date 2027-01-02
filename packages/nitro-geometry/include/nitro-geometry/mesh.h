@@ -4,7 +4,8 @@
 #include <string>
 namespace nitro::geometry
 {
-    struct Mesh
+
+        struct Mesh
     {
 
         std::vector<Vertex> vertices;

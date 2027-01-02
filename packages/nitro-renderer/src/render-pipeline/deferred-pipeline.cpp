@@ -76,9 +76,9 @@ namespace nitro::renderer
             return GBufferView::Albedo;
         }
 
-        void publish(RenderContext &ctx, frame::LogicalTextureHandle output)
+        void publish(RenderContext &ctx, RenderPipelineOutput output)
         {
-            ctx.builder.blackboard().add<SceneColor>().texture = output;
+            ctx.builder.blackboard().add<RenderPipelineOutput>(output);
         }
 
         bool isGBufferView(PipelineSettings::DebugMode m) { return m >= PipelineSettings::DebugMode::Depth && m <= PipelineSettings::DebugMode::WorldPosition; }
@@ -183,7 +183,7 @@ namespace nitro::renderer
 
         auto cascadeData = computeCascades(
             ctx.request.camera,
-            ctx.request.sceneData->directionalLight.direction,
+            ctx.request.lighting.sun.direction,
             ctx.request.pipelineSettings.shadow);
         ShadowCascadeOutput shadowOutput;
         shadowOutput.data = cascadeData;
@@ -204,17 +204,30 @@ namespace nitro::renderer
         auto depthOutput = addDepthPrepass(ctx, cull);
         addHiZBuildPass(ctx, depthOutput.depth, {.texture = hizTemporal.current, .mipCount = mipCount});
 
+        RenderPipelineOutput output;
+        output.depth = depthOutput.depth;
+        output.isDebugView = true;
         if (mode == PipelineSettings::DebugMode::HiZ)
-            return publish(ctx, addDebugViewPass(ctx, hizTemporal.previous, GBufferView::HiZ, float(ctx.request.pipelineSettings.hizMip), mipCount).output);
+        {
+            output.color = addDebugViewPass(ctx, hizTemporal.previous, GBufferView::HiZ, float(ctx.request.pipelineSettings.hizMip), mipCount).output;
+            return publish(ctx, output);
+        };
         if (mode == PipelineSettings::DebugMode::Depth)
-            return publish(ctx, addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output);
+        {
+
+            output.color = addDebugViewPass(ctx, depthOutput.depth, GBufferView::Depth).output;
+            return publish(ctx, output);
+        }
 
         auto tile = addTileLightCullPass(ctx, depthOutput.depth);
 
         auto gbuf = addGBufferPass(ctx, cull, depthOutput);
 
         if (isGBufferView(mode))
-            return publish(ctx, addDebugViewPass(ctx, pick(gbuf, mode), toGBufferView(mode)).output);
+        {
+            output.color = addDebugViewPass(ctx, pick(gbuf, mode), toGBufferView(mode)).output;
+            return publish(ctx, output);
+        }
 
         auto ambientOutput = addAmbientOcclusionPass(ctx, gbuf);
         auto blurOutput = addBilateralBlurPass(ctx, {.source = ambientOutput.output,
@@ -225,7 +238,10 @@ namespace nitro::renderer
         auto lightOutput = addDeferredLightingPass(ctx, gbuf, shadowOutput, blurOutput, tile);
 
         if (isDataView(mode))
-            return publish(ctx, addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output);
+        {
+            output.color = addDebugViewPass(ctx, lightOutput.sceneColor, GBufferView::Albedo).output;
+            return publish(ctx, output);
+        };
 
         auto sceneColor = lightOutput.sceneColor;
 
@@ -236,7 +252,7 @@ namespace nitro::renderer
 
         rhi::TextureDesc outputDesc;
         outputDesc.format = rhi::TextureDesc::ImageFormat::ColorSRGB8;
-        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
+        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::CopySrc;
 
         auto outputTex = createPersistentOutputTexture(ctx, "Output Texture", outputDesc);
 
@@ -250,7 +266,10 @@ namespace nitro::renderer
         {
             addTonemapPass(ctx, {sceneColor, bloomColor, exposureTex}, outputTex);
         }
-        publish(ctx, outputTex);
+
+        output.color = outputTex;
+        output.isDebugView = false;
+        publish(ctx, output);
     }
 
     void DeferredPipeline::readback(const ReadbackContext &ctx, ViewStats &stats)

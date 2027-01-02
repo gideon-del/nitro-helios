@@ -24,7 +24,10 @@ namespace nitro::rhi
     enum class UploadUsage
     {
         Uniform,
-        Storage
+        Storage,
+        Index,
+        Vertex,
+        CopySrc
     };
 
     class RHIDevice;

@@ -132,7 +132,14 @@ namespace nitro::rhi::metal
                                                      NS::UInteger(width),
                                                      NS::UInteger(height));
             auto bytePerPixel = getImageFormatSize(desc.format);
+            // untested, card 5
             texture->replaceRegion(region, NS::UInteger(0), desc.initialData, NS::UInteger(width * bytePerPixel));
+
+            auto *cmd = m_device->createCommandBuffer();
+
+            cmd->generateMipmaps(this);
+
+            m_device->endCommandBuffer(cmd);
         }
         if (!hasTextureUsageFlag(desc.usage, TextureDesc::Usage::DepthStencil))
         {

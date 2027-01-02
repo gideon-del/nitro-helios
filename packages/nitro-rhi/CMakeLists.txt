@@ -11,7 +11,7 @@ find_package(glm REQUIRED)
 
 
 target_include_directories(nitro-rhi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(nitro-rhi PUBLIC glm::glm imgui-core nitro-core)
+target_link_libraries(nitro-rhi PUBLIC glm::glm  nitro-core)
 
 if(NITRO_BUILD_TESTS)
 

@@ -56,8 +56,7 @@ namespace nitro::frame
 
     struct ResourceVersion
     {
-        std::optional<int> producer{
-            std::nullopt};
+        std::optional<int> producer{std::nullopt};
         std::vector<int> consumers;
     };
 

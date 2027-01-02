@@ -19,7 +19,7 @@ namespace nitro::renderer
     {
         rhi::TextureDesc outputDesc;
         outputDesc.format = rhi::TextureDesc::ImageFormat::ColorRGBA8;
-        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
+        outputDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead | rhi::TextureDesc::Usage::CopySrc;
 
         frame::GPUResourceOptions outputOptions;
         outputOptions.scope = frame::ResourceScope::View;
@@ -27,7 +27,7 @@ namespace nitro::renderer
         outputOptions.lifetime = frame::ResourceLifetimeType::Persistent;
         outputOptions.instanceType = frame::ResourceInstanceType::Single;
 
-        auto outputHandle = ctx.builder.createTexture("Depth Debug", outputDesc, frame::ResourceSize::textureViewRelative(), outputOptions);
+        auto outputHandle = ctx.builder.createTexture("Debug View", outputDesc, frame::ResourceSize::textureViewRelative(), outputOptions);
 
         auto sourceHandle = source;
 

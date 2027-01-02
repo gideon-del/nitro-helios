@@ -5,11 +5,11 @@
 #include <nitro-rhi-backends/vulkan/vulkan-buffer.h>
 #include <nitro-rhi-backends/vulkan/vulkan-texture.h>
 #include <nitro-rhi-backends/vulkan/vulkan-utils.h>
-#include <nitro-rhi-backends/vulkan/vulkan-render-pass.h>
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-set.h>
 #include <nitro-rhi-backends/vulkan/vulkan-compute-pipeline.h>
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
+#include "nitro-core/logs/logs.h"
 namespace nitro::rhi::vulkan
 {
 
@@ -176,116 +176,6 @@ namespace nitro::rhi::vulkan
         vkCmdEndRendering(cmd);
     }
 
-    void VulkanCommandBuffer::beginRenderPass(const RHIRenderPassDesc &desc)
-    {
-
-        discard(*swapchain->backBuffers[m_imageIdx]);
-        TextureBarrier textureBarrier;
-        textureBarrier.texture = swapchain->backBuffers[m_imageIdx];
-        textureBarrier.to = ResourceState::RenderTarget;
-
-        TextureBarrier depthTextureBarrier;
-        depthTextureBarrier.texture = swapchain->depthTexture;
-        depthTextureBarrier.to = ResourceState::DepthWrite;
-        barrier({{textureBarrier, depthTextureBarrier}});
-
-        VkRenderingAttachmentInfo colorAttachment{};
-        colorAttachment.sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-
-        colorAttachment.imageView = swapchain->backBuffers[m_imageIdx]->imageView;
-
-        colorAttachment.imageLayout =
-            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        colorAttachment.loadOp =
-            VK_ATTACHMENT_LOAD_OP_CLEAR;
-
-        colorAttachment.storeOp =
-            VK_ATTACHMENT_STORE_OP_STORE;
-
-        colorAttachment.clearValue.color =
-            {{desc.clearColor[0], desc.clearColor[1], desc.clearColor[2], desc.clearColor[3]}};
-
-        VkRenderingAttachmentInfo depthAttachment{};
-        depthAttachment.sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-
-        depthAttachment.imageView =
-            swapchain->depthTexture->imageView;
-
-        depthAttachment.imageLayout =
-            convertResourceStateToImageLayout(ResourceState::DepthWrite);
-
-        depthAttachment.loadOp =
-            VK_ATTACHMENT_LOAD_OP_CLEAR;
-
-        depthAttachment.storeOp =
-            VK_ATTACHMENT_STORE_OP_STORE;
-
-        depthAttachment.clearValue.depthStencil =
-            {desc.clearDepth, 0};
-        VkRenderingInfo renderingInfo{};
-        renderingInfo.sType =
-            VK_STRUCTURE_TYPE_RENDERING_INFO;
-
-        renderingInfo.renderArea.extent =
-            swapchain->extent;
-
-        renderingInfo.layerCount = 1;
-
-        renderingInfo.colorAttachmentCount = 1;
-        renderingInfo.pColorAttachments =
-            &colorAttachment;
-
-        renderingInfo.pDepthAttachment =
-            &depthAttachment;
-
-        vkCmdBeginRendering(cmd, &renderingInfo);
-    };
-    void VulkanCommandBuffer::beginRenderPass(RHIRenderPass *renderPass)
-    {
-        VulkanRenderPass *vulkanRenderPass = reinterpret_cast<VulkanRenderPass *>(renderPass);
-
-        for (auto texture : vulkanRenderPass->colorTextures)
-        {
-            const auto &state = texture->state();
-
-            auto resolvedRange = TextureSubresource::all().resolve(state.mipCount(), state.layerCount());
-
-            assert(state.isRangeIn(ResourceState::RenderTarget,
-                                   resolvedRange.baseMip,
-                                   resolvedRange.mipCount,
-                                   resolvedRange.baseLayer,
-                                   resolvedRange.layerCount) &&
-                   "barrier to RenderTarget before begining a render pass");
-        }
-
-        if (vulkanRenderPass->depthTexture)
-        {
-
-            const auto &state = vulkanRenderPass->depthTexture->state();
-
-            auto resolvedRange = TextureSubresource::all().resolve(state.mipCount(), state.layerCount());
-
-            assert(state.isRangeIn(vulkanRenderPass->depthState,
-                                   resolvedRange.baseMip,
-                                   resolvedRange.mipCount,
-                                   resolvedRange.baseLayer,
-                                   resolvedRange.layerCount) &&
-                   "barrier to DepthState before begining a render pass");
-        }
-
-        vkCmdBeginRendering(cmd, &vulkanRenderPass->renderingInfo);
-
-        m_activeRenderPass = vulkanRenderPass;
-    }
-    void VulkanCommandBuffer::endRenderPass()
-    {
-        vkCmdEndRendering(cmd);
-
-        m_activeRenderPass = nullptr;
-    }
     void VulkanCommandBuffer::bindPipeline(RHIPipeline *pipeline)
     {
         VulkanPipeline *vulkanPipeline = reinterpret_cast<VulkanPipeline *>(pipeline);
@@ -335,19 +225,28 @@ namespace nitro::rhi::vulkan
             VK_STENCIL_FRONT_AND_BACK,
             reference);
     }
-    void VulkanCommandBuffer::bindVertexBuffer(RHIBuffer *buffer)
+    void VulkanCommandBuffer::bindVertexBuffer(RHIBuffer *buffer, size_t offset)
     {
         VulkanBuffer *vertexBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
 
-        VkDeviceSize offset[] = {0};
-        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer->buffer, offset);
+        VkDeviceSize deviceSize[] = {offset};
+        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer->buffer, deviceSize);
     }
-    void VulkanCommandBuffer::bindIndexBuffer(RHIBuffer *buffer)
+    void VulkanCommandBuffer::bindIndexBuffer(RHIBuffer *buffer, size_t offset, IndexType type)
     {
         VulkanBuffer *indexBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
 
-        VkDeviceSize offset[] = {0};
-        vkCmdBindIndexBuffer(cmd, indexBuffer->buffer, 0, VK_INDEX_TYPE_UINT32);
+        auto indexType = VK_INDEX_TYPE_UINT32;
+        switch (type)
+        {
+        case IndexType::UInt16:
+            indexType = VK_INDEX_TYPE_UINT16;
+            break;
+        case IndexType::UInt32:
+            indexType = VK_INDEX_TYPE_UINT32;
+            break;
+        }
+        vkCmdBindIndexBuffer(cmd, indexBuffer->buffer, offset, indexType);
     }
 
     void VulkanCommandBuffer::bindDescriptorSet(RHIDescriptorSet *set, uint32_t binding)
@@ -411,7 +310,7 @@ namespace nitro::rhi::vulkan
             1,
             sizeof(VkDrawIndirectCommand));
     }
-    void VulkanCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount)
+    void VulkanCommandBuffer::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset)
     {
         m_FrameStats.triangles += indexCount / 3;
         m_FrameStats.drawCalls += 1;
@@ -419,8 +318,8 @@ namespace nitro::rhi::vulkan
             cmd,
             indexCount,
             instanceCount,
-            0,
-            0,
+            firstIndex,
+            vertexOffset,
             0);
     }
     void VulkanCommandBuffer::dispatchIndirect(RHIBuffer *indirectBuffer, size_t offset)
@@ -448,6 +347,7 @@ namespace nitro::rhi::vulkan
     };
     void VulkanCommandBuffer::present()
     {
+        assert(swapchain && "present() needs a swapchain");
 
         TextureBarrier textureBarrier;
         textureBarrier.texture = swapchain->backBuffers[m_imageIdx];
@@ -455,23 +355,11 @@ namespace nitro::rhi::vulkan
 
         barrier({{textureBarrier}});
 
-        checkVkResult(vkEndCommandBuffer(cmd), "Command Buffer not ended");
-        ;
+        PresentSync sync{
+            .wait = imageAvailable,
+            .signal = swapchain->renderFinished[m_imageIdx]};
+        submitFrame(&sync);
 
-        VkSubmitInfo submitInfo{};
-        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submitInfo.waitSemaphoreCount = 1;
-        submitInfo.pWaitSemaphores = &imageAvailable;
-        VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-        submitInfo.pWaitDstStageMask = waitStages;
-        submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &swapchain->renderFinished[m_imageIdx];
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers = &cmd;
-
-        checkVkResult(vkQueueSubmit(m_device->graphicsQueue, 1, &submitInfo,
-                                    inFlight),
-                      "Queue submit failed");
         VkPresentInfoKHR presentInfo{};
 
         presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -480,32 +368,44 @@ namespace nitro::rhi::vulkan
         presentInfo.pWaitSemaphores = &swapchain->renderFinished[m_imageIdx];
         presentInfo.waitSemaphoreCount = 1;
         presentInfo.pImageIndices = &m_imageIdx;
-        VkResult presentResult = vkQueuePresentKHR(m_device->presentQueue, &presentInfo);
+        VkResult presentResult = vkQueuePresentKHR(m_device->graphicsQueue, &presentInfo);
 
-        // uint64_t timestamps[2];
-
-        // vkGetQueryPoolResults(
-        //     m_device->device,
-        //     m_device->queryPool,
-        //     0,
-        //     2,
-        //     sizeof(timestamps),
-        //     timestamps,
-        //     sizeof(uint64_t),
-        //     VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT
-
-        // );
-
-        // float gpuMs = (timestamps[1] - timestamps[0]) * m_device->timestampPeriod / 1e6f;
-        // std::cout << "Main Pass: " << gpuMs << " ms" << std::endl;
         if (presentResult == VK_ERROR_OUT_OF_DATE_KHR ||
             presentResult == VK_SUBOPTIMAL_KHR)
         {
-            swapchain->resize(
+            swapchain->requestResize(
                 m_device->surface->getWidth(),
                 m_device->surface->getHeight());
         }
     }
+    void VulkanCommandBuffer::submitFrame(const PresentSync *sync)
+    {
+
+        checkVkResult(vkEndCommandBuffer(cmd), "Command Buffer not ended");
+
+        VkSubmitInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+
+        info.commandBufferCount = 1;
+        info.pCommandBuffers = &cmd;
+        VkPipelineStageFlags waitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
+
+        if (sync)
+        {
+            info.waitSemaphoreCount = 1;
+            info.pWaitSemaphores = &sync->wait;
+            info.pWaitDstStageMask = waitStages;
+            info.signalSemaphoreCount = 1;
+            info.pSignalSemaphores = &sync->signal;
+        }
+
+        checkVkResult(vkQueueSubmit(m_device->graphicsQueue, 1, &info,
+                                    inFlight),
+                      "Queue submit failed");
+
+        m_submitted = true;
+    }
+
     void VulkanCommandBuffer::bindUniformBuffer(RHIBuffer *buffer, uint32_t binding)
     {
     }
@@ -580,9 +480,9 @@ namespace nitro::rhi::vulkan
 
     void VulkanCommandBuffer::generateMipmaps(RHITexture *texture)
     {
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
+        VulkanTexture *vulkanTexture = static_cast<VulkanTexture *>(texture);
         int i = 1;
-        int totalLayer = vulkanTexture->isCubeMap() ? 6 : 1;
+        int totalLayer = (int)vulkanTexture->state().layerCount();
         if (vulkanTexture->mipmapLevels <= 1)
             return;
 
@@ -651,35 +551,6 @@ namespace nitro::rhi::vulkan
         textureBarrier.to = ResourceState::ShaderRead;
         textureBarrier.range = TextureSubresource::all();
         barrier({{textureBarrier}});
-    }
-
-    void VulkanCommandBuffer::copyTextureToBuffer(RHITexture *texture, RHIBuffer *buffer)
-    {
-        VulkanBuffer *vulkanBuffer = reinterpret_cast<VulkanBuffer *>(buffer);
-        VulkanTexture *vulkanTexture = reinterpret_cast<VulkanTexture *>(texture);
-
-        VkBufferImageCopy2 region{};
-        region.sType = VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2;
-        region.bufferImageHeight = vulkanTexture->height;
-        region.bufferOffset = 0;
-        region.bufferRowLength = 0;
-        region.imageExtent = {1, 1, 1};
-        region.imageSubresource.aspectMask = vulkanTexture->imageAspect;
-        region.imageSubresource.baseArrayLayer = 0;
-        region.imageSubresource.layerCount = 1;
-        region.imageSubresource.mipLevel = 0;
-
-        VkCopyImageToBufferInfo2 bufferInfo{};
-        bufferInfo.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2;
-        bufferInfo.srcImage = vulkanTexture->image;
-        bufferInfo.srcImageLayout = convertResourceStateToImageLayout(ResourceState::CopySrc);
-        bufferInfo.regionCount = 1;
-        bufferInfo.pRegions = &region;
-        bufferInfo.dstBuffer = vulkanBuffer->buffer;
-
-        vkCmdCopyImageToBuffer2(
-            cmd,
-            &bufferInfo);
     }
 
     void VulkanCommandBuffer::fillBuffer(RHIBuffer *buffer, size_t offset, size_t size, uint32_t value)
@@ -822,17 +693,14 @@ namespace nitro::rhi::vulkan
         vkCmdPipelineBarrier2(cmd, &dependencyInfo);
     }
 
-    void VulkanCommandBuffer::emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
+    static std::vector<VkBufferImageCopy2> toVkCopies(const VulkanTexture &texture, std::span<const BufferTextureCopy> regions)
     {
-        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(dst);
-        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(src);
+
         std::vector<VkBufferImageCopy2> bufferImageCopies;
-
         bufferImageCopies.reserve(regions.size());
-
         for (auto &region : regions)
         {
-            auto resolvedRange = region.range.resolve(vkTexture.mipmapLevels, vkTexture.totalLayers);
+            auto resolvedRange = region.range.resolve(texture.mipmapLevels, texture.totalLayers);
 
             VkBufferImageCopy2 bufferImageCopy{};
 
@@ -842,13 +710,21 @@ namespace nitro::rhi::vulkan
             bufferImageCopy.bufferOffset = region.bufferOffset;
             bufferImageCopy.imageExtent = convertToVkExtent3D(region.imageExtent);
             bufferImageCopy.imageOffset = convertToVkOffset3D(region.imageOffset);
-            bufferImageCopy.imageSubresource.aspectMask = vkTexture.imageAspect;
+            bufferImageCopy.imageSubresource.aspectMask = texture.imageAspect;
             bufferImageCopy.imageSubresource.mipLevel = resolvedRange.baseMip;
             bufferImageCopy.imageSubresource.baseArrayLayer = resolvedRange.baseLayer;
             bufferImageCopy.imageSubresource.layerCount = resolvedRange.layerCount;
 
             bufferImageCopies.push_back(bufferImageCopy);
         }
+
+        return bufferImageCopies;
+    }
+    void VulkanCommandBuffer::emitCopyBufferToTexture(RHIBuffer &src, RHITexture &dst, std::span<const BufferTextureCopy> regions)
+    {
+        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(dst);
+        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(src);
+        std::vector<VkBufferImageCopy2> bufferImageCopies = toVkCopies(vkTexture, regions);
 
         VkCopyBufferToImageInfo2 copyInfo{};
 
@@ -860,6 +736,23 @@ namespace nitro::rhi::vulkan
         copyInfo.dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 
         vkCmdCopyBufferToImage2(cmd, &copyInfo);
+    }
+    void VulkanCommandBuffer::emitCopyTextureToBuffer(RHITexture &src, RHIBuffer &dst, std::span<const BufferTextureCopy> regions)
+    {
+        VulkanTexture &vkTexture = static_cast<VulkanTexture &>(src);
+        VulkanBuffer &vkBuffer = static_cast<VulkanBuffer &>(dst);
+        std::vector<VkBufferImageCopy2> bufferImageCopies = toVkCopies(vkTexture, regions);
+
+        VkCopyImageToBufferInfo2 copyInfo{};
+
+        copyInfo.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2;
+        copyInfo.srcImage = vkTexture.image;
+        copyInfo.dstBuffer = vkBuffer.buffer;
+        copyInfo.regionCount = static_cast<uint32_t>(bufferImageCopies.size());
+        copyInfo.pRegions = bufferImageCopies.data();
+        copyInfo.srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+
+        vkCmdCopyImageToBuffer2(cmd, &copyInfo);
     }
 
     RHIDescriptorSet *VulkanCommandBuffer::allocateDescriptorSet(RHIDescriptorLayout *layout)

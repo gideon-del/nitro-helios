@@ -30,8 +30,11 @@ namespace nitro::rhi::metal
         //     &m_viewScale.y);
     };
 
-    void MetalSwapchain::resize(uint32_t newWidth, uint32_t newHeight)
+    void MetalSwapchain::requestResize(uint32_t newWidth, uint32_t newHeight)
+
     {
+
+        assert(false && "Pending rewrite");
         if (newWidth == 0 || newHeight == 0)
             return;
         width = newWidth;
@@ -46,7 +49,6 @@ namespace nitro::rhi::metal
         depthTexture = static_cast<MetalTexture *>(m_device->resolve(m_device->create(depthTextureDesc)));
         layer->setDrawableSize(
             CGSizeMake(width, height));
-        notifyResizeCallbacks(width, height);
     }
 
     MetalSwapchain::~MetalSwapchain()

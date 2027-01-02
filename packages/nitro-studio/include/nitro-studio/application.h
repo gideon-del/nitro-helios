@@ -1,22 +1,38 @@
 #pragma once
 #include "nitro-rhi/rhi-device.h"
-#include "nitro-renderer/scene/light-manager.h"
-#include "nitro-renderer/scene/mesh-manager.h"
-#include "nitro-renderer/scene/material-manager.h"
-#include "nitro-renderer/scene/entity-store.h"
-#include "nitro-renderer/scene/scene.h"
+#include "nitro-studio/scene/light-manager.h"
+#include "nitro-studio/scene/mesh-manager.h"
+#include "nitro-studio/scene/entity-store.h"
+#include "nitro-studio/scene/scene.h"
 #include "nitro-assets/manager.h"
 #include "nitro-geometry/camera.h"
 #include "nitro-geometry/aabb.h"
 #include "nitro-core/types/size.h"
-#include "nitro-renderer/cache/gpu-resource-cache.h"
 #include "nitro-studio/camera-controller.h"
 #include "nitro-renderer/scene-renderer.h"
 #include "nitro-renderer/particles/particle-type.h"
 #include "nitro-studio/device-factory.h"
+#include "nitro-studio/scene-extractor.h"
+#include "nitro-studio/assets/render-assets.h"
+#include "nitro-studio/shader-locator.h"
+#include "nitro-studio/passes/brush-ring-pass.h"
+#include "nitro-studio/intents/intent-dispatcher.h"
+#include "nitro-studio/editor-context.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <filesystem>
+#include <array>
+#include "nitro-studio/panels/toolbar-panel.h"
+#include "nitro-studio/panels/settings-panel.h"
+#include "nitro-studio/panels/viewport-panel.h"
+#include "nitro-studio/panels/hierarchy-panel.h"
+#include "nitro-studio/panels/inspector-panel.h"
+#include "nitro-studio/panels/asset-browser-panel.h"
+#include "nitro-studio/panels/emitter-panel.h"
+#include "nitro-studio/panels/panel-context.h"
+#include "nitro-studio/scene/emitter-manager.h"
+#include "nitro-studio/utils.h"
+#include "nitro-rhi-imgui/imgui-renderer.h"
 
 namespace nitro::studio
 {
@@ -48,6 +64,11 @@ namespace nitro::studio
         }
     };
 
+    struct ImGuiContextOwner
+    {
+        ImGuiContextOwner();
+        ~ImGuiContextOwner();
+    };
     struct LightSpawnSettings
     {
         float radius = 2.0f;
@@ -72,37 +93,40 @@ namespace nitro::studio
         void handleInput();
         void handleResize();
         void renderFrame();
-        void flush();
+        renderer::SceneSnapshot flush();
         void handleCameraInput();
-        void scanEnvironments();
-
-        void destroyEnvironment();
-
-        void bakeEnvironment(const std::filesystem::path &path);
-
-        void spawnLight();
-        void addEmitter(const renderer::ParticleEmitter &emitter, std::string name);
-        void removeEmitter(int index);
 
     private:
         GlfwContext m_glfw;
         std::unique_ptr<GLFWwindow, WindowDeleter> m_window;
 
         const Backend m_backend;
-
+        ImGuiContextOwner m_imgui;
         std::shared_ptr<rhi::RHIDevice> m_device;
+
         renderer::SceneRenderer m_renderer;
-        std::shared_ptr<rhi::RHISwapchain> m_swapchain;
+        rhi::RHISurface *m_surface = nullptr;
+        rhi::RHISwapchain *m_swapchain = nullptr;
 
         std::shared_ptr<assets::AssetManager> m_assetManager;
-        std::shared_ptr<renderer::EntityStore> m_entityStore;
+        std::shared_ptr<EntityStore> m_entityStore;
 
-        std::shared_ptr<renderer::GPUResourceCache> m_gpuResourceCache;
-        std::shared_ptr<renderer::MeshManager> m_meshManager;
-        std::shared_ptr<renderer::MaterialManager> m_materialManager;
-        std::shared_ptr<renderer::LightManager> m_lightManager;
+        ShaderLocator m_shaderLocator;
 
-        renderer::Scene m_scene;
+        std::optional<rhi::imgui::ImGuiRenderer> m_imguiRenderer;
+        std::shared_ptr<MeshManager> m_meshManager;
+        std::shared_ptr<LightManager> m_lightManager;
+        EmitterManager m_emitterManager;
+        RenderAssets m_renderAssets;
+        Scene m_scene;
+
+        EditorContext m_editorContext{.scene = m_scene, .renderAssets = m_renderAssets, .assetManager = *m_assetManager.get(), .emitterManager = m_emitterManager};
+        IntentQueue m_intents;
+        CommandHistory m_history{m_editorContext};
+        ViewSettings m_viewSettings;
+        IntentDispatcher m_dispatcher{m_editorContext, m_history, m_intents, m_viewSettings};
+
+        SceneExtractor m_extractor;
 
         geometry::OrbitalCamera m_editorCamera;
         geometry::OrbitalCamera m_editorPrevCamera;
@@ -113,27 +137,8 @@ namespace nitro::studio
         Extent2D m_swapchainExtent;
         frame::RenderViewHandle m_view;
 
-        std::optional<Extent2D> m_pendingViewResize = std::nullopt;
         Extent2D m_viewportExtent;
-        renderer::SceneRenderData m_sceneData;
-        renderer::PipelineSettings m_pipelineSettings{};
-        renderer::PostSettings m_postSettings;
-
-        bool m_viewportHovered = false;
-        bool m_viewportFocused = false;
         bool m_cameraDragging = false;
-
-        renderer::DirectionalLight m_sun{
-            .direction = glm::normalize(glm::vec3(-0.3f, -1.0f, -0.5f)),
-            .color = glm::vec3(1.0f),
-            .intensity = 3.0f,
-        };
-        renderer::EnvironmentData m_environment{};
-
-        std::vector<std::filesystem::path> m_hdrFiles;
-        int m_selectedHdr = 0;
-
-        bool m_pendingEnvironment = false;
 
         rhi::RHITimer *m_rendererTimer = nullptr;
 
@@ -142,18 +147,38 @@ namespace nitro::studio
         renderer::GPUMeshHandle m_lanternMesh;
         renderer::GPUMaterialHandle m_lanternMaterial;
 
-        // Presets
-
-        renderer::PostSettings::ColorGrading m_neutral;
-        renderer::PostSettings::ColorGrading m_warm;
-        renderer::PostSettings::ColorGrading m_cold;
-
-        bool m_resetParticlesRequested = false;
-        std::vector<renderer::ParticleEmitter> m_emitters;
-        std::vector<std::string> m_emitterNames;
-
-        int m_selectedEmitter = -1;
         float m_timeScale = 1.0f;
         rhi::TimerStats m_cpuFrameStats;
+        PreviewFn m_previewFn = [this](rhi::RHITextureHandle handle) -> TexturePreview
+        {
+    auto *texture = handle.isValid() ? m_device->resolve(handle) : nullptr;
+    if (!texture)
+        return {};
+
+    const auto size = texture->extent();
+    return {rhi::imgui::toImTextureID(handle),
+            float(size.width), float(size.height)}; };
+
+        BrushRingParams m_brushRingParams;
+        PanelContext m_panelCtx{
+            .intents = m_intents,
+            .scene = m_scene,
+            .assetManager = *m_assetManager.get(),
+            .renderAssets = m_renderAssets,
+            .emitterManager = m_emitterManager,
+            .settings = m_viewSettings,
+            .previewFn = m_previewFn,
+            .spawnPoint = glm::vec3{0.0f}
+
+        };
+
+        ToolbarPanel m_toolbarPanel;
+        SettingsPanel m_settingPanel;
+        ViewportPanel m_viewportPanel;
+        HierarchyPanel m_hierarchyPanel;
+        InspectorPanel m_inspectorPanel;
+        AssetBrowserPanel m_assetBrowserPanel;
+        EmitterPanel m_emitterPanel;
+        ViewportState m_viewport;
     };
 } // namespace nitro::studio

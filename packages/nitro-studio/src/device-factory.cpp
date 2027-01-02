@@ -28,7 +28,7 @@ namespace nitro::studio
             throw std::runtime_error("Metal can only run on apple systems");
 #endif
         case Backend::Vulkan:
-            return std::make_shared<rhi::vulkan::VulkanDevice>(window);
+            return std::make_shared<rhi::vulkan::VulkanDevice>();
         }
 
         throw std::runtime_error("Unknown backend");

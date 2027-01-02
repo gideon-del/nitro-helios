@@ -1,0 +1,63 @@
+#pragma once
+#include "nitro-studio/panels/panel-context.h"
+
+namespace nitro::studio
+{
+
+    class InspectorPanel
+    {
+    public:
+        void draw(PanelContext &ctx);
+
+    private:
+        template <SetIntentType T>
+        struct DragState
+        {
+            decltype(T::target) target;
+            decltype(T::before) before;
+        };
+
+        template <SetIntentType T, typename DrawFn>
+        void editValue(IntentQueue &intents, std::optional<DragState<T>> &state, decltype(T::target) target, const decltype(T::before) &current, DrawFn draw)
+        {
+            const auto before = current;
+            auto edited = current;
+            const bool changed = draw(edited);
+
+            const bool ended = ImGui::IsItemDeactivatedAfterEdit();
+
+            if (changed)
+            {
+                intents.post(T{
+                    .target = target,
+                    .before = current,
+                    .after = edited,
+                    .phase = EditPhase::Live});
+            }
+            if (ended && state)
+            {
+
+                intents.post(T{
+                    .target = state->target,
+                    .before = state->before,
+                    .after = edited,
+                    .phase = EditPhase::Commit});
+
+                state.reset();
+            }
+            if (ImGui::IsItemActivated())
+                state = {target, ended ? edited : current};
+        };
+
+        void drawMaterial(const MeshInstance &instance, PanelContext &ctx);
+
+        bool textureSlot(const std::string name, assets::TextureHandle &handle, const rhi::TextureDesc::ImageFormat format, PanelContext &ctx);
+        std::optional<DragState<SetTransform>> m_transformEdit;
+        std::optional<DragState<SetLight>> m_lightEdit;
+        std::optional<DragState<SetMaterial>> m_materialEdit;
+
+        glm::vec3 m_rotationDegrees{0.0f};
+
+        ImGuiTextFilter m_textureFilter;
+    };
+} // namespace nitro::studio

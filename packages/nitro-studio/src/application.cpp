@@ -1,12 +1,19 @@
 #include "nitro-studio/application.h"
 #include "nitro-studio/device-factory.h"
 #include <random>
-#include "nitro-renderer/render-pipeline/deferred-pipeline.h"
 #include <string>
 #include <ranges>
-#include "nitro-renderer/utils.h"
-#include "nitro-renderer/scene-request.h"
 #include "nitro-studio/particle-presets.h"
+#include "nitro-core/timers/scoped-timer.h"
+#include "nitro-studio/constants.h"
+#include <utility>
+#include "imgui.h"
+#include "imgui_impl_glfw.h"
+#include "imnodes.h"
+#include "nitro-studio/native-surface.h"
+#include <stb_image.h>
+#include "nitro-studio/passes/brush-ring-pass.h"
+#include "nitro-studio/utils.h"
 namespace nitro::studio
 {
 
@@ -24,8 +31,8 @@ namespace nitro::studio
         {78.798f, 7.030f, 54.976f},
         {62.191f, 7.011f, 54.294f},
     };
-    static const auto kEmitterPresets = emitterPresets();
-    static void addRandomSpheres(uint32_t count, float areaSize, renderer::Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
+
+    static void addRandomSpheres(uint32_t count, float areaSize, Scene &scene, renderer::GPUMeshHandle mesh, renderer::GPUMaterialHandle material)
     {
         std::mt19937 rng(50); // fixed seed
         std::uniform_real_distribution<float> pos(-areaSize, areaSize);
@@ -48,15 +55,7 @@ namespace nitro::studio
         return window;
     }
 
-    static glm::vec3 hsvToRgb(float h, float s, float v)
-    {
-        glm::vec3 k = glm::vec3(0.0f, 4.0f, 2.0f);
-        glm::vec3 p = glm::abs(glm::mod(h * 6.0f + k, 6.0f) - 3.0f);
-        glm::vec3 rgb = glm::clamp(p - 1.0f, 0.0f, 1.0f);
-        return v * glm::mix(glm::vec3(1.0f), rgb, s);
-    }
-
-    static void addOcclusionTestScene(renderer::Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
+    static void addOcclusionTestScene(Scene &scene, renderer::GPUMeshHandle dense, renderer::GPUMeshHandle wall,
                                       renderer::GPUMaterialHandle material, uint32_t gridSize, float spacing, float radius)
     {
         scene.addMeshEntity(wall, material,
@@ -72,25 +71,29 @@ namespace nitro::studio
             }
     }
 
-    static void addLantern(renderer::Scene &scene, renderer::EntityStore &entityStore, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
+    static void addLantern(IntentQueue &intents, glm::vec3 position, const renderer::GPUMeshHandle mesh, const renderer::GPUMaterialHandle material)
     {
 
         geometry::MeshTransformation transform;
         transform.setTranslation(position);
         transform.setScale(glm::vec3(0.2f));
+        MeshInstance instance{
+            .mesh = mesh,
+            .material = material};
 
-        scene.addMeshEntity(mesh, material, transform, "Lantern Mesh");
-
-        auto entityHandle = scene.addPointLightEntity(8.0f, 30.0f, glm::vec3(1.0f, 0.6f, 0.2f));
-
-        if (auto *entity = entityStore.get(entityHandle))
-        {
-            entity->transformation.setTranslation(position);
-            scene.updateEntity(entityHandle);
-        }
+        PointLight light;
+        light.radius = 8.0f;
+        light.intensity = 30.0f;
+        light.color = glm::vec4(1.0f, 0.6f, 0.2f, 1.0f);
+        intents.post(CreateEntity{
+            .name = "Lantern",
+            .transform = transform,
+            .mesh = instance,
+            .light = light,
+        });
     }
 
-    static void addLanternLight(renderer::Scene &scene, renderer::EntityStore &store, glm::vec3 position)
+    static void addLanternLight(Scene &scene, EntityStore &store, glm::vec3 position)
     {
         auto handle = scene.addPointLightEntity(18.0f, 300.0f, glm::vec3(1.0f, 0.6f, 0.2f));
         if (auto *e = store.get(handle))
@@ -100,31 +103,67 @@ namespace nitro::studio
         }
     }
 
+    ImGuiContextOwner::ImGuiContextOwner()
+    {
+        float main_scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGuiIO &io = ImGui::GetIO();
+        (void)io;
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+        ImGui::StyleColorsDark();
+
+        ImGuiStyle &style = ImGui::GetStyle();
+        style.ScaleAllSizes(main_scale);
+        style.FontScaleDpi = main_scale;
+        ImNodes::CreateContext();
+    }
+
+    ImGuiContextOwner::~ImGuiContextOwner()
+    {
+        ImNodes::DestroyContext();
+
+        ImGui::DestroyContext();
+    }
+
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
           m_device(createDevice(m_backend, m_window.get())),
           m_renderer(*m_device.get(), std::string(SHADER_DIR), m_backend == Backend::Metal),
-          m_swapchain(m_device->createSwapchain(nullptr)),
           m_assetManager(std::make_shared<assets::AssetManager>()),
-          m_entityStore(std::make_shared<renderer::EntityStore>()),
-          m_gpuResourceCache(std::make_shared<renderer::GPUResourceCache>(m_device)),
-          m_meshManager(std::make_shared<renderer::MeshManager>(m_device, m_assetManager, m_entityStore)),
-          m_materialManager(std::make_shared<renderer::MaterialManager>(m_device, m_assetManager, m_gpuResourceCache)),
-          m_lightManager(std::make_shared<renderer::LightManager>(m_device, m_entityStore)),
-          m_scene(m_device, m_meshManager, m_materialManager, m_assetManager, m_entityStore, m_lightManager)
+          m_entityStore(std::make_shared<EntityStore>()),
+          m_shaderLocator(std::string(SHADER_DIR), false),
+          m_meshManager(std::make_shared<MeshManager>(m_entityStore)),
+          m_lightManager(std::make_shared<LightManager>(m_entityStore)),
+          m_renderAssets(*m_device.get(), m_renderer, *m_assetManager.get()),
+          m_scene(m_renderAssets, m_meshManager, m_assetManager, m_entityStore, m_lightManager)
 
     {
 
-        m_view = m_renderer.createView({800, 600}, std::make_unique<renderer::DeferredPipeline>());
-        m_viewportExtent = {800, 600};
-        int w, h;
-        glfwGetFramebufferSize(m_window.get(), &w, &h);
+        ImGui_ImplGlfw_InitForVulkan(m_window.get(), true);
 
+        m_surface = m_device->createSurface(makeSurfaceDesc(m_window.get()));
+        m_swapchain = m_device->createSwapchain(*m_surface);
+
+        m_imguiRenderer.emplace(*m_device,
+                                m_surface->getFormat(),
+                                m_shaderLocator.vertex("imgui"),
+                                m_shaderLocator.fragment("imgui"));
+
+        m_view = m_renderer.createView({800, 600});
+        m_viewportExtent = {800, 600};
+
+        int w, h;
+
+        glfwGetFramebufferSize(m_window.get(), &w, &h);
         m_swapchainExtent = {(uint32_t)w, (uint32_t)h};
         m_frameClock.time = glfwGetTime();
 
-        auto sphereMesh = m_meshManager->addMesh(geometry::MeshGenerator::createUVSphere(5, 10, 100));
+        auto sphereMesh = m_renderAssets.mesh(m_assetManager->registerMesh(std::make_unique<assets::Mesh>(geometry::MeshGenerator::createUVSphere(5, 10, 100))));
 
         auto material = std::make_unique<assets::Material>();
         material->parameters.roughness = 0.5f;
@@ -132,35 +171,15 @@ namespace nitro::studio
 
         assets::MaterialAssetHandle sphereMaterial = m_assetManager->registerMaterial(std::move(material), "Sphere Material");
 
-        if constexpr (kOcclusionTestScene)
-        {
-            auto wallMesh = m_meshManager->addMesh(geometry::MeshGenerator::createWallMesh(90.0f, 16.0f, 1.0f));
-            auto denseMesh = m_meshManager->addMesh(geometry::MeshGenerator::createUVSphere(2, 128, 128));
-            auto material = m_materialManager->addMaterial(sphereMaterial);
-            addOcclusionTestScene(m_scene, denseMesh, wallMesh, material, 16, 6.0f, 2.0f);
-        }
-        else
-        {
-            // addRandomSpheres(100, 400, m_scene, sphereMesh, m_materialManager->addMaterial(sphereMaterial));
-        }
-        m_meshManager->buildMegaBuffers();
-        m_materialManager->buildMegaMaterialBuffer();
-        m_scene.buildSceneInstanceId();
         m_editorCamera.setFlipY(m_backend == Backend::Vulkan);
         m_editorCamera.setLens(60.0f, 0.1f, 1000.0f);
 
-        scanEnvironments();
-
         m_rendererTimer = m_device->createTimer();
 
-        if (!m_hdrFiles.empty())
-        {
-            bakeEnvironment(m_hdrFiles[m_selectedHdr]);
-        }
         if (!kOcclusionTestScene)
         {
-            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf", m_device);
-            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf", m_device);
+            m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Sponza/Sponza.gltf");
+            // m_sponzaAABB = m_scene.loadGltfScene("./assets/gltf/Bistro-exterior/Bistro.gltf");
 
             auto sphere = geometry::MeshGenerator::createUVSphere(1.0f, 30, 50);
             auto sphereMaterial = std::make_unique<assets::Material>();
@@ -171,115 +190,9 @@ namespace nitro::studio
 
             assets::MaterialAssetHandle sphereAssetMaterial = m_assetManager->registerMaterial(std::move(sphereMaterial), "Cube Material");
 
-            m_lanternMaterial = m_materialManager->addMaterial(sphereAssetMaterial);
-            m_lanternMesh = m_meshManager->addMesh(sphere);
-
-            // renderer::ParticleEmitter embers{};
-            // embers.spawnRate = 25;
-            // embers.initialSpeed = 0.2f;
-            // embers.spreadDegrees = 20;
-            // embers.spawnAreaExtent = {0.1f, 0, 0.1f};
-            // embers.minLifetime = 2;
-            // embers.maxLifetime = 4;
-            // embers.gravity = {0, 0.3f, 0};
-            // embers.velocityRetention = 0.6f;
-            // embers.swayAmplitude = 0.05f;
-            // embers.swayFrequency = 0.8f;
-            // embers.intensity = 10.0f;
-            // embers.startColor = {1.0f, 0.4f, 0.067f, 1.0f};
-            // embers.endColor = {0.267f, 0.033f, 0.0f, 0.0f};
-            // embers.startSize = 0.015f;
-            // embers.endSize = 0.02f;
-            // for (int i = 0; i < 10; i++)
-            // {
-            //     addLanternLight(m_scene, *m_entityStore.get(), kLanterns[i]);
-
-            //     if (i > 6)
-            //     {
-            //         embers.position = kLanterns[i] + glm::vec3(0, 0.3f, 0);
-            //         addEmitter(embers, "Embers");
-            //     }
-            // }
-
-            // renderer::ParticleEmitter fireflies{};
-            // fireflies.spawnAreaExtent = {5.65, 0.5, 5.65};
-            // fireflies.spawnRate = 10;
-            // fireflies.initialSpeed = 0.1f;
-            // fireflies.spreadDegrees = 180;
-            // fireflies.minLifetime = 4;
-            // fireflies.maxLifetime = 6;
-            // fireflies.gravity = {0, 0, 0};
-            // fireflies.velocityRetention = 0.3f;
-            // fireflies.swayAmplitude = 0.3f;
-            // fireflies.swayFrequency = 0.3f;
-            // fireflies.intensity = 5.0f;
-            // fireflies.startColor = {0.8f, 1.0f, 0.3f, 1.0f};
-            // fireflies.endColor = {0.4f, 0.6f, 0.1f, 0.0f};
-            // fireflies.startSize = fireflies.endSize = 0.02f;
-
-            // fireflies.position = {71.784f, 2.0f, 39.615f};
-
-            // addEmitter(fireflies, "FireFlies");
-
-            // renderer::ParticleEmitter firework{};
-            // firework.type = renderer::EmitterType::Burst;
-            // firework.burstCount = 600;
-            // firework.direction = {0, 1, 0};
-            // firework.spreadDegrees = 180;
-            // firework.initialSpeed = 6.0f;
-            // firework.speedVariance = 1.0f;
-            // firework.minLifetime = 1.5f;
-            // firework.maxLifetime = 2.5f;
-            // firework.gravity = {0, -9.8f, 0};
-            // firework.velocityRetention = 0.7f;
-
-            // firework.startSize = 0.012f;
-            // firework.endSize = 0.004f;
-            // firework.renderMode = renderer::ParticleRenderMode::VelocityStretched;
-            // firework.stretchFactor = 0.08f;
-            // firework.intensity = 3.0f;
-            // firework.softDistance = 0.0f;
-
-            // firework.position = {71.8f, 25.0f, 39.6f};
-
-            // firework.startColor = {1.f, 0.5f, 0.1f, 1.0f};
-            // firework.endColor = {0.3f, 0.05f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
-
-            // firework.position = {68.3f, 27.0f, 42.1f};
-
-            // firework.startColor = {1.f, 0.15f, 0.1f, 1.0f};
-            // firework.endColor = {0.3f, 0.0f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
-
-            // firework.position = {75.3f, 26.0f, 37.1f};
-
-            // firework.startColor = {0.3f, 1.f, 0.2f, 1.0f};
-            // firework.endColor = {0.0f, 0.2f, 0.0f, 0.0f};
-
-            // addEmitter(firework, "Firework");
+            m_lanternMaterial = m_renderAssets.material(sphereAssetMaterial);
+            m_lanternMesh = m_renderAssets.mesh(m_assetManager->registerMesh(std::make_unique<assets::Mesh>(sphere)));
         }
-
-        m_warm = {
-            .lift = {0.02f, 0.01f, 0.0f},
-            .gain = {1.05f, 1.0f, 0.92f},
-            .gamma = {1.0f, 1.0f, 1.0f},
-            .saturation = 1.1,
-            .temperature = 0.3,
-            .tint = 0.05,
-            .contrast = 1.1};
-        m_cold = {
-            .lift = {0.0f, 0.01f, 0.03f},
-            .gain = {0.95f, 0.98f, 1.05f},
-            .gamma = {1.0f, 1.0f, 1.0f},
-            .saturation = 0.85,
-            .temperature = -0.35,
-            .tint = 0.0,
-            .contrast = 1.15};
-
-        m_warm.enabled = m_cold.enabled = m_neutral.enabled = true;
     }
 
     renderer::CameraData toCameraData(const geometry::OrbitalCamera &camera)
@@ -302,7 +215,7 @@ namespace nitro::studio
     {
         m_device->waitIdle();
         m_device->destroyTimer(m_rendererTimer);
-        destroyEnvironment();
+        ImGui_ImplGlfw_Shutdown();
     }
 
     void Application::run()
@@ -313,46 +226,22 @@ namespace nitro::studio
             glfwPollEvents();
 
             m_frameClock.tick(glfwGetTime());
-            m_device->beginImGuiFrame();
-            handleCameraInput();
+            m_dispatcher.drain();
+            ImGui_ImplGlfw_NewFrame();
 
+            ImGui::NewFrame();
+            handleCameraInput();
             handleResize();
             renderFrame();
         }
     }
 
-    void Application::flush()
+    renderer::SceneSnapshot Application::flush()
     {
-        m_meshManager->flusDirtyMeshInstances();
-        m_materialManager->flush();
-        m_lightManager->flush();
-        m_scene.flush();
 
-        m_sceneData.indexBuffer = m_meshManager->getIndexMegaBuffer()->getHandle();
-        m_sceneData.vertexBuffer = m_meshManager->getVertexMegaBuffer()->getHandle();
-        m_sceneData.meshBuffer = m_meshManager->descriptorBuffer()->getHandle();
-        m_sceneData.meshInstanceBuffer = m_meshManager->instanceBuffer()->getHandle();
-        m_sceneData.meshInstanceCount = m_meshManager->instanceCount();
+        auto snapshot = m_extractor.extract(m_scene, m_emitterManager);
 
-        m_sceneData.materialBuffer = m_materialManager->getMaterialBuffer()->getHandle();
-        m_sceneData.materialTextureLayout = m_materialManager->textureLayout();
-        m_sceneData.materialTextureSet = m_materialManager->textureSet();
-
-        m_sceneData.sceneInstanceIdBuffer = m_scene.sceneInstanceIdBuffer()->getHandle();
-
-        m_sceneData.lightBuffer = m_lightManager->getPointLightBuffer()->getHandle();
-
-        m_sceneData.lightCount = m_lightManager->pointLightCount();
-        m_sceneData.directionalLight = m_sun;
-
-        if (m_pendingEnvironment)
-        {
-            m_device->waitIdle();
-            destroyEnvironment();
-            bakeEnvironment(m_hdrFiles[m_selectedHdr]);
-            m_pendingEnvironment = false;
-        }
-        m_sceneData.environment = m_environment;
+        return snapshot;
     }
 
     void Application::handleCameraInput()
@@ -361,529 +250,249 @@ namespace nitro::studio
         const ImGuiIO &io = ImGui::GetIO();
 
         bool dragging = io.MouseDown[ImGuiMouseButton_Left] || io.MouseDown[ImGuiMouseButton_Right];
-        if (m_viewportHovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
-                                  ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
+        if (m_viewport.hovered && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+                                   ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
             m_cameraDragging = true;
         if (!dragging)
             m_cameraDragging = false;
 
         CameraInput input{};
-        input.enabled = m_viewportHovered || m_cameraDragging;
+        input.enabled = m_viewport.hovered || m_cameraDragging;
         input.mouseDelta = {io.MouseDelta.x, io.MouseDelta.y};
         input.orbit = m_cameraDragging && io.MouseDown[ImGuiMouseButton_Left];
-        input.scroll = m_viewportHovered ? io.MouseWheel : 0.0f;
-        if (m_viewportFocused)
+        input.scroll = m_viewport.hovered ? io.MouseWheel : 0.0f;
+        if (m_viewport.focused)
         {
             input.move.z = ImGui::IsKeyDown(ImGuiKey_W) - ImGui::IsKeyDown(ImGuiKey_S);
             input.move.x = ImGui::IsKeyDown(ImGuiKey_D) - ImGui::IsKeyDown(ImGuiKey_A);
             input.move.y = ImGui::IsKeyDown(ImGuiKey_E) - ImGui::IsKeyDown(ImGuiKey_Q);
         }
         m_cameraController.update(m_editorCamera, input, m_frameClock.dt);
+
+        auto target = m_editorCamera.target();
+        auto eye = m_editorCamera.getEye();
+        auto forward = glm::normalize(target - eye);
+        m_panelCtx.spawnPoint = eye + forward * 5.0f;
     }
 
-    void Application::scanEnvironments()
-    {
-        m_hdrFiles.clear();
-
-        for (const auto &entry : std::filesystem::directory_iterator("./assets/environments"))
-        {
-            if (entry.is_regular_file() && entry.path().extension() == ".hdr")
-                m_hdrFiles.push_back(entry.path());
-        }
-        std::ranges::sort(m_hdrFiles);
-    }
-
-    void Application::bakeEnvironment(const std::filesystem::path &path)
-    {
-        auto hdriTexture = renderer::loadHDRImage(m_device, path.c_str());
-        auto cubemapTexture = renderer::createCubeMap(m_device, hdriTexture, 512, std::string(SHADER_DIR), m_backend == Backend::Metal);
-        auto irradianceTexture = renderer::generateIrradianceMap(m_device, cubemapTexture, 64, std::string(SHADER_DIR), m_backend == Backend::Metal);
-        auto prefilteredTexture = renderer::generatePrefliteredMap(m_device, cubemapTexture, 512, std::string(SHADER_DIR), m_backend == Backend::Metal, 5);
-        auto brdfLUT = renderer::generateBrdfLUT(m_device, 512, std::string(SHADER_DIR), m_backend == Backend::Metal);
-
-        m_device->waitIdle();
-        m_environment.environment = cubemapTexture->getHandle();
-        m_environment.irradiance = irradianceTexture->getHandle();
-        m_environment.prefiltered = prefilteredTexture->getHandle();
-        m_environment.brdfLut = brdfLUT->getHandle();
-        m_environment.prefilterMipCount = 5;
-
-        m_device->destroy(hdriTexture->getHandle());
-    }
-
-    void Application::destroyEnvironment()
-    {
-        m_device->destroy(m_environment.environment);
-        m_device->destroy(m_environment.irradiance);
-        m_device->destroy(m_environment.prefiltered);
-        m_device->destroy(m_environment.brdfLut);
-    }
-
-    void Application::spawnLight()
-    {
-        if (!m_sponzaAABB.isValid())
-            return;
-        std::mt19937 rng(1234);
-
-        std::uniform_real_distribution<float> zDist(m_sponzaAABB.min.z, m_sponzaAABB.max.z);
-        std::uniform_real_distribution<float> xDist(m_sponzaAABB.min.x, m_sponzaAABB.max.x);
-        std::uniform_real_distribution<float> yDist(m_sponzaAABB.min.y, m_sponzaAABB.max.y);
-        std::uniform_real_distribution<float> hueDist(0.0f, 1.0f);
-
-        for (int32_t i = 0; i < m_lightSpawnSettings.count; i++)
-        {
-            float x = xDist(rng);
-            float y = yDist(rng);
-            float z = zDist(rng);
-            glm::vec3 pos{x, y, z};
-
-            glm::vec3 color = hsvToRgb(hueDist(rng), 1.0f, 1.0f);
-            auto entityHandle = m_scene.addPointLightEntity(m_lightSpawnSettings.radius, m_lightSpawnSettings.intensity, color);
-
-            if (auto *entity = m_entityStore->get(entityHandle))
-            {
-                entity->transformation.setTranslation(pos);
-                m_scene.updateEntity(entityHandle);
-            }
-        }
-    };
     void Application::handleResize()
     {
 
-        if (m_pendingViewResize)
+        const auto wanted = m_viewport.extent;
+        if (wanted != m_viewportExtent && wanted.width >= 8 && wanted.height >= 8)
         {
-            auto e = *m_pendingViewResize;
-            m_renderer.resize(m_view, e);
-            m_editorCamera.setViewPort(e.width, e.height);
-            m_pendingViewResize = std::nullopt;
+
+            m_renderer.resize(m_view, wanted);
+            m_editorCamera.setViewPort(wanted.width, wanted.height);
+            m_viewportExtent = wanted;
         }
         int w, h;
         glfwGetFramebufferSize(m_window.get(), &w, &h);
 
-        if (w == 0 || h == 0)
-            return;
         Extent2D extent{uint32_t(w), uint32_t(h)};
 
         if (extent == m_swapchainExtent)
             return;
 
-        m_device->waitIdle();
-        m_swapchain->resize(extent.width, extent.height);
+        updateSurfaceScale(m_window.get());
+        m_swapchain->requestResize(extent.width, extent.height);
         m_swapchainExtent = extent;
     }
-    void Application::addEmitter(const renderer::ParticleEmitter &e, std::string name)
-    {
 
-        m_emitters.push_back(e);
-        m_emitterNames.push_back(std::move(name));
-        m_selectedEmitter = int(m_emitters.size()) - 1;
-    }
-    void Application::removeEmitter(int i)
-    {
-        m_emitters.erase(m_emitters.begin() + i);
-        m_emitterNames.erase(m_emitterNames.begin() + i);
-        m_selectedEmitter = std::min(m_selectedEmitter, int(m_emitters.size()) - 1);
-    }
     void Application::renderFrame()
     {
 
-        auto *cmd = m_device->beginFrame();
+        rhi::RHICommandBuffer *cmd = nullptr;
+
+        {
+            NITRO_SCOPED_TIMER("Begin Frame");
+            cmd = m_device->beginFrame();
+        }
+
+        if (!cmd)
+        {
+            ImGui::EndFrame();
+            glfwWaitEventsTimeout(0.1);
+            return;
+        }
         cmd->resetFrameStats();
+
         m_rendererTimer->beginFrame(cmd);
-        flush();
-        frame::FrameInfo frameInfo{
+
+        const auto snapshot = flush();
+
+        renderer::FrameParams frameInfo{
             .cmd = *cmd,
-            .frameIndex = m_device->getCurrentFrameIndex(),
             .frameNumber = m_frameClock.frameNumber,
-            .timer = m_rendererTimer};
+            .deltaTime = m_frameClock.dt,
+            .simulationDeltaTime = m_frameClock.dt * m_timeScale,
+            .time = m_frameClock.time,
+            .timer = m_rendererTimer,
+        };
 
         m_cpuFrameStats.push(m_frameClock.dt * 1000.0f);
         m_rendererTimer->begin(cmd, "frame-time");
         renderer::RenderRequest request{};
 
-        request.sceneData = &m_sceneData;
         request.camera = toCameraData(m_editorCamera);
         request.prevCamera = toCameraData(m_editorPrevCamera);
-        request.pipelineSettings = m_pipelineSettings;
-        request.postSettings = m_postSettings;
-        request.deltaTime = m_frameClock.dt;
-        request.time = m_frameClock.time;
+        request.pipelineSettings = m_viewSettings.pipeline;
+        request.postSettings = m_viewSettings.post;
+        request.lighting = m_viewSettings.lighting;
 
-        renderer::SceneRequest sceneRequest{
-            .emitters = m_emitters,
-            .deltaTime = m_frameClock.dt * m_timeScale,
-            .resetParticles = std::exchange(m_resetParticlesRequested, false)};
-
-        auto sceneResult = m_renderer.prepareFrame(sceneRequest, frameInfo);
-        auto renderResult = m_renderer.render(m_view, request, frameInfo);
-
-        rhi::RHIRenderPassDesc rpDesc{};
-        rpDesc.clearColor[0] = 0.0f;
-        rpDesc.clearColor[1] = 1.0f;
-        rpDesc.clearColor[2] = 1.0f;
-        rpDesc.clearColor[3] = 1.0f;
-        rpDesc.clearDepth = 1.0f;
-        rpDesc.hasDepth = true;
-
-        cmd->beginRenderPass(rpDesc);
-
-        ImGui::DockSpaceOverViewport();
-        ImGui::Begin("Viewport");
-
-        ImVec2 size = ImGui::GetContentRegionAvail();
-
-        ImGui::Image((ImTextureID)m_device->getImGuiTextureRef(renderResult.output), size);
-        m_viewportHovered = ImGui::IsItemHovered();
-        m_viewportFocused = ImGui::IsWindowFocused();
-
-        float dpi = ImGui::GetWindowViewport()->DpiScale;
-        Extent2D pixels{uint32_t(size.x * dpi), uint32_t(size.y * dpi)};
-        if (pixels != m_viewportExtent && pixels.width >= 8 && pixels.height >= 8)
+        renderer::SceneFrameResult sceneResult;
         {
-            m_pendingViewResize = pixels;
-            m_viewportExtent = pixels;
+            NITRO_SCOPED_TIMER("Prepare Frame");
+            sceneResult = m_renderer.prepareFrame(snapshot, frameInfo);
+        }
+        renderer::RenderResult renderResult;
+
+        {
+            NITRO_SCOPED_TIMER("Render View");
+            renderResult = m_renderer.render(m_view, request, frameInfo);
         }
 
-        ImGui::End();
-
-        ImGui::Begin("Emitter");
-        ImGui::SliderFloat("Time scale", &m_timeScale, 0.0f, 2.0f);
-        ImGui::SeparatorText("Particles");
-        if (sceneResult.stats.particle)
         {
-            const auto &s = *sceneResult.stats.particle;
-            ImGui::Text("Alive: %u  Dead: %u  Sum: %u / %u", s.alive, s.dead, s.alive + s.dead, s.capacity);
-            if (s.alive + s.dead != s.capacity)
-                ImGui::TextColored({1, 0.3f, 0.3f, 1}, "MISMATCH");
-        }
+            NITRO_SCOPED_TIMER("ImGui Record");
+            ImGui::DockSpaceOverViewport();
 
-        if (ImGui::Button("Reset particles"))
-            m_resetParticlesRequested = true;
-
-        for (int i = 0; i < int(m_emitters.size()); i++)
-        {
-            ImGui::PushID(i);
-            char label[128];
-            std::snprintf(label, sizeof(label), "%d · %s", i, m_emitterNames[i].c_str());
-            if (ImGui::Selectable(label, m_selectedEmitter == i))
-                m_selectedEmitter = i;
-            ImGui::PopID();
-        }
-        if (m_selectedEmitter >= 0)
-        {
-            if (ImGui::Button("Duplicate"))
-                addEmitter(m_emitters[m_selectedEmitter], m_emitterNames[m_selectedEmitter] + " copy");
-            ImGui::SameLine();
-            if (ImGui::Button("Remove"))
-                removeEmitter(m_selectedEmitter);
-        }
-
-        if (ImGui::BeginCombo("Preset", "Apply preset..."))
-        {
-            for (const auto &preset : kEmitterPresets)
-                if (ImGui::Selectable(preset.name))
-                {
-                    auto e = preset.emitter;
-                    e.position = m_editorCamera.target();
-                    addEmitter(e, preset.name);
-                }
-            ImGui::EndCombo();
-        }
-        if (!m_emitters.empty())
-            if (ImGui::Button("Fire all bursts"))
-                for (auto &e : m_emitters)
-                    if (e.type == renderer::EmitterType::Burst)
-                        e.burstTrigger++;
-        if (!m_emitters.empty() && m_selectedEmitter >= 0)
-        {
-            auto &e = m_emitters[m_selectedEmitter];
-
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%s", m_emitterNames[m_selectedEmitter].c_str());
-            if (ImGui::InputText("Name", buf, sizeof(buf)))
-                m_emitterNames[m_selectedEmitter] = buf;
-            if (ImGui::Button("Place at camera target"))
-                e.position = m_editorCamera.target();
-            ImGui::DragFloat3("Position", &e.position.x, 0.05f);
-            ImGui::DragFloat3("Direction", &e.direction.x, 0.01f, -1.f, 1.f);
-            ImGui::DragFloat3("Spawn extent", &e.spawnAreaExtent.x, 0.01f, 0.f, 50.f);
-
-            ImGui::SeparatorText("Emission");
-
-            int type = int(e.type);
-            if (ImGui::Combo("Type", &type, "Continuous\0Burst\0"))
-                e.type = renderer::EmitterType(type);
-
-            if (e.type == renderer::EmitterType::Burst)
+            m_viewport = m_viewportPanel.draw(rhi::imgui::toImTextureID(renderResult.output));
+            m_hierarchyPanel.draw(m_panelCtx);
+            m_inspectorPanel.draw(m_panelCtx);
+            m_assetBrowserPanel.draw(m_panelCtx);
+            m_emitterPanel.draw(m_panelCtx, m_timeScale, sceneResult.stats);
+            ImGui::Begin("Camera");
+            if (ImGui::Button("Copy camera"))
             {
-                int count = int(e.burstCount);
-                if (ImGui::DragInt("Burst count", &count, 1, 0, 65536))
-                    e.burstCount = uint32_t(count);
-                if (ImGui::Button("Fire"))
-                    e.burstTrigger++;
+                auto b = m_editorCamera.bookmark();
+                const auto text = std::format("{{{{{:.3f}f, {:.3f}f, {:.3f}f}}, {:.4f}f, {:.4f}f, {:.3f}f}}",
+                                              b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+                ImGui::SetClipboardText(text.c_str());
+                log::info(kLogCategory, "Camera copied to clipboard");
             }
-            else
+            if (ImGui::Button("Benchmark camera"))
+                m_editorCamera.apply(kBenchmarkCamera);
+            ImGui::End();
+
+            m_toolbarPanel.draw(m_intents, m_history.canUndo(), m_history.canRedo());
+            m_settingPanel.draw(m_panelCtx);
+            ImGui::Begin("Debug");
+            ImGui::Text("Frame Timers");
+
+            auto renderPassesTimes = m_rendererTimer->getAllResults();
+
+            float cpuMs = m_cpuFrameStats.median();
+            float gpuMs = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
+
+            ImGui::Text("FPS: %.1f", cpuMs > 0.0f ? 1000.0f / cpuMs : 0.0f);
+            ImGui::Text("Frame: %.2f ms (CPU)  |  GPU: %.2f ms", cpuMs, gpuMs);
+
+            ImGui::Text("Render Passes");
+
+            for (auto &entry : renderPassesTimes)
             {
-                ImGui::DragFloat("Spawn rate", &e.spawnRate, 10.f, 0.f, 100000.f);
+                if (entry.name == "frame-time")
+                    continue;
+
+                ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
             }
 
-            ImGui::DragFloat("Speed", &e.initialSpeed, 0.05f, 0.f, 100.f);
-            ImGui::DragFloat("Speed variance", &e.speedVariance, 0.05f, 0.f, 100.f);
-            ImGui::DragFloat("Spread (deg)", &e.spreadDegrees, 0.5f, 0.f, 180.f);
-            ImGui::DragFloatRange2("Lifetime", &e.minLifetime, &e.maxLifetime, 0.05f, 0.05f, 30.f);
+            ImGui::SeparatorText("Culling Stats");
+            if (renderResult.stats.cull)
+            {
+                const auto &s = *renderResult.stats.cull;
+                ImGui::Text("Total Objects: %u", s.totalObjects);
+                ImGui::Text("Frustum Culled: %u", s.frustumCulled);
+                ImGui::Text("Occlusion Tested: %u", s.occlusionTested);
+                ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
+                ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
+            }
 
-            ImGui::SeparatorText("Forces");
-            ImGui::DragFloat3("Gravity", &e.gravity.x, 0.05f);
-            ImGui::DragFloat3("Wind", &e.wind.x, 0.05f);
-            ImGui::DragFloat("Velocity retention", &e.velocityRetention, 0.005f, 0.f, 1.f);
-            ImGui::DragFloat("Sway Amplitude", &e.swayAmplitude, 0.005f, 0.f, 2.f);
-            ImGui::DragFloat("Sway Frequency", &e.swayFrequency, 0.005f, 0.f, 3.f);
+            auto frameStats = cmd->getFrameStats();
 
-            ImGui::SeparatorText("Look");
-            const auto hdr = ImGuiColorEditFlags_Float;
-            ImGui::ColorEdit4("Start colour", &e.startColor.r, hdr);
-            ImGui::ColorEdit4("End colour", &e.endColor.r, hdr);
-            ImGui::DragFloat("Intensity", &e.intensity, 0.05f, 0.f, 20.f);
-            ImGui::DragFloat("Soft distance", &e.softDistance, 0.005f, 0.f, 2.f);
-            int renderMode = int(e.renderMode);
-            if (ImGui::Combo("Render mode", &renderMode, "Billboard\0Velocity stretched\0"))
-                e.renderMode = renderer::ParticleRenderMode(renderMode);
-            if (e.renderMode == renderer::ParticleRenderMode::VelocityStretched)
-                ImGui::DragFloat("Stretch factor", &e.stretchFactor, 0.002f, 0.f, 1.f);
-            ImGui::DragFloat("Start size", &e.startSize, 0.005f, 0.f, 5.f);
-            ImGui::DragFloat("End size", &e.endSize, 0.005f, 0.f, 5.f);
+            ImGui::Text("Barriers Calls: %u", frameStats.barrierCalls);
+            ImGui::Text("Image Barriers: %u", frameStats.imageBarriers);
+            ImGui::Text("Buffer Barriers: %u", frameStats.bufferBarriers);
+
+            ImGui::SeparatorText("Point Lights");
+            ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);
+            ImGui::DragFloat("Light Radius", &m_lightSpawnSettings.radius, 0.05f, 0.5f, 15.0f);
+            ImGui::DragInt("Light Count", &m_lightSpawnSettings.count, 1, 1, 4096);
+
+            if (ImGui::Button("Spawn Light"))
+            {
+
+                SpawnLight spawnRequest;
+                spawnRequest.bounds = m_sponzaAABB;
+                spawnRequest.count = m_lightSpawnSettings.count;
+                spawnRequest.radius = m_lightSpawnSettings.radius;
+                spawnRequest.intensity = m_lightSpawnSettings.intensity;
+
+                m_intents.post(spawnRequest);
+            }
+
+            if (ImGui::Button("Clear Light"))
+            {
+                m_intents.post(ClearLight{});
+            }
+
+            static float lanternHeight = 0.45f;
+            ImGui::DragFloat("Lantern height", &lanternHeight, 0.05f, 0.0f, 10.0f);
+            if (ImGui::Button("Place lantern at target"))
+            {
+                glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
+                log::info(kLogCategory, "{{{:.2f}f, {:.2f}f, {:.2f}f}}", p.x, p.y, p.z);
+                addLantern(m_intents, p, m_lanternMesh, m_lanternMaterial);
+            }
+
+            ImGui::End();
+            ImGui::Render();
         }
-        ImGui::End();
-        ImGui::Begin("Camera");
-        if (ImGui::Button("Print camera"))
+
+        auto *drawData = ImGui::GetDrawData();
+        m_imguiRenderer->prepare(*cmd, *drawData);
+
+        m_rendererTimer->begin(cmd, "ImGui");
+        auto *backbuffer = m_swapchain->getCurrentBackbuffer();
+
+        cmd->discard(*backbuffer);
+        rhi::TextureBarrier barrier;
+        barrier.texture = backbuffer;
+        barrier.to = rhi::ResourceState::RenderTarget;
+
+        cmd->barrier({{barrier}});
+
+        rhi::ColorAttachment colorAttachment;
+        colorAttachment.clear = {0.0, 0.0f, 0.0f, 1.0f};
+        colorAttachment.load = rhi::LoadOp::Clear;
+        colorAttachment.store = rhi::StoreOp::Store;
+        colorAttachment.texture = backbuffer;
+
+        std::array colors{colorAttachment};
+
+        rhi::RenderingDesc renderPassDesc;
+        renderPassDesc.colors = colors;
+
+        cmd->beginRendering(renderPassDesc);
         {
-            auto b = m_editorCamera.bookmark();
-            std::printf("{{%.3ff, %.3ff, %.3ff}, %.4ff, %.4ff, %.3ff}\n",
-                        b.target.x, b.target.y, b.target.z, b.theta, b.phi, b.radius);
+            NITRO_SCOPED_TIMER("Imgui Draw");
+            m_imguiRenderer->draw(*cmd, *drawData);
         }
-        if (ImGui::Button("Benchmark camera"))
-            m_editorCamera.apply(kBenchmarkCamera);
-        ImGui::End();
-        ImGui::Begin("Settings");
+        cmd->endRendering();
+        barrier.to = rhi::ResourceState::Present;
 
-        static constexpr const char *kModes[] = {
-            "Lit",
-            "Depth",
-            "Albedo",
-            "Normal",
-            "Material",
-            "Emissive",
-            "World Position",
-            "HiZ",
-            "GGX (D)",
-            "Fresnel (F)",
-            "Geometry (G)",
-            "Ambient",
-            "Direct",
-            "DiffuseIBL",
-            "SpeculaIBL",
-            "Shadow Cascade",
-            "SSAO",
-            "Tile Light",
-        };
-        static_assert(IM_ARRAYSIZE(kModes) == static_cast<int>(renderer::PipelineSettings::DebugMode::TileLights) + 1);
-
-        int mode = static_cast<int>(m_pipelineSettings.debugMode);
-        if (ImGui::Combo("View", &mode, kModes, IM_ARRAYSIZE(kModes)))
-            m_pipelineSettings.debugMode = static_cast<renderer::PipelineSettings::DebugMode>(mode);
-
-        ImGui::DragFloat("Depth Range", &m_pipelineSettings.depthRange, 0.05f, 10.0f, 1000.0f);
-        ImGui::DragInt("Hiz Mip", &m_pipelineSettings.hizMip, 1, 1, 20);
-        ImGui::DragFloat("Emission Scale", &m_pipelineSettings.emissiveScale, 0.05f, 0.04f, 20.0f);
-        ImGui::SeparatorText("Sun");
-        if (ImGui::DragFloat3("Direction", &m_sun.direction.x, 0.01f, -1.0f, 1.0f))
-            if (glm::length(m_sun.direction) > 1e-4f)
-                m_sun.direction = glm::normalize(m_sun.direction);
-        ImGui::ColorEdit3("Color", &m_sun.color.x);
-        ImGui::DragFloat("Intensity", &m_sun.intensity, 0.05f, 0.0f, 20.0f);
-
-        ImGui::SeparatorText("Tonemap");
-        ImGui::BeginDisabled(m_postSettings.autoExposure.enabled);
-        ImGui::DragFloat("Exposure", &m_postSettings.tonemap.exposure, 0.05f, 0.0f, 20.0f);
-        ImGui::EndDisabled();
-
-        static constexpr const char *kTonemapModes[] = {
-            "Linear",
-            "Reinhard",
-            "ACES",
-        };
-
-        int tonemapMode = static_cast<int>(m_postSettings.tonemap.mode);
-        if (ImGui::Combo("Mode", &tonemapMode, kTonemapModes, IM_ARRAYSIZE(kTonemapModes)))
-            m_postSettings.tonemap.mode = static_cast<renderer::PostSettings::ToneMapMode>(tonemapMode);
-        ImGui::PushID("Auto-Exposure");
-        ImGui::SeparatorText("Auto Exposure");
-
-        ImGui::Checkbox("Enabled", &m_postSettings.autoExposure.enabled);
-        if (m_postSettings.autoExposure.enabled)
-        {
-            auto &ae = m_postSettings.autoExposure;
-            ImGui::DragFloat("Compensation (EV)", &ae.compensationEV, 0.05f, -5.0f, 5.0f);
-            ImGui::DragFloat("Min Log", &ae.minLog, 0.1f, -16.0f, ae.maxLog - 0.5f);
-            ImGui::DragFloat("Max Log", &ae.maxLog, 0.1f, ae.minLog + 0.5f, 16.0f);
-            ImGui::DragFloat("Low %", &ae.lowPercent, 0.01f, 0.0f, ae.highPercent - 0.01f);
-            ImGui::DragFloat("High %", &ae.highPercent, 0.01f, ae.lowPercent + 0.01f, 1.0f);
-            ImGui::DragFloat("Min Exposure", &ae.minExposure, 0.001f, 0.001f, ae.maxExposure - 1.0f, "%.3f",
-                             ImGuiSliderFlags_Logarithmic);
-            ImGui::DragFloat("Max Exposure", &ae.maxExposure, 1.0f, ae.minExposure + 1.0f, 1000.0f, "%.3f",
-                             ImGuiSliderFlags_Logarithmic);
-            ImGui::DragFloat("Adapt to bright", &ae.adaptToBright, 0.05f, 0.1f, 10.0f);
-            ImGui::DragFloat("Adapt to dark", &ae.adaptToDark, 0.05f, 0.1f, 10.0f);
-        }
-        ImGui::PopID();
-        ImGui::Separator();
-        if (ImGui::BeginCombo("HDR", m_hdrFiles[m_selectedHdr].stem().string().c_str()))
-        {
-            for (int i = 0; i < m_hdrFiles.size(); ++i)
-                if (ImGui::Selectable(m_hdrFiles[i].stem().string().c_str(), i == m_selectedHdr))
-                {
-                    m_selectedHdr = i;
-                    m_pendingEnvironment = true;
-                }
-            ImGui::EndCombo();
-        }
-
-        ImGui::DragFloat("Shadow Normal Bias", &m_pipelineSettings.shadow.normalOffset, 0.05f, 0.0f, 20.0f);
-        ImGui::DragFloat("Shadow Lambda", &m_pipelineSettings.shadow.lambda, 0.05f, 0.0f, 1.0f);
-        ImGui::DragFloat("Shadow Distance", &m_pipelineSettings.shadow.distance, 10.5f, 0.0f, 500.0f);
-        ImGui::DragFloat("Shadow Cater Margin", &m_pipelineSettings.shadow.casterMargin, 0.5f, 0.0f, 200.0f);
-        ImGui::DragFloat("Shadow Bias Slope", &m_pipelineSettings.shadow.biasSlope, 0.5f, 0.0f, 200.0f);
-
-        ImGui::Separator();
-        ImGui::DragFloat("Ambient Occlusion Radius", &m_pipelineSettings.ssao.radius, 0.005f, 0.0f, 20.0f);
-        ImGui::DragFloat("Ambient Occlusion Depth Bias", &m_pipelineSettings.ssao.depthBias, 0.005f, 0.0f, 2.0f);
-        ImGui::DragFloat("Ambient Occlusion Depth Sigma", &m_pipelineSettings.ssao.depthSigma, 0.005f, 0.01f, 2.0f);
-        ImGui::DragInt("Ambient Occlusion Blur Radius", &m_pipelineSettings.ssao.blurRadius, 1, 1, 5);
-
-        ImGui::PushID("Bloom");
-        ImGui::SeparatorText("Bloom");
-
-        ImGui::Checkbox("Enabled", &m_postSettings.bloom.enabled);
-        ImGui::DragFloat("Radius", &m_postSettings.bloom.radius, 0.005f, 0.0f, 20.0f);
-        ImGui::DragFloat("Strength", &m_postSettings.bloom.strength, 0.005f, 0.0f, 20.0f);
-        static constexpr uint32_t kMinLevels = 1, kMaxLevels = 10;
-        ImGui::SliderScalar("Levels", ImGuiDataType_U32, &m_postSettings.bloom.levels,
-                            &kMinLevels, &kMaxLevels);
-        ImGui::PopID();
-
-        ImGui::PushID("Color Grading");
-        ImGui::SeparatorText("Color Grading");
-        auto &colorGrading = m_postSettings.colorGrading;
-        ImGui::Checkbox("Enabled", &colorGrading.enabled);
-
-        ImGui::BeginDisabled(!colorGrading.enabled);
-        const auto flags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR;
-        ImGui::ColorEdit3("Lift", &colorGrading.lift.r, flags);
-        ImGui::ColorEdit3("Gain", &colorGrading.gain.r, flags);
-        if (ImGui::ColorEdit3("Gamma", &colorGrading.gamma.r, flags))
-            colorGrading.gamma = glm::max(colorGrading.gamma, glm::vec3(0.1f));
-        ImGui::DragFloat("Temperature", &colorGrading.temperature, 0.05f, -1.0f, 1.0f);
-        ImGui::DragFloat("Tint", &colorGrading.tint, 0.05f, -1.0f, 1.0f);
-        ImGui::DragFloat("Saturation", &colorGrading.saturation, 0.05f, 0.0f, 2.0f);
-        ImGui::DragFloat("Contrast", &colorGrading.contrast, 0.05f, 0.5f, 2.0f);
-
-        static const renderer::PostSettings::ColorGrading kPresets[] = {m_neutral, m_warm, m_cold};
-        static const char *kPresetNames[] = {"Neutral", "Warm", "Cold"};
-        for (int i = 0; i < 3; i++)
-        {
-            if (i)
-                ImGui::SameLine();
-            if (ImGui::Button(kPresetNames[i]))
-                m_postSettings.colorGrading = kPresets[i];
-        }
-        ImGui::EndDisabled();
-        ImGui::PopID();
-
-        ImGui::PushID("FXAA");
-        ImGui::SeparatorText("FXAA");
-        auto &fxaa = m_postSettings.fxaa;
-        ImGui::Checkbox("Enabled", &fxaa.enabled);
-        ImGui::BeginDisabled(!fxaa.enabled);
-        ImGui::DragFloat("Edge Threshold", &fxaa.edgeThreshold, 0.001f, 0.063f, 0.333f, "%.3f");
-        ImGui::DragFloat("Edge Threshold Min", &fxaa.edgeThresholdMin, 0.001f, 0.0f, 0.0833f, "%.4f");
-        ImGui::SliderFloat("Subpixel Quality", &fxaa.subpixelQuality, 0.0f, 1.0f, "%.2f"); // once step 7 exists
-        ImGui::EndDisabled();
-        ImGui::PopID();
-        ImGui::Separator();
-
-        ImGui::Text("Frame Timers");
-
-        auto renderPassesTimes = m_rendererTimer->getAllResults();
-
-        float cpuMs = m_cpuFrameStats.median();
-        float gpuMs = std::max(m_rendererTimer->getResult("frame-time"), 0.0f);
-
-        ImGui::Text("FPS: %.1f", cpuMs > 0.0f ? 1000.0f / cpuMs : 0.0f);
-        ImGui::Text("Frame: %.2f ms (CPU)  |  GPU: %.2f ms", cpuMs, gpuMs);
-
-        ImGui::Text("Render Passes");
-
-        for (auto &entry : renderPassesTimes)
-        {
-            if (entry.name == "frame-time")
-                continue;
-
-            ImGui::Text("%s : %.2f ms", std::string(entry.name).c_str(), entry.stats->median());
-        }
-
-        ImGui::Checkbox("LOD", &m_pipelineSettings.lodEnabled);
-        ImGui::Checkbox("Occlusion Culling", &m_pipelineSettings.occlusionCullEnabled);
-
-        ImGui::SeparatorText("Culling Stats");
-        if (renderResult.stats.cull)
-        {
-            const auto &s = *renderResult.stats.cull;
-            ImGui::Text("Total Objects: %u", s.totalObjects);
-            ImGui::Text("Frustum Culled: %u", s.frustumCulled);
-            ImGui::Text("Occlusion Tested: %u", s.occlusionTested);
-            ImGui::Text("Occlusion Culled: %u", s.hiZCulled);
-            ImGui::Text("Draws Emitted: %u", s.drawsEmitted);
-        }
-
-        auto frameStats = cmd->getFrameStats();
-
-        ImGui::Text("Barriers Calls: %u", frameStats.barrierCalls);
-        ImGui::Text("Image Barriers: %u", frameStats.imageBarriers);
-        ImGui::Text("Buffer Barriers: %u", frameStats.bufferBarriers);
-
-        ImGui::SeparatorText("Point Lights");
-        ImGui::DragFloat("Light Intensity", &m_lightSpawnSettings.intensity, 1.0f, 0.1f, 150.0f);
-        ImGui::DragFloat("Light Radius", &m_lightSpawnSettings.radius, 0.05f, 0.5f, 15.0f);
-        ImGui::DragInt("Light Count", &m_lightSpawnSettings.count, 1, 1, 4096);
-
-        if (ImGui::Button("Spawn Light"))
-        {
-            spawnLight();
-        }
-
-        if (ImGui::Button("Clear Light"))
-        {
-            m_scene.clearPointLights();
-        }
-
-        static float lanternHeight = 0.45f;
-        ImGui::DragFloat("Lantern height", &lanternHeight, 0.05f, 0.0f, 10.0f);
-        if (ImGui::Button("Place lantern at target"))
-        {
-            glm::vec3 p = m_editorCamera.target() + glm::vec3(0.0f, lanternHeight, 0.0f);
-            std::printf("{%.2ff, %.2ff, %.2ff}\n", p.x, p.y, p.z);
-            addLantern(m_scene, *m_entityStore, p, m_lanternMesh, m_lanternMaterial);
-        }
-
-        ImGui::End();
-        m_device->endImGuiFrame();
-        m_device->drawImGui(cmd);
-        cmd->endRenderPass();
+        cmd->barrier({{barrier}});
+        m_rendererTimer->end(cmd, "ImGui");
         m_rendererTimer->end(cmd, "frame-time");
         m_rendererTimer->endFrame();
+        {
+            NITRO_SCOPED_TIMER("Present");
+            cmd->present();
+        }
 
-        cmd->present();
-
-        m_device->endFrame(cmd);
+        {
+            NITRO_SCOPED_TIMER("End Frame");
+            m_device->endFrame(cmd);
+        }
     }
 } // namespace nitro::studio

@@ -3,10 +3,13 @@
 #include <vector>
 #include "registry.h"
 #include "nitro-core/types/handle.h"
+#include <string>
 namespace nitro::assets
 {
     struct Texture
     {
+
+        std::string name = "Texture Asset";
         int width, height, channels;
         std::vector<uint8_t> pixels;
 
@@ -14,4 +17,5 @@ namespace nitro::assets
     };
 
     using TextureHandle = Handle<AssetEntry<Texture>>;
+    using TextureHandleHash = HandleHash<AssetEntry<Texture>>;
 } // namespace nitro::renderer

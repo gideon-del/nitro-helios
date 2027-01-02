@@ -29,7 +29,10 @@ namespace
                 options.scope = frame::ResourceScope::View;
                 options.viewHandle = v.handle;
 
-                auto out = b.createTexture("Out", rhi::TextureDesc{}, frame::ResourceSize::textureViewRelative(), options);
+                rhi::TextureDesc desc;
+                desc.usage = rhi::TextureDesc::Usage::CopySrc | rhi::TextureDesc::Usage::ShaderRead;
+                desc.format = rhi::TextureDesc::ImageFormat::ColorRGBA8;
+                auto out = b.createTexture("Out", desc, frame::ResourceSize::textureViewRelative(), options);
                 b.addRenderPass("Write", noop).write(out, rhi::ResourceState::ShaderWrite);
                 return out;
             };
@@ -103,7 +106,7 @@ TEST_CASE("View: resize invalidates history for one frame and rebuilds the outpu
 
     views.render(view, makeFrame(cmd, 3), graph.fn());
     CHECK_FALSE(graph.sawHistoryValid);
-    CHECK(device.getCreateCount() == 2); // view-relative output rebuilt at new extent
+    CHECK(device.getCreateCount() == 2);
 
     views.render(view, makeFrame(cmd, 4), graph.fn());
     CHECK(graph.sawHistoryValid);
@@ -162,7 +165,10 @@ TEST_CASE("View: temporal output rotates through render")
         options.instanceType = frame::ResourceInstanceType::Temporal;
         options.historyCount = 2;
 
-        auto h = b.createTemporalTexture("H", rhi::TextureDesc{}, frame::ResourceSize::textureViewRelative(), options);
+        rhi::TextureDesc desc;
+        desc.usage = rhi::TextureDesc::Usage::CopySrc | rhi::TextureDesc::Usage::ShaderRead;
+        desc.format = rhi::TextureDesc::ImageFormat::ColorRGBA8;
+        auto h = b.createTemporalTexture("H", desc, frame::ResourceSize::textureViewRelative(), options);
         b.addRenderPass("Write", noop).write(h.current, rhi::ResourceState::ShaderWrite);
         return h.current;
     };
@@ -187,6 +193,7 @@ TEST_CASE("View: final barrier transitions the output to ShaderRead")
     SimpleGraph graph;
 
     auto view = views.createView({100, 100});
+
     views.render(view, makeFrame(cmd, 1), graph.fn());
 
     auto &barriers = cmd.resolvedTextureBarriers();

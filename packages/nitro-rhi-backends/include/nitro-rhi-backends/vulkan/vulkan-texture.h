@@ -13,7 +13,7 @@ namespace nitro::rhi::vulkan
         External
     };
     class VulkanDevice;
-    VkFormat convertToFormat(TextureDesc::ImageFormat format);
+
     VkImageType convertVkImageType(rhi::TextureDesc::Type type);
     VkImageUsageFlags convertToImageUsage(TextureDesc::Usage usage);
     VkImageCreateInfo makeVkImageInfo(const TextureDesc &desc);

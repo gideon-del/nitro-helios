@@ -1,4 +1,6 @@
 build/
+build-libs/
+build-tsan/
 *.ppm
 *.gif
 xcode-build/
@@ -6,3 +8,5 @@ xcode-build/
 assets/environments/*.hdr
 
 gltf/
+a.*
+b.*

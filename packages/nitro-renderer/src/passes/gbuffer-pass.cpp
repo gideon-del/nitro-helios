@@ -27,7 +27,7 @@ namespace nitro::renderer
         auto albedoHandle = ctx.builder.createTexture("GBuffer/Albedo", albedoDesc, frame::ResourceSize::textureViewRelative(), albedoOptions);
 
         rhi::TextureDesc normalDesc;
-        normalDesc.format = rhi::TextureDesc::ImageFormat::ColorRG8U;
+        normalDesc.format = rhi::TextureDesc::ImageFormat::ColorRG16F;
         normalDesc.usage = rhi::TextureDesc::Usage::RenderTarget | rhi::TextureDesc::Usage::ShaderRead;
 
         frame::GPUResourceOptions normalOptions;
@@ -71,7 +71,7 @@ namespace nitro::renderer
 
         auto layout = ctx.layouts.get(bindings);
         rhi::PipelineDesc pipelineDesc;
-        pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA8, rhi::TextureDesc::ImageFormat::ColorRG8U, rhi::TextureDesc::ImageFormat::ColorRGBA8,
+        pipelineDesc.colorAttachments = {rhi::TextureDesc::ImageFormat::ColorRGBA8, rhi::TextureDesc::ImageFormat::ColorRG16F, rhi::TextureDesc::ImageFormat::ColorRGBA8,
                                          rhi::TextureDesc::ImageFormat::ColorRGBA16};
         pipelineDesc.depthWrite = false;
         pipelineDesc.depthTest = rhi::CompareOp::Equal;
@@ -79,7 +79,7 @@ namespace nitro::renderer
         pipelineDesc.shaders.push_back(ctx.shaders.vertex("gbuffer"));
         pipelineDesc.shaders.push_back(ctx.shaders.fragment("gbuffer"));
 
-        pipelineDesc.layouts = {layout->getHandle(), ctx.request.sceneData->materialTextureLayout};
+        pipelineDesc.layouts = {layout->getHandle(), ctx.scene.materialTextureLayout};
         pipelineDesc.vertexLayout = geometry::Vertex::getVertexLayout();
         pipelineDesc.hasPushConstant = false;
 
@@ -101,7 +101,7 @@ namespace nitro::renderer
 
         auto uboHandle = ctx.builder.createBuffer("GBuffer/UBO", uboDesc, frame::ResourceSize::bufferAbsolute(sizeof(GeometryCameraBuffer)), uboOptions);
 
-            GeometryCameraBuffer camera{
+        GeometryCameraBuffer camera{
             .view = ctx.request.camera.view,
             .proj = ctx.request.camera.proj};
 
@@ -109,7 +109,7 @@ namespace nitro::renderer
         auto meshInstanceHandle = ctx.scene.instances;
         auto materialBufferHandle = ctx.scene.materials;
 
-        auto materialSet = ctx.request.sceneData->materialTextureSet;
+        auto materialSet = ctx.scene.materialTextureSet;
         auto depthHandle = prepass.depth;
         auto vertexHandle = ctx.scene.vertices;
         auto indexHandle = ctx.scene.indices;

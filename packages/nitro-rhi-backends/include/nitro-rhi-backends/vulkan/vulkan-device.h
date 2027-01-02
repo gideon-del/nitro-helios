@@ -49,9 +49,10 @@ namespace nitro::rhi::vulkan
 
     public:
         ~VulkanDevice();
-        VulkanDevice(void *window);
+        VulkanDevice();
 
-        RHISwapchain *createSwapchain(RHISurface *surface) override;
+        RHISurface *createSurface(const NativeSurfaceDesc &desc) override;
+        RHISwapchain *createSwapchain(RHISurface &surface) override;
 
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
@@ -63,8 +64,6 @@ namespace nitro::rhi::vulkan
 
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
-        RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override;
-        void destroyRenderPass(RHIRenderPass *renderPass) override;
 
         RHIBufferHandle create(const BufferDesc &desc) override;
         RHIBuffer *resolve(const RHIBufferHandle &handle) override;
@@ -87,13 +86,10 @@ namespace nitro::rhi::vulkan
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
         void destroy(const RHISamplerHandle &handle) override;
 
-        void *getImGuiTextureRef(const RHITextureHandle handle) override;
         MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) override;
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         const VulkanSampler &get(RHISamplerHandle handle) { return m_samplers.get(handle.id); }
-        void beginImGuiFrame() override;
-        void endImGuiFrame() override;
-        void drawImGui(RHICommandBuffer *cmd) override;
+
         void copyBuffer(VkBuffer src, VkBuffer dst, VkDeviceSize size);
 
         VkCommandBuffer beginOneTimeCommands();
@@ -118,8 +114,7 @@ namespace nitro::rhi::vulkan
         VmaAllocator allocator;
         VkCommandPool commandPool;
         VkQueue graphicsQueue;
-        VkQueue presentQueue;
-        VulkanSurface *surface;
+        VulkanSurface *surface = nullptr;
         VkRenderPass defaultRenderPass;
         VkPhysicalDevice physicalDevice;
         VkQueryPool queryPool;
@@ -130,11 +125,11 @@ namespace nitro::rhi::vulkan
         VkDebugUtilsMessengerEXT m_messageCallback;
 
         QueueFamilyIndices m_queueFamilyIndices;
-        VkFormat m_surfaceFormat;
+
         std::vector<std::unique_ptr<VulkanCommandBuffer>> m_frames;
         uint32_t m_currentFrame = 0;
         uint64_t m_frameNumber = 0;
-        VulkanSwapchain *m_swapchain;
+        VulkanSwapchain *m_swapchain = nullptr;
         RHIPool<VulkanSampler> m_samplers;
         VulkanSamplerCache m_samplerCache;
         DefaultSamplers m_defaultSamplers;
@@ -153,9 +148,13 @@ namespace nitro::rhi::vulkan
         ResourceStore<VulkanComputePipeline, ComputePipelineTag> m_computePipelines;
 
         std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
-        std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;
+
+        // This flag is to know if the gpu device extensions has the swapchain and surface extension
+        bool m_canPresent = false;
 
     private:
         void collectGarbage();
+        bool acquireImage(VulkanCommandBuffer &cmd);
+        void createFrames();
     };
 }

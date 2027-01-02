@@ -15,10 +15,7 @@ namespace nitro
         HandleValueType index = INVALID_HANDLE_ID;
         HandleValueType generation = 0;
 
-        bool operator==(const Handle<T> &o) const
-        {
-            return o.index == index && generation == o.generation;
-        }
+        bool operator==(const Handle<T> &o) const = default;
         bool isValid() const
         {
             return index != INVALID_HANDLE_ID;

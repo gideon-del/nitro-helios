@@ -44,7 +44,7 @@ namespace nitro::rhi
 
         m_lastBlockSize = std::max(m_lastBlockSize, size * 2);
         BufferDesc blockDesc{};
-        blockDesc.usage = BufferDesc::Usage::Uniform | BufferDesc::Usage::Storage;
+        blockDesc.usage = BufferDesc::Usage::Uniform | BufferDesc::Usage::Storage | BufferDesc::Usage::Index | BufferDesc::Usage::Vertex | BufferDesc::Usage::Staging;
 
         blockDesc.size = m_lastBlockSize;
         blockDesc.storage = BufferDesc::StorageMode::Shared;
@@ -74,7 +74,24 @@ namespace nitro::rhi
     auto FrameUploadAllocator::allocate(size_t size, UploadUsage usage) -> UploadAllocation
     {
         auto &limits = m_device.limits();
-        size_t align = usage == UploadUsage::Uniform ? limits.minUniformBufferOffsetAlignment : limits.minStorageBufferOffsetAlignment;
+        size_t align = 0;
+
+        switch (usage)
+        {
+        case UploadUsage::Uniform:
+            align = limits.minUniformBufferOffsetAlignment;
+            break;
+        case UploadUsage::Storage:
+            align = limits.minStorageBufferOffsetAlignment;
+            break;
+        case UploadUsage::Index:
+        case UploadUsage::Vertex:
+            align = 4;
+            break;
+        case UploadUsage::CopySrc:
+            align = 16;
+            break;
+        }
 
         if (usage == UploadUsage::Uniform)
             assert(size <= limits.maxUniformBufferRange && "Too big for uniform usage, switch to storage");

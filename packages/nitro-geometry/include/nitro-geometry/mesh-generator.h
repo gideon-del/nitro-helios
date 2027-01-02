@@ -406,6 +406,8 @@ namespace nitro::geometry
                     mesh.indices.push_back(topLeft);
                 }
             }
+
+            mesh.name = "Sphere";
             return mesh;
         };
 

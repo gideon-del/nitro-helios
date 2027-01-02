@@ -1,7 +1,7 @@
 #pragma once
 #include "handle.h"
 #include <cstddef>
-#include <vector>
+#include <deque>
 #include <new>
 #include <utility>
 
@@ -19,8 +19,9 @@ namespace nitro
             bool alive = false;
         };
 
-        std::vector<Slot> m_slots;
-        std::vector<uint32_t> m_free;
+        std::deque<Slot> m_slots;
+        std::deque<uint32_t> m_free;
+        uint64_t m_aliveCount = 0;
 
     public:
         ResourcePool() = default;
@@ -34,6 +35,7 @@ namespace nitro
         PoolHandle emplace(Args &&...args)
         {
 
+            m_aliveCount++;
             if (!m_free.empty())
             {
                 uint32_t idx = m_free.back();
@@ -61,6 +63,7 @@ namespace nitro
             m_slots[h.index].alive = false;
             ++m_slots[h.index].generation;
             m_free.push_back(h.index);
+            m_aliveCount--;
         };
         void deactivate(PoolHandle h)
         {
@@ -71,7 +74,13 @@ namespace nitro
             get(h)->~T();
 
             m_slots[h.index].alive = false;
+            m_aliveCount--;
         };
+
+        size_t deactivatedCount() const
+        {
+            return m_slots.size() - m_free.size() - m_aliveCount;
+        }
         template <class... Args>
         bool reactivate(PoolHandle h, Args &&...args)
         {
@@ -82,6 +91,7 @@ namespace nitro
                 return false;
             new (&s.storage) T(std::forward<Args>(args)...);
             s.alive = true;
+            m_aliveCount++;
             return true;
         }
 
@@ -142,11 +152,11 @@ namespace nitro
             return std::launder(reinterpret_cast<const T *>(&m_slots[h.index].storage));
         }
         size_t capacity() const { return m_slots.size(); }
-        size_t size() const { return m_slots.size() - m_free.size(); }
+        size_t size() const { return size_t(m_aliveCount); }
         void clear()
         {
             m_free.clear();
-            for (uint32_t i = 0; i < m_slots.size(); ++i)
+            for (uint32_t i = uint32_t(m_slots.size()); i-- > 0;)
             {
                 auto &s = m_slots[i];
                 if (s.alive)
@@ -157,7 +167,11 @@ namespace nitro
                 ++s.generation;
                 m_free.push_back(i);
             }
+
+            m_aliveCount = 0;
         }
+
+        size_t inactiveCount() const { return m_slots.size() - m_free.size() - size(); }
 
     private:
         bool isAlive(PoolHandle h) const

@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
-#include "nitro-renderer/render-context.h"
 #include "nitro-renderer/shadows/cascades.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <cmath>

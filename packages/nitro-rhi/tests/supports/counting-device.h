@@ -56,7 +56,8 @@ namespace nitro::tests
             m_uploadAllocator = std::make_unique<FrameUploadAllocator>(*this);
         }
         ~CountingDevice() override {}
-        RHISwapchain *createSwapchain(RHISurface *surface) override { return nullptr; }
+        RHISurface *createSurface(const NativeSurfaceDesc &desc) override { return nullptr; }
+        RHISwapchain *createSwapchain(RHISurface &surface) override { return nullptr; }
 
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override
         {
@@ -88,10 +89,6 @@ namespace nitro::tests
         DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override { return {}; }
         RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override { return nullptr; }
         void destroy(const DescriptorSetHandle &handle) override {}
-
-        RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override { return nullptr; }
-
-        void destroyRenderPass(RHIRenderPass *renderPass) override {}
 
         RHITexture *resolve(const RHITextureHandle &handle) override
         {
@@ -182,7 +179,7 @@ namespace nitro::tests
             auto handle = m_computePipelines.add(std::move(pipeline));
 
             assignHandle(*resolve(handle), handle);
-            m_graphicPiplineCreates++;
+            m_computePiplineCreates++;
             return handle;
         }
 
@@ -215,20 +212,11 @@ namespace nitro::tests
         RHICommandBuffer *beginFrame() override { return nullptr; }
         RHICommandBuffer *createCommandBuffer() override { return nullptr; }
 
-        void *getImGuiTextureRef(const RHITextureHandle handle) override
-        {
-            return nullptr;
-        }
-
         void endFrame(RHICommandBuffer *cmd) override
         {
         }
 
         void endCommandBuffer(RHICommandBuffer *cmd) override {}
-
-        void beginImGuiFrame() override {};
-        void endImGuiFrame() override {};
-        void drawImGui(RHICommandBuffer *cmd) override {};
 
         RHIHeapHandle create(const HeapDesc &desc) override
         {

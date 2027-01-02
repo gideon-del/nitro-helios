@@ -13,7 +13,7 @@ namespace nitro::rhi::metal
         MetalSwapchain(MetalDevice *device, void *windowHandle);
         ~MetalSwapchain() override;
 
-        void resize(uint32_t width, uint32_t height) override;
+        void requestResize(uint32_t width, uint32_t height) override;
         RHITexture *getCurrentBackbuffer() override;
         uint32_t getWidth() override;
         uint32_t getHeight() override;
