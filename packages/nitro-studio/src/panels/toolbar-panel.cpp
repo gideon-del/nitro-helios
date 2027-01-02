@@ -1,5 +1,5 @@
 #include "nitro-studio/panels/toolbar-panel.h"
-
+#include "imgui.h"
 namespace nitro::studio
 {
     void ToolbarPanel::draw(IntentQueue &intents, bool canUndo, bool canRedo)

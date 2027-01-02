@@ -7,14 +7,12 @@
 #include "rhi-swapchain.h"
 #include "rhi-descriptor-layout.h"
 #include "rhi-descriptor-set.h"
-#include "rhi-render-pass.h"
 #include "rhi-timer.h"
 #include "rhi-compute-pipeline.h"
 #include "rhi-handle.h"
 #include "rhi-sampler.h"
 #include "rhi-heap.h"
 #include "frame-upload-allocator.h"
-#include <imgui.h>
 #include <source_location>
 #include <span>
 #include <memory>
@@ -52,7 +50,7 @@ namespace nitro::rhi
 
         virtual RHISurface *createSurface(const NativeSurfaceDesc &desc) = 0;
         virtual RHISwapchain *createSwapchain(RHISurface &surface) = 0;
-        virtual void imguiInit(RHISurface &surface) = 0;
+
         virtual RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) = 0;
         virtual RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) = 0;
         virtual void destroy(const RHIDescriptorLayoutHandle &handle) = 0;
@@ -63,9 +61,6 @@ namespace nitro::rhi
 
         virtual RHITimer *createTimer() = 0;
         virtual void destroyTimer(RHITimer *timer) = 0;
-
-        virtual RHIRenderPass *createRenderPass(const RenderPassDesc &desc) = 0;
-        virtual void destroyRenderPass(RHIRenderPass *renderPass) = 0;
 
         virtual RHIBufferHandle create(const BufferDesc &desc) = 0;
         virtual RHIBuffer *resolve(const RHIBufferHandle &handle) = 0;
@@ -92,12 +87,9 @@ namespace nitro::rhi
         virtual uint32_t getCurrentFrameIndex() const = 0;
         virtual RHICommandBuffer *beginFrame() = 0;
         virtual RHICommandBuffer *createCommandBuffer() = 0;
-        virtual void *getImGuiTextureRef(const RHITextureHandle handle) = 0;
+
         virtual void endFrame(RHICommandBuffer *cmd) = 0;
         virtual void endCommandBuffer(RHICommandBuffer *cmd) = 0;
-        virtual void beginImGuiFrame() = 0;
-
-        virtual void drawImGui(RHICommandBuffer *cmd) = 0;
 
         virtual RHIHeapHandle create(const HeapDesc &desc) = 0;
         virtual RHIHeap *resolve(const RHIHeapHandle &handle) = 0;

@@ -7,17 +7,12 @@
 #include <nitro-rhi-backends/vulkan/vulkan-command-buffer.h>
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-layout.h>
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-set.h>
-#include <nitro-rhi-backends/vulkan/vulkan-render-pass.h>
 #include <nitro-rhi-backends/vulkan/vulkan-timer.h>
 #include <nitro-rhi-backends/vulkan/vulkan-compute-pipeline.h>
 #include <nitro-rhi-backends/vulkan/vulkan-heap.h>
 #include <vk_mem_alloc.h>
-#include <imgui.h>
-#include <imgui_impl_vulkan.h>
-#include <imnodes.h>
 #include <vector>
 #include <set>
-#include <ImGuizmo.h>
 #include "nitro-rhi/rhi-constants.h"
 #include "nitro-rhi-backends/vulkan/vulkan-descriptor-allocator.h"
 #include "nitro-core/timers/scoped-timer.h"
@@ -413,39 +408,6 @@ namespace nitro::rhi::vulkan
         createFrames();
     }
 
-    void VulkanDevice::imguiInit(RHISurface &surface)
-    {
-
-        assert(!m_initializeImGui && "Already initialized Vulkan ImGui");
-        auto &vkSurface = static_cast<VulkanSurface &>(surface);
-        ImGui_ImplVulkan_InitInfo init_info = {};
-        init_info.Instance = m_instance;
-        init_info.Device = device;
-        init_info.PhysicalDevice = physicalDevice;
-        init_info.QueueFamily = m_queueFamilyIndices.graphicsFamily.value();
-        init_info.Queue = graphicsQueue;
-        init_info.MinImageCount = kMaxFramesInFlight;
-        init_info.ImageCount = kMaxFramesInFlight;
-        init_info.DescriptorPoolSize = 512;
-        init_info.MinAllocationSize = 0;
-
-        VkPipelineRenderingCreateInfo pipelineInfo{};
-        pipelineInfo.sType =
-            VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-
-        pipelineInfo.colorAttachmentCount = 1;
-        pipelineInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
-
-        VkFormat colorFormat = vkSurface.format;
-
-        pipelineInfo.pColorAttachmentFormats =
-            &colorFormat;
-        init_info.UseDynamicRendering = true;
-        init_info.PipelineInfoMain.PipelineRenderingCreateInfo = pipelineInfo;
-
-        ImGui_ImplVulkan_Init(&init_info);
-        m_initializeImGui = true;
-    }
     void VulkanDevice::createFrames()
     {
 
@@ -477,17 +439,6 @@ namespace nitro::rhi::vulkan
             NITRO_SCOPED_TIMER("shutdown: frame descriptors");
 
             m_frameDescriptors.reset();
-        }
-
-        {
-            NITRO_SCOPED_TIMER("shutdown: ImGui Texture and Descriptor set");
-            for (auto &[h, ds] : m_imguiTextureCache)
-                ImGui_ImplVulkan_RemoveTexture(ds);
-            m_imguiTextureCache.clear();
-
-            for (auto &[ds, frame] : m_imguiSetGraveyard)
-                ImGui_ImplVulkan_RemoveTexture(ds);
-            m_imguiSetGraveyard.clear();
         }
 
         if (m_swapchain)
@@ -550,10 +501,6 @@ namespace nitro::rhi::vulkan
         }
 
         vkDestroyCommandPool(device, commandPool, nullptr);
-        if (m_initializeImGui)
-        {
-            ImGui_ImplVulkan_Shutdown();
-        }
 
         {
 
@@ -666,11 +613,6 @@ namespace nitro::rhi::vulkan
         {
             return;
         }
-        if (auto it = m_imguiTextureCache.find(handle); it != m_imguiTextureCache.end())
-        {
-            m_imguiSetGraveyard.push_back({it->second, m_frameNumber});
-            m_imguiTextureCache.erase(it);
-        }
 
         m_textures.retire(handle, m_frameNumber);
     }
@@ -764,16 +706,6 @@ namespace nitro::rhi::vulkan
             frame->swapchain = m_swapchain;
 
         return m_swapchain;
-    }
-
-    RHIRenderPass *VulkanDevice::createRenderPass(const RenderPassDesc &desc)
-    {
-
-        return new VulkanRenderPass(this, desc);
-    }
-    void VulkanDevice::destroyRenderPass(RHIRenderPass *renderPass)
-    {
-        delete renderPass;
     }
 
     ComputePipelineHandle VulkanDevice::create(const ComputePipelineDesc &desc)
@@ -944,37 +876,6 @@ namespace nitro::rhi::vulkan
         return m_currentFrame;
     }
 
-    void VulkanDevice::beginImGuiFrame()
-    {
-        ImGui_ImplVulkan_NewFrame();
-    }
-
-    void VulkanDevice::drawImGui(RHICommandBuffer *cmd)
-    {
-        VulkanCommandBuffer *vulkanCmd = reinterpret_cast<VulkanCommandBuffer *>(cmd);
-        ImDrawData *draw_data = ImGui::GetDrawData();
-        const bool is_minimized = (draw_data->DisplaySize.x <= 0.0f || draw_data->DisplaySize.y <= 0.0f);
-        if (is_minimized)
-            return;
-        ImGui_ImplVulkan_RenderDrawData(draw_data, vulkanCmd->cmd);
-    }
-    void *VulkanDevice::getImGuiTextureRef(RHITextureHandle handle)
-    {
-        auto vkTex = m_textures.get(handle);
-        if (!vkTex)
-        {
-            return nullptr;
-        }
-
-        if (m_imguiTextureCache.count(handle))
-            return (void *)m_imguiTextureCache[handle];
-
-        VkDescriptorSet ds = ImGui_ImplVulkan_AddTexture(
-            vkTex->imageView,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        m_imguiTextureCache[handle] = ds;
-        return (void *)ds;
-    }
     MemoryRequirements VulkanDevice::textureMemoryRequirements(const TextureDesc &desc)
     {
         VkImageCreateInfo imageInfo = makeVkImageInfo(desc);
@@ -1059,11 +960,7 @@ namespace nitro::rhi::vulkan
         if (m_frameNumber < kMaxFramesInFlight)
             return;
         auto completed = m_frameNumber - kMaxFramesInFlight;
-        std::erase_if(m_imguiSetGraveyard, [&](const auto &entry)
-                      {
-    if (entry.second > completed) return false;
-    ImGui_ImplVulkan_RemoveTexture(entry.first);
-    return true; });
+
         m_textures.collect(completed);
         m_buffers.collect(completed);
         m_heaps.collect(completed);

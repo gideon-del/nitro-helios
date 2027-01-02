@@ -16,10 +16,6 @@ namespace nitro::rhi::metal
         MetalCommandBuffer(MetalDevice *device);
         ~MetalCommandBuffer() override;
 
-        void beginRenderPass(const RHIRenderPassDesc &desc) override;
-        void beginRenderPass(RHIRenderPass *renderPass) override;
-        void endRenderPass() override;
-
         void beginRendering(const RenderingDesc &desc) override;
         void endRendering() override;
 

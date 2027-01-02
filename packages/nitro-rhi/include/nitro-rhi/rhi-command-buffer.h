@@ -4,7 +4,6 @@
 #include <span>
 #include "rhi-texture.h"
 #include "rhi-buffer.h"
-#include "rhi-render-pass.h"
 #include "nitro-core/types/size.h"
 #include "nitro-rhi/rhi-descriptor-layout.h"
 #include "frame-upload-allocator.h"
@@ -172,10 +171,6 @@ namespace nitro::rhi
     {
     public:
         virtual ~RHICommandBuffer() = default;
-
-        virtual void beginRenderPass(const RHIRenderPassDesc &desc) = 0;
-        virtual void beginRenderPass(RHIRenderPass *renderPass) = 0;
-        virtual void endRenderPass() = 0;
 
         virtual void beginRendering(const RenderingDesc &desc) = 0;
         virtual void endRendering() = 0;

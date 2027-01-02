@@ -24,6 +24,8 @@ target_link_libraries(nitro-studio-lib PUBLIC
     nlohmann_json
      stb_image
      nitro-rhi-imgui
+     imnodes
+     imgui-backend-glfw
 )
 
 target_include_directories(nitro-studio-lib

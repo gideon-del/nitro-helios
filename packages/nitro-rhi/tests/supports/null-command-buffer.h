@@ -9,16 +9,12 @@ namespace nitro::tests
     public:
         ~NullCommandBuffer() override {};
 
-        void beginRenderPass(const RHIRenderPassDesc &desc) override {}
-        void beginRenderPass(RHIRenderPass *renderPass) override {}
-        void endRenderPass() override {}
-
         void beginRendering(const RenderingDesc &desc) override {};
         void endRendering() override {};
         void bindPipeline(RHIPipeline *pipeline) override {}
         void bindComputePipeline(RHIComputePipeline *pipeline) override {}
-        void bindVertexBuffer(RHIBuffer *buffer) override {}
-        void bindIndexBuffer(RHIBuffer *buffer) override {}
+        void bindVertexBuffer(RHIBuffer *buffer, size_t offset = 0) override {}
+        void bindIndexBuffer(RHIBuffer *buffer, size_t offset = 0, IndexType type = IndexType::UInt32) override {}
         void bindUniformBuffer(RHIBuffer *buffer, uint32_t binding) override {}
         void bindDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override {}
         void bindComputeDescriptorSet(RHIDescriptorSet *descriptorSet, uint32_t binding) override {}
@@ -36,7 +32,7 @@ namespace nitro::tests
         void drawIndirect(RHIBuffer *indirectBuffer, size_t offset = 0) override {}
         void drawIndexedIndirect(RHIBuffer *indirectBuffer, size_t offset, uint32_t drawCount, uint32_t stride) override {}
         void drawIndexedIndirectCount(RHIBuffer *indirectBuffer, size_t offset, RHIBuffer *countBuffer, size_t countOffset, uint32_t maxDrawCount, uint32_t stride) override {}
-        void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1) override {}
+        void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1, uint32_t firstIndex = 0, int32_t vertexOffset = 0) override {}
 
         void copyTextureToTexture(RHITexture *src, RHITexture *dst) override {}
         FrameStats getFrameStats() override

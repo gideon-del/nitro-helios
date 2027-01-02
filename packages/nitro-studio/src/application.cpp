@@ -129,7 +129,6 @@ namespace nitro::studio
         ImGui::DestroyContext();
     }
 
-    static constexpr bool kUseNewImGui = true;
     Application::Application()
         : m_window(createWindow(800, 600, "Nitro Studio")),
           m_backend(defaultBackend()),
@@ -154,10 +153,7 @@ namespace nitro::studio
                                 m_surface->getFormat(),
                                 m_shaderLocator.vertex("imgui"),
                                 m_shaderLocator.fragment("imgui"));
-        if (!kUseNewImGui)
-        {
-            m_device->imguiInit(*m_surface);
-        }
+
         m_view = m_renderer.createView({800, 600});
         m_viewportExtent = {800, 600};
 
@@ -233,10 +229,6 @@ namespace nitro::studio
             m_dispatcher.drain();
             ImGui_ImplGlfw_NewFrame();
 
-            if (!kUseNewImGui)
-            {
-                m_device->beginImGuiFrame();
-            };
             ImGui::NewFrame();
             handleCameraInput();
             handleResize();
@@ -458,10 +450,7 @@ namespace nitro::studio
         }
 
         auto *drawData = ImGui::GetDrawData();
-        if (kUseNewImGui)
-        {
-            m_imguiRenderer->prepare(*cmd, *drawData);
-        }
+        m_imguiRenderer->prepare(*cmd, *drawData);
 
         m_rendererTimer->begin(cmd, "ImGui");
         auto *backbuffer = m_swapchain->getCurrentBackbuffer();
@@ -487,14 +476,7 @@ namespace nitro::studio
         cmd->beginRendering(renderPassDesc);
         {
             NITRO_SCOPED_TIMER("Imgui Draw");
-            if (!kUseNewImGui)
-            {
-                m_device->drawImGui(cmd);
-            }
-            else
-            {
-                m_imguiRenderer->draw(*cmd, *drawData);
-            }
+            m_imguiRenderer->draw(*cmd, *drawData);
         }
         cmd->endRendering();
         barrier.to = rhi::ResourceState::Present;

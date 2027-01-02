@@ -6,19 +6,13 @@
 #include <nitro-rhi-backends/metal/metal-texture.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-layout.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-set.h>
-#include <nitro-rhi-backends/metal/metal-render-pass.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-layout.h>
 #include <nitro-rhi-backends/metal/metal-timer.h>
 #include <nitro-rhi-backends/metal/metal-compute-pipeline.h>
 #include <nitro-rhi-backends/metal/metal-heap.h>
-#include <imgui_impl_glfw.h>
-#ifndef IMGUI_IMPL_METAL_CPP
-#define IMGUI_IMPL_METAL_CPP
-#endif
-#include <imgui_impl_metal.h>
-#include <imnodes.h>
+
 #include <GLFW/glfw3.h>
-#include "ImGuizmo.h"
+
 namespace nitro::rhi::metal
 {
     MetalDevice::MetalDevice(void *window) : m_window(window)
@@ -42,13 +36,6 @@ namespace nitro::rhi::metal
         m_defaultSamplers.shadow = create(RHISamplerDesc::Shadow());
     }
 
-    void MetalDevice::imguiInit(RHISurface &surface)
-    {
-        assert(!m_imguiInitialized && "Already initialized ImGui for Metal");
-        ImGui_ImplMetal_Init(device);
-
-        m_imguiInitialized = true;
-    }
     MetalDevice::~MetalDevice()
     {
         waitIdle();
@@ -64,11 +51,6 @@ namespace nitro::rhi::metal
         m_pipelines.clear();
         m_descriptorSets.clear();
         m_descriptorLayouts.clear();
-
-        if (m_imguiInitialized)
-        {
-            ImGui_ImplMetal_Shutdown();
-        }
 
         commandQueue->release();
         m_frameEvent->release();
@@ -145,15 +127,6 @@ namespace nitro::rhi::metal
     void MetalDevice::destroy(const DescriptorSetHandle &handle)
     {
         m_descriptorSets.retire(handle, retireAt());
-    }
-
-    RHIRenderPass *MetalDevice::createRenderPass(const RenderPassDesc &desc)
-    {
-        return new MetalRenderPass(this, desc);
-    };
-    void MetalDevice::destroyRenderPass(RHIRenderPass *renderPass)
-    {
-        delete renderPass;
     }
 
     PipelineHandle MetalDevice::create(const PipelineDesc &desc)
@@ -298,36 +271,6 @@ namespace nitro::rhi::metal
     uint32_t MetalDevice::getCurrentFrameIndex() const
     {
         return m_frameNumber % kMaxFramesInFlight;
-    }
-    void MetalDevice::beginImGuiFrame()
-    {
-        if (!m_currentCommandBuffer)
-        {
-            throw std::runtime_error("Must begin frame first befor imgui frame");
-        }
-        if (!m_currentCommandBuffer->rpd)
-        {
-            throw std::runtime_error("Must call in main render pass");
-        }
-        ImGui_ImplMetal_NewFrame(m_currentCommandBuffer->rpd);
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
-        ImGuizmo::BeginFrame();
-    }
-
-    void MetalDevice::drawImGui(RHICommandBuffer *cmd)
-    {
-        MetalCommandBuffer *metalCmd = reinterpret_cast<MetalCommandBuffer *>(cmd);
-
-        ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), metalCmd->commandBuffer, metalCmd->encoder);
-    }
-
-    void *MetalDevice::getImGuiTextureRef(RHITextureHandle handle)
-    {
-        auto *mtlTex = m_textures.get(handle);
-
-        assert(mtlTex && "Stale or Invalid Texture Handle");
-        return (void *)mtlTex->texture;
     }
 
     MemoryRequirements MetalDevice::textureMemoryRequirements(const TextureDesc &desc)

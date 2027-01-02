@@ -5,7 +5,6 @@
 #include <nitro-rhi-backends/vulkan/vulkan-buffer.h>
 #include <nitro-rhi-backends/vulkan/vulkan-texture.h>
 #include <nitro-rhi-backends/vulkan/vulkan-utils.h>
-#include <nitro-rhi-backends/vulkan/vulkan-render-pass.h>
 #include <nitro-rhi-backends/vulkan/vulkan-descriptor-set.h>
 #include <nitro-rhi-backends/vulkan/vulkan-compute-pipeline.h>
 #include "nitro-rhi/rhi-constants.h"
@@ -177,116 +176,6 @@ namespace nitro::rhi::vulkan
         vkCmdEndRendering(cmd);
     }
 
-    void VulkanCommandBuffer::beginRenderPass(const RHIRenderPassDesc &desc)
-    {
-
-        discard(*swapchain->backBuffers[m_imageIdx]);
-        TextureBarrier textureBarrier;
-        textureBarrier.texture = swapchain->backBuffers[m_imageIdx];
-        textureBarrier.to = ResourceState::RenderTarget;
-
-        TextureBarrier depthTextureBarrier;
-        depthTextureBarrier.texture = swapchain->depthTexture;
-        depthTextureBarrier.to = ResourceState::DepthWrite;
-        barrier({{textureBarrier, depthTextureBarrier}});
-
-        VkRenderingAttachmentInfo colorAttachment{};
-        colorAttachment.sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-
-        colorAttachment.imageView = swapchain->backBuffers[m_imageIdx]->imageView;
-
-        colorAttachment.imageLayout =
-            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
-        colorAttachment.loadOp =
-            VK_ATTACHMENT_LOAD_OP_CLEAR;
-
-        colorAttachment.storeOp =
-            VK_ATTACHMENT_STORE_OP_STORE;
-
-        colorAttachment.clearValue.color =
-            {{desc.clearColor[0], desc.clearColor[1], desc.clearColor[2], desc.clearColor[3]}};
-
-        VkRenderingAttachmentInfo depthAttachment{};
-        depthAttachment.sType =
-            VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-
-        depthAttachment.imageView =
-            swapchain->depthTexture->imageView;
-
-        depthAttachment.imageLayout =
-            convertResourceStateToImageLayout(ResourceState::DepthWrite);
-
-        depthAttachment.loadOp =
-            VK_ATTACHMENT_LOAD_OP_CLEAR;
-
-        depthAttachment.storeOp =
-            VK_ATTACHMENT_STORE_OP_STORE;
-
-        depthAttachment.clearValue.depthStencil =
-            {desc.clearDepth, 0};
-        VkRenderingInfo renderingInfo{};
-        renderingInfo.sType =
-            VK_STRUCTURE_TYPE_RENDERING_INFO;
-
-        renderingInfo.renderArea.extent =
-            swapchain->extent;
-
-        renderingInfo.layerCount = 1;
-
-        renderingInfo.colorAttachmentCount = 1;
-        renderingInfo.pColorAttachments =
-            &colorAttachment;
-
-        renderingInfo.pDepthAttachment =
-            &depthAttachment;
-
-        vkCmdBeginRendering(cmd, &renderingInfo);
-    };
-    void VulkanCommandBuffer::beginRenderPass(RHIRenderPass *renderPass)
-    {
-        VulkanRenderPass *vulkanRenderPass = reinterpret_cast<VulkanRenderPass *>(renderPass);
-
-        for (auto texture : vulkanRenderPass->colorTextures)
-        {
-            const auto &state = texture->state();
-
-            auto resolvedRange = TextureSubresource::all().resolve(state.mipCount(), state.layerCount());
-
-            assert(state.isRangeIn(ResourceState::RenderTarget,
-                                   resolvedRange.baseMip,
-                                   resolvedRange.mipCount,
-                                   resolvedRange.baseLayer,
-                                   resolvedRange.layerCount) &&
-                   "barrier to RenderTarget before begining a render pass");
-        }
-
-        if (vulkanRenderPass->depthTexture)
-        {
-
-            const auto &state = vulkanRenderPass->depthTexture->state();
-
-            auto resolvedRange = TextureSubresource::all().resolve(state.mipCount(), state.layerCount());
-
-            assert(state.isRangeIn(vulkanRenderPass->depthState,
-                                   resolvedRange.baseMip,
-                                   resolvedRange.mipCount,
-                                   resolvedRange.baseLayer,
-                                   resolvedRange.layerCount) &&
-                   "barrier to DepthState before begining a render pass");
-        }
-
-        vkCmdBeginRendering(cmd, &vulkanRenderPass->renderingInfo);
-
-        m_activeRenderPass = vulkanRenderPass;
-    }
-    void VulkanCommandBuffer::endRenderPass()
-    {
-        vkCmdEndRendering(cmd);
-
-        m_activeRenderPass = nullptr;
-    }
     void VulkanCommandBuffer::bindPipeline(RHIPipeline *pipeline)
     {
         VulkanPipeline *vulkanPipeline = reinterpret_cast<VulkanPipeline *>(pipeline);

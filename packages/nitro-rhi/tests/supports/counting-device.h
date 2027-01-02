@@ -58,7 +58,7 @@ namespace nitro::tests
         ~CountingDevice() override {}
         RHISurface *createSurface(const NativeSurfaceDesc &desc) override { return nullptr; }
         RHISwapchain *createSwapchain(RHISurface &surface) override { return nullptr; }
-        void imguiInit(RHISurface &surface) override {}
+
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override
         {
             ++m_layoutCreates;
@@ -89,10 +89,6 @@ namespace nitro::tests
         DescriptorSetHandle create(const RHIDescriptorLayoutHandle &layoutHandle) override { return {}; }
         RHIDescriptorSet *resolve(const DescriptorSetHandle &handle) override { return nullptr; }
         void destroy(const DescriptorSetHandle &handle) override {}
-
-        RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override { return nullptr; }
-
-        void destroyRenderPass(RHIRenderPass *renderPass) override {}
 
         RHITexture *resolve(const RHITextureHandle &handle) override
         {
@@ -216,20 +212,11 @@ namespace nitro::tests
         RHICommandBuffer *beginFrame() override { return nullptr; }
         RHICommandBuffer *createCommandBuffer() override { return nullptr; }
 
-        void *getImGuiTextureRef(const RHITextureHandle handle) override
-        {
-            return nullptr;
-        }
-
         void endFrame(RHICommandBuffer *cmd) override
         {
         }
 
         void endCommandBuffer(RHICommandBuffer *cmd) override {}
-
-        void beginImGuiFrame() override {};
-
-        void drawImGui(RHICommandBuffer *cmd) override {};
 
         RHIHeapHandle create(const HeapDesc &desc) override
         {

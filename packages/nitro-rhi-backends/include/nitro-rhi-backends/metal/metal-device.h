@@ -25,7 +25,6 @@ namespace nitro::rhi::metal
         ~MetalDevice() override;
         RHISurface *createSurface(const NativeSurfaceDesc &desc) override;
         RHISwapchain *createSwapchain(RHISurface &surface) override;
-        void imguiInit(RHISurface &surface) override;
 
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
@@ -37,9 +36,6 @@ namespace nitro::rhi::metal
 
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
-
-        RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override;
-        void destroyRenderPass(RHIRenderPass *renderPass) override;
 
         PipelineHandle create(const PipelineDesc &desc) override;
         RHIPipeline *resolve(const PipelineHandle &handle) override;
@@ -64,12 +60,10 @@ namespace nitro::rhi::metal
         RHICommandBuffer *beginFrame() override;
         void endFrame(RHICommandBuffer *cmd) override;
         uint32_t getCurrentFrameIndex() const override;
-        void beginImGuiFrame() override;
 
-        void drawImGui(RHICommandBuffer *cmd) override;
         RHICommandBuffer *createCommandBuffer() override;
         void endCommandBuffer(RHICommandBuffer *cmd) override;
-        void *getImGuiTextureRef(const RHITextureHandle handle) override;
+
         void waitIdle() override;
         MTL::Device *device;
         MTL::CommandQueue *commandQueue;
@@ -120,7 +114,5 @@ namespace nitro::rhi::metal
         ResourceStore<MetalDescriptorLayout, RHIDescriptorLayoutTag> m_descriptorLayouts;
         ResourceStore<MetalPipeline, PipelineTag> m_pipelines;
         ResourceStore<MetalComputePipeline, ComputePipelineTag> m_computePipelines;
-
-        bool m_imguiInitialized = false;
     };
 } // namespace nitro::rhi::metal

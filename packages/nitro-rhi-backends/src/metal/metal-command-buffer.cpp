@@ -5,7 +5,6 @@
 #include <nitro-rhi-backends/metal/metal-buffer.h>
 #include <nitro-rhi-backends/metal/metal-texture.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-set.h>
-#include <nitro-rhi-backends/metal/metal-render-pass.h>
 #include <nitro-rhi-backends/metal/metal-descriptor-layout.h>
 #include <nitro-rhi-backends/metal/metal-compute-pipeline.h>
 
@@ -23,52 +22,6 @@ namespace nitro::rhi::metal
 
     void MetalCommandBuffer::beginRendering(const RenderingDesc &) { assert(false && "beginRendering: Metal implementation lands in card 5"); }
     void MetalCommandBuffer::endRendering() { assert(false && "endRendering: Metal implementation lands in card 5"); }
-    void MetalCommandBuffer::beginRenderPass(const RHIRenderPassDesc &desc)
-    {
-        rpd = MTL::RenderPassDescriptor::alloc()->init();
-
-        rpd->colorAttachments()->object(0)->setTexture(
-            swapchain->currentDrawable->texture());
-        rpd->colorAttachments()->object(0)->setLoadAction(MTL::LoadActionClear);
-        rpd->colorAttachments()->object(0)->setStoreAction(MTL::StoreActionStore);
-        rpd->colorAttachments()->object(0)->setClearColor(
-            MTL::ClearColor(desc.clearColor[0], desc.clearColor[1],
-                            desc.clearColor[2], desc.clearColor[3]));
-
-        rpd->depthAttachment()->setTexture(swapchain->depthTexture->texture);
-        rpd->depthAttachment()->setLoadAction(MTL::LoadActionClear);
-        rpd->depthAttachment()->setStoreAction(MTL::StoreActionDontCare);
-        rpd->depthAttachment()->setClearDepth(desc.clearDepth);
-
-        encoder = commandBuffer->renderCommandEncoder(rpd);
-    }
-    void MetalCommandBuffer::beginRenderPass(RHIRenderPass *renderPass)
-    {
-        MetalRenderPass *metalRenderPass = reinterpret_cast<MetalRenderPass *>(renderPass);
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-            m_computeEncoder = nullptr;
-        }
-        encoder = commandBuffer->renderCommandEncoder(metalRenderPass->renderPassDescriptor);
-        encoder->setDepthBias(metalRenderPass->depthBiasConstant, metalRenderPass->depthBiasSlopScale, metalRenderPass->depthBiasSlopScale);
-    }
-    void MetalCommandBuffer::endRenderPass()
-    {
-
-        if (m_computeEncoder)
-        {
-            m_computeEncoder->endEncoding();
-
-            m_computeEncoder = nullptr;
-        }
-        if (encoder)
-        {
-            encoder->endEncoding();
-
-            encoder = nullptr;
-        }
-    }
 
     void MetalCommandBuffer::setViewPort(const RHIViewport &viewport)
     {

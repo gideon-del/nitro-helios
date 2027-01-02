@@ -53,7 +53,7 @@ namespace nitro::rhi::vulkan
 
         RHISurface *createSurface(const NativeSurfaceDesc &desc) override;
         RHISwapchain *createSwapchain(RHISurface &surface) override;
-        void imguiInit(RHISurface &surface) override;
+
         RHIDescriptorLayoutHandle create(std::span<const RHIDescriptorBinding> bindings) override;
         RHIDescriptorLayout *resolve(const RHIDescriptorLayoutHandle &handle) override;
         void destroy(const RHIDescriptorLayoutHandle &handle) override;
@@ -64,8 +64,6 @@ namespace nitro::rhi::vulkan
 
         RHITimer *createTimer() override;
         void destroyTimer(RHITimer *timer) override;
-        RHIRenderPass *createRenderPass(const RenderPassDesc &desc) override;
-        void destroyRenderPass(RHIRenderPass *renderPass) override;
 
         RHIBufferHandle create(const BufferDesc &desc) override;
         RHIBuffer *resolve(const RHIBufferHandle &handle) override;
@@ -88,13 +86,10 @@ namespace nitro::rhi::vulkan
         RHISamplerHandle create(const RHISamplerDesc &desc) override;
         void destroy(const RHISamplerHandle &handle) override;
 
-        void *getImGuiTextureRef(const RHITextureHandle handle) override;
         MemoryRequirements textureMemoryRequirements(const TextureDesc &desc) override;
         const DefaultSamplers &defaultSamplers() const override { return m_defaultSamplers; };
         const VulkanSampler &get(RHISamplerHandle handle) { return m_samplers.get(handle.id); }
-        void beginImGuiFrame() override;
 
-        void drawImGui(RHICommandBuffer *cmd) override;
         void copyBuffer(VkBuffer src, VkBuffer dst, VkDeviceSize size);
 
         VkCommandBuffer beginOneTimeCommands();
@@ -153,9 +148,7 @@ namespace nitro::rhi::vulkan
         ResourceStore<VulkanComputePipeline, ComputePipelineTag> m_computePipelines;
 
         std::unique_ptr<VulkanFrameDescriptorAllocator> m_frameDescriptors;
-        std::vector<std::pair<VkDescriptorSet, uint64_t>> m_imguiSetGraveyard;
 
-        bool m_initializeImGui = false;
         // This flag is to know if the gpu device extensions has the swapchain and surface extension
         bool m_canPresent = false;
 

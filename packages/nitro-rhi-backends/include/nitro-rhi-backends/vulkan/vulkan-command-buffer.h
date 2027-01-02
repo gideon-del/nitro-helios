@@ -25,10 +25,7 @@ namespace nitro::rhi::vulkan
 
         void setImageIndex(uint32_t imageIdx) { m_imageIdx = imageIdx; }
 
-        void beginRenderPass(const RHIRenderPassDesc &desc) override;
-        void beginRenderPass(RHIRenderPass *renderPass) override;
         void bindComputePipeline(RHIComputePipeline *pipeline) override;
-        void endRenderPass() override;
 
         void beginRendering(const RenderingDesc &desc) override;
         void endRendering() override;
